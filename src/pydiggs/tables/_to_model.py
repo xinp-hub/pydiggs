@@ -907,7 +907,7 @@ class _Builder:
                 if not make("samples", index, row, activity_key, None):
                     del self.keys[str(given)]
                     continue
-            activity = by_key[activity_key]
+            activity = self.placing(index, row, by_key[activity_key])
             if activity.interval is None and activity.date is None:
                 self.need("samples", index, "a depth or a date of sampling")
                 del self.keys[str(given)]
@@ -929,6 +929,41 @@ class _Builder:
             self.link(key, "project", self.project_of[str(activity.feature)])
             self.link(key, "samplingActivity", activity_key)
         return activities, samples
+
+    def placing(self, index: int, row: Row, activity: SamplingActivity) -> SamplingActivity:
+        """The activity that places a sample row, after naming a place the row gives that differs.
+
+        A sample is where its sampling activity is. A row that names its activity may give
+        that same place again (the tables :func:`from_model` writes do); a top, a base or a
+        depth that is not the activity's is not converted, and is named.
+        """
+        if _text(row.get("sampling_activity")) is None:
+            return activity  # the activity was made from this row's own place
+        interval = activity.interval
+        top = None if interval is None or interval.top is None else interval.top.value
+        base = None if interval is None or interval.base is None else interval.base.value
+        place = (
+            {"top": None, "base": None, "depth": top}
+            if base is None
+            else {"top": top, "base": base, "depth": None}
+        )
+        differs = [
+            column
+            for column in ("top", "base", "depth")
+            if _text(row.get(column)) is not None
+            and parse_number(_text(row.get(column)) or "") != place[column]
+        ]
+        if differs:
+            self.notes.add(
+                rep.NOT_CARRIED,
+                "samples",
+                "Rows of samples name a sampling_activity and give a top, a base or a depth"
+                " that is not the activity's: a sample is where its sampling activity is, so"
+                " the depth was not converted ({times}).",
+                row=index,
+                column=differs[0],
+            )
+        return activity
 
     def sample_header(self, given: str, row: Row) -> dict[str, Any]:
         """A sample's header; its ``type`` column is the DIGGS ``type`` parameter."""

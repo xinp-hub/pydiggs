@@ -55,6 +55,7 @@ Row = dict[str, Any]
 #: Links a typed column already holds, or that the writer makes itself.
 _STRUCTURE: Final = frozenset({"linearElement", "lrm", "sampleProduced", "samplingActivity"})
 _LITHOLOGY_COLUMNS: Final = ("lithDescription", "classificationSymbol", "legendCode")
+_XLINK_HREF: Final = "{http://www.w3.org/1999/xlink}href"
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,10 +149,22 @@ def _depth_unit(feature: Feature) -> str | None:
         local = extra.qname.rpartition(":")[2]
         if local == "units" and extra.text:
             return extra.text
-        if local == "lrm" and (unit := _lrm_units(extra.attrs.get("xlink:href", ""))):
+        if local == "lrm" and (unit := _lrm_units(_href(extra.attrs))):
             return unit
         stack.extend(extra.children)
     return None
+
+
+def _href(attrs: Mapping[str, str]) -> str:
+    """The ``xlink:href`` of a kept element, whatever prefix the file gave the xlink namespace.
+
+    The reader keys an attribute by the file's own prefix (``xl:href``), or by its
+    namespace (``{http://www.w3.org/1999/xlink}href``) when the file gave it none.
+    """
+    for name, value in attrs.items():
+        if name == _XLINK_HREF or (not name.startswith("{") and name.partition(":")[2] == "href"):
+            return value
+    return ""
 
 
 def _written(value: float) -> str:

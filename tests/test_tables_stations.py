@@ -229,6 +229,28 @@ def test_an_outline_with_three_coordinates_a_position() -> None:
     assert row["extent"] == "POLYGON Z ((1 2 5.0, 9.50 2 5.0, 9.50 2 2, 1 2 2, 1 2 5.0))"
 
 
+@pytest.mark.parametrize(
+    ("surface", "pos_list", "read"),
+    [
+        ("", ' srsDimension="2"', True),  # GML allows it on the posList
+        (' srsDimension="2"', ' srsDimension="2"', True),
+        (' srsDimension="3"', ' srsDimension="2"', False),  # two that differ: none is guessed
+        ("", "", False),  # none given: none is guessed
+    ],
+)
+def test_the_outline_takes_its_dimension_from_the_surface_or_its_pos_list(
+    surface: str, pos_list: str, read: bool
+) -> None:
+    xml = written(only(site(), "TW-1"))
+    xml = xml.replace(b'<PlanarSurface srsDimension="2"', f"<PlanarSurface{surface}".encode())
+    xml = xml.replace(b"<gml:posList>", f"<gml:posList{pos_list}>".encode())
+    (row,) = tables.from_model(pydiggs.read_bytes(xml)).rows("features")
+    if read:
+        assert (row["extent"], row["extent_crs"]) == (OUTLINE, CRS)
+    else:
+        assert row["extent"] is None
+
+
 def test_the_round_trip_check_names_an_outline_that_changed() -> None:
     assert _flat.same_ring("POLYGON((0 0,4 0,4 2,0 0))", "POLYGON ((0.0 0, 4 0, 4 2, 0 0))")
     assert not _flat.same_ring("POLYGON((0 0,4 0,4 2,0 0))", "POLYGON ((0 0, 4 0, 4 3, 0 0))")

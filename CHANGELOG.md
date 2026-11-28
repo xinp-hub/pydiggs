@@ -14,8 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its screened interval in `top` and `base`), a sample taken at one depth (the new
   `depth` column of `sampling_activities` and `samples`, written as a point location and
   read back into the same column), and the sample a laboratory specimen was cut from (a
-  `links` row with `relation` `sample`). `pydiggs.read` gives a sample taken at a point an
-  `interval` with a `top` and no `base`, where earlier it gave no interval at all, and
+  `links` row with `relation` `sample`). In a DIGGS 3.x file, `pydiggs.read` gives a sample
+  taken at a point an `interval` with a `top` and no `base`, where earlier it gave no
+  interval at all (a file of DIGGS 2.6 or earlier reads as before), and
   `pydiggs.write` writes one back as a point. The official DIGGS piezometer example now
   goes from DIGGS to tables and back whole: its well, screen, sample, specimen and the
   water level series measured in the well.
@@ -102,8 +103,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dictionary defines no property for them. In the class catalogue `PressuremeterTest`
   moves from the `in-situ-strength` family to the new `pressuremeter` family, so `pydiggs
   conformance accept --class pressuremeter` is now the check of a delivered pressuremeter
-  file, and `--class in-situ-strength` no longer counts a pressuremeter test as one of
-  its own. The suite stays 1.0-beta.3: no file of another class is graded differently,
+  file. The suite stays 1.0-beta.3: no file of another class is graded differently,
   and challenges of 1.0-beta.2 and 1.0-beta.3 are loaded, graded and verified as before.
   The in-browser page offers the new classes only once it runs a release that has them.
   See
@@ -117,13 +117,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   feature and says so with `tables.assumed`; earlier they went to the `extra` table and
   were not written back. Depths along another feature's system stay in `extra`. A feature
   that states its depth unit only by naming a method of the DIGGS registry now gets that
-  unit in `features.depth_uom` even when nothing in the file is placed along it.
+  unit in `features.depth_uom` even when nothing in the file is placed along it, whatever
+  prefix the file gives the xlink namespace.
 - **A station's time and a trench wall's outline are read into columns.**
   `tables.from_model` now gives a station's `whenOccupied` in `features.start` and `end`,
   and a trench wall's `featureExtent`, when it is one plain ring, in `features.extent`
   and `extent_crs`; earlier both went to the `extra` table. An outline with a hole, or
   made of referenced curves, stays in `extra`. `tables.to_model` no longer reports a
   station or a trench wall as a kind it cannot write, and assumes no depth unit for one.
+- **`accept --class in-situ-strength` no longer counts a pressuremeter test.**
+  `pydiggs conformance accept --class in-situ-strength` no longer counts a pressuremeter
+  test as one of the family's tests (pressuremeter tests are checked by `accept --class
+  pressuremeter`).
+
+### Fixed
+
+- **A sample's own depths are no longer dropped silently.** `tables.to_model` now reports
+  `tables.not-carried` for a `samples` row that names its `sampling_activity` and gives a
+  `top`, `base` or `depth` other than that activity's: a sample is placed by its activity,
+  so those depths are not written, and the result is no longer lossless. Earlier they
+  were left out with no finding. A row that repeats its activity's own place, as the
+  tables that `tables.from_model` writes do, is not reported.
 
 ## [1.18.1] - 2026-11-26
 

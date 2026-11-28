@@ -56,6 +56,7 @@ import threading
 import time
 import urllib.parse
 import zipfile
+import zlib
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -1974,7 +1975,13 @@ CONFORMANCE_MAX_EVIDENCE_BYTES: Final = 8 * 2**20
 CONFORMANCE_MAX_ZIP_MEMBERS: Final = 200
 #: Why a conformance request may answer ``invalid-document`` (``Outcome.kind``): the
 #: ``kind`` of the suite's own :class:`~pydiggs.errors.DocumentError`.
-CONFORMANCE_KINDS: Final = ("not-a-challenge", "suite-version", "source-export", "not-evidence")
+CONFORMANCE_KINDS: Final = (
+    "not-a-challenge",
+    "suite-version",
+    "source-export",
+    "not-evidence",
+    "not-answers",
+)
 #: Longest ``detail`` of a conformance refusal: the suite's message can quote a file.
 _CONFORMANCE_MAX_DETAIL: Final = 1000
 _CONFORMANCE_MANIFEST: Final = "challenge.json"
@@ -1982,6 +1989,8 @@ _CONFORMANCE_IMPORT_FILE: Final = "challenge.xml"
 _CONFORMANCE_ZIP_TIME: Final = (1980, 1, 1, 0, 0, 0)
 _CONFORMANCE_NAME: Final = re.compile(r"[^A-Za-z0-9._ -]")
 _CONFORMANCE_NAME_CHARS: Final = 120
+#: Names Windows keeps for devices, with or without an extension.
+_CONFORMANCE_RESERVED: Final = re.compile(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -2121,12 +2130,18 @@ def _conformance_failure(exc: Exception, scratch: Path | None = None) -> Outcome
 def _conformance_name(name: str | None) -> str:
     """The last part of ``name``, with characters a file system may refuse replaced.
 
+    A name Windows keeps for a device (``CON``, ``nul.xml``) is ``submission`` too.
+
     Examples:
         >>> _conformance_name("up/../my export.xml"), _conformance_name("../..")
         ('my export.xml', 'submission')
+        >>> _conformance_name("com1.xml")
+        'submission'
     """
     last = run._NAME_SEPARATORS.split(name or "")[-1].strip()
     cleaned = _CONFORMANCE_NAME.sub("_", last)[:_CONFORMANCE_NAME_CHARS].strip(" .")
+    if _CONFORMANCE_RESERVED.fullmatch(cleaned.split(".")[0].rstrip(" ")):
+        return "submission"
     return cleaned or "submission"
 
 
@@ -2216,9 +2231,17 @@ def _conformance_files(challenge: bytes, max_bytes: int) -> tuple[bytes, bytes |
             if not _pairwise(manifest):
                 return manifest, None  # every other file is rebuilt from the seed
             exported = _conformance_member(archive, _CONFORMANCE_IMPORT_FILE, max_bytes)
-    except (zipfile.BadZipFile, OSError, ValueError, NotImplementedError, RuntimeError) as exc:
-        # RuntimeError: an encrypted member. The reason can quote the archive, so it is
-        # not passed on.
+    except (
+        zipfile.BadZipFile,
+        OSError,
+        ValueError,
+        NotImplementedError,
+        RuntimeError,
+        zlib.error,
+        EOFError,
+    ) as exc:
+        # RuntimeError: an encrypted member; zlib.error and EOFError: a damaged or cut
+        # deflate stream. The reason can quote the archive, so it is not passed on.
         raise _conformance_refused("not-a-challenge", "The challenge ZIP cannot be read.") from exc
     if exported is None:
         raise _conformance_refused(
