@@ -676,29 +676,32 @@ def test_an_encrypted_member_is_refused(monkeypatch):
     assert outcome.detail == "The challenge ZIP cannot be read."
 
 
-def _damaged(cut: bool) -> bytes:
-    """A deflated challenge ZIP whose challenge.json stream is corrupt, or cut short."""
+def _damaged() -> bytes:
+    """A deflated challenge ZIP whose challenge.json stream starts with a reserved block."""
     raw = _deflated({"c/challenge.json": _manifest()})
-    info = zipfile.ZipFile(io.BytesIO(raw)).infolist()[0]
     name_length, extra_length = struct.unpack("<HH", raw[26:30])
-    start = 30 + name_length + extra_length
-    if not cut:
-        damaged = bytearray(raw)
-        damaged[start] = 0xFF  # a final block of the reserved type
-        return bytes(damaged)
-    # Half the stream, with the archive's directory moved up to follow it.
-    damaged = bytearray(raw[: start + info.compress_size // 2] + raw[start + info.compress_size :])
-    directory = damaged.find(b"PK\x01\x02")
-    end = damaged.find(b"PK\x05\x06")
-    damaged[end + 16 : end + 20] = struct.pack("<I", directory)
+    damaged = bytearray(raw)
+    damaged[30 + name_length + extra_length] = 0xFF  # a final block of the reserved type
     return bytes(damaged)
 
 
-@pytest.mark.parametrize(("cut", "error"), [(False, zlib.error), (True, EOFError)])
-def test_a_damaged_deflate_stream_is_refused(cut, error):
-    archive = _damaged(cut)
-    with pytest.raises(error), zipfile.ZipFile(io.BytesIO(archive)) as opened:
+def test_a_damaged_deflate_stream_is_refused():
+    archive = _damaged()
+    with pytest.raises(zlib.error), zipfile.ZipFile(io.BytesIO(archive)) as opened:
         opened.open("c/challenge.json").read(1 << 20)
+    outcome = _service.conformance_reference(ConformanceRequest(challenge=archive))
+    assert (outcome.code, outcome.kind) == (Code.INVALID_DOCUMENT, "not-a-challenge")
+    assert outcome.detail == "The challenge ZIP cannot be read."
+
+
+def test_a_member_cut_short_is_refused(monkeypatch):
+    # zipfile raises EOFError when the file ends before a member's stated size.
+    class Cut(io.BytesIO):
+        def read(self, size=-1):
+            raise EOFError("Compressed file ended before the end-of-stream marker was reached")
+
+    archive = _zip({"c/challenge.json": _manifest()})
+    monkeypatch.setattr(zipfile.ZipFile, "open", lambda self, *args, **kwargs: Cut())
     outcome = _service.conformance_reference(ConformanceRequest(challenge=archive))
     assert (outcome.code, outcome.kind) == (Code.INVALID_DOCUMENT, "not-a-challenge")
     assert outcome.detail == "The challenge ZIP cannot be read."
