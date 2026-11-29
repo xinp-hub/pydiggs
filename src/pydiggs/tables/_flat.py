@@ -154,9 +154,13 @@ def extent_of(extra: ExtraNode) -> tuple[str, str | None] | None:
     )
     linear_ring = None if exterior is None else _only(exterior, _GML_NS, "LinearRing")
     pos_list = None if linear_ring is None else _only(linear_ring, _GML_NS, "posList")
-    if surface is None or pos_list is None or pos_list.attrs or pos_list.children:
+    if surface is None or pos_list is None or pos_list.children:
         return None
-    dim = surface.attrs.get("srsDimension")
+    if any(name != "srsDimension" for name in pos_list.attrs):
+        return None
+    # GML gives the dimension on the surface or on its posList; two that differ give none.
+    given = {surface.attrs.get("srsDimension"), pos_list.attrs.get("srsDimension")} - {None}
+    dim = given.pop() if len(given) == 1 else None
     tokens = tuple((pos_list.text or "").split())
     if dim not in ("2", "3") or not tokens or len(tokens) % int(dim):
         return None

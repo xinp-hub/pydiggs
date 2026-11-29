@@ -7,15 +7,18 @@ here too. No HTTP route, sidecar method or MCP tool offers these operations.
 
 from __future__ import annotations
 
+import ast
 import base64
 import hashlib
 import importlib.util
 import io
 import json
 import logging
+import struct
 import subprocess
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -673,6 +676,37 @@ def test_an_encrypted_member_is_refused(monkeypatch):
     assert outcome.detail == "The challenge ZIP cannot be read."
 
 
+def _damaged() -> bytes:
+    """A deflated challenge ZIP whose challenge.json stream starts with a reserved block."""
+    raw = _deflated({"c/challenge.json": _manifest()})
+    name_length, extra_length = struct.unpack("<HH", raw[26:30])
+    damaged = bytearray(raw)
+    damaged[30 + name_length + extra_length] = 0xFF  # a final block of the reserved type
+    return bytes(damaged)
+
+
+def test_a_damaged_deflate_stream_is_refused():
+    archive = _damaged()
+    with pytest.raises(zlib.error), zipfile.ZipFile(io.BytesIO(archive)) as opened:
+        opened.open("c/challenge.json").read(1 << 20)
+    outcome = _service.conformance_reference(ConformanceRequest(challenge=archive))
+    assert (outcome.code, outcome.kind) == (Code.INVALID_DOCUMENT, "not-a-challenge")
+    assert outcome.detail == "The challenge ZIP cannot be read."
+
+
+def test_a_member_cut_short_is_refused(monkeypatch):
+    # zipfile raises EOFError when the file ends before a member's stated size.
+    class Cut(io.BytesIO):
+        def read(self, size=-1):
+            raise EOFError("Compressed file ended before the end-of-stream marker was reached")
+
+    archive = _zip({"c/challenge.json": _manifest()})
+    monkeypatch.setattr(zipfile.ZipFile, "open", lambda self, *args, **kwargs: Cut())
+    outcome = _service.conformance_reference(ConformanceRequest(challenge=archive))
+    assert (outcome.code, outcome.kind) == (Code.INVALID_DOCUMENT, "not-a-challenge")
+    assert outcome.detail == "The challenge ZIP cannot be read."
+
+
 def test_a_file_over_the_limit_is_refused():
     manifest = _manifest()
     outcome = _service.conformance_grade(
@@ -746,6 +780,15 @@ def test_a_challenge_of_the_earlier_suite_is_still_graded(class_id):
         ("..", "submission"),
         ("<img src=x>.xml", "_img src_x_.xml"),
         ("n" * 300 + ".xml", "n" * 120),
+        ("CON", "submission"),
+        ("nul.xml", "submission"),
+        ("Com1.tar.gz", "submission"),
+        ("up/LPT9 .xml", "submission"),
+        ("aux.", "submission"),
+        ("prn", "submission"),
+        ("COM0.xml", "COM0.xml"),
+        ("console.xml", "console.xml"),
+        ("my con.xml", "my con.xml"),
     ],
 )
 def test_a_file_name_only_names_the_file(name, recorded):
@@ -865,3 +908,30 @@ def test_the_capabilities_entries_name_what_the_functions_take():
     assert by_id["conformance.grade"].outputs == (evidence,) == ("diggs-conformance-1.0-beta.3",)
     assert by_id["conformance.grade"].inputs == ("diggs-3.0.0", "text/csv")
     assert by_id["conformance.verify"].options["evidence"].required
+
+
+def _kinds_raised(path: Path, called_names: set[str]) -> set[str]:
+    """The ``kind`` given to every call of one of ``called_names`` in one module."""
+    kinds: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        called = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
+        if called not in called_names:
+            continue
+        first = node.args[0] if node.args else None
+        assert isinstance(first, ast.Constant) and isinstance(first.value, str), (
+            f"{path.name}:{node.lineno}: the kind is not a literal; list it by hand"
+        )
+        kinds.add(first.value)
+    return kinds
+
+
+def test_every_kind_the_suite_raises_is_a_conformance_kind():
+    modules = sorted((ROOT / "src" / "pydiggs" / "conformance").glob("*.py"))
+    assert modules
+    raised = set().union(*(_kinds_raised(module, {"DocumentError"}) for module in modules))
+    raised |= _kinds_raised(ROOT / "src" / "pydiggs" / "_service.py", {"_conformance_refused"})
+    assert {"not-answers", "not-a-challenge"} <= raised  # the scan finds what it should
+    assert raised <= set(_service.CONFORMANCE_KINDS), raised - set(_service.CONFORMANCE_KINDS)

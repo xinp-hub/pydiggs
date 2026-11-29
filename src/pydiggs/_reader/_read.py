@@ -1486,10 +1486,11 @@ class _Reader:
         """Where a sample was taken: an interval, or one depth along a referencing system.
 
         A sample taken at a point (a one-dimensional ``PointLocation``) is an interval
-        with a top and no base.
+        with a top and no base, in a DIGGS 3.x file; a file of DIGGS 2.6 or earlier reads
+        as it always has, with no interval.
         """
         interval = self._interval(holder)
-        if interval is not None or holder is None:
+        if interval is not None or holder is None or not self.version.startswith("3"):
             return interval
         point = _object(holder)
         pos = None if point is None else self._first(point, "pos")

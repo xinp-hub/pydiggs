@@ -21,6 +21,7 @@ from lxml import etree
 
 import pydiggs
 from pydiggs import ModelWriteError, tables
+from pydiggs._reader import _read
 from pydiggs.model import Model
 
 OFFICIAL = Path(__file__).resolve().parent / "fixtures" / "official" / "3.0"
@@ -189,6 +190,29 @@ def test_the_reader_gives_a_point_sample_an_interval_with_a_top_and_no_base() ->
         assert node.interval.lrs == "#BH-1-lrs"
 
 
+@pytest.mark.parametrize(
+    ("namespace", "placed"),
+    [(b"http://diggsml.org/schemas/3", True), (b"http://diggsml.org/schemas/2.6", False)],
+)
+def test_only_a_diggs_3_file_gives_a_point_sample_an_interval(
+    namespace: bytes, placed: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    xml = written(well(depth=4.5)).replace(b"http://diggsml.org/schemas/3", namespace)
+    model = pydiggs.read_bytes(xml)
+    (activity,) = model.sampling_activities
+    (sample,) = model.samples
+    for node in (activity, sample):
+        if placed:
+            assert node.interval is not None and node.interval.top is not None
+            assert (node.interval.top.text, node.interval.base) == ("4.5", None)
+        else:
+            assert node.interval is None
+    if not placed:
+        # DIGGS 2.6 and earlier read as before points were read: by the interval alone.
+        monkeypatch.setattr(_read._Reader, "_sampled", _read._Reader._interval)
+        assert pydiggs.read_bytes(xml) == model
+
+
 def test_a_depth_with_a_top_or_a_base_is_reported_and_the_interval_is_kept() -> None:
     data = well()
     data["sampling_activities"] = [
@@ -199,6 +223,46 @@ def test_a_depth_with_a_top_or_a_base_is_reported_and_the_interval_is_kept() -> 
     assert noted.path == "sampling_activities/1/depth"
     (activity,) = made.model.sampling_activities
     assert activity.interval is not None and activity.interval.base is not None
+
+
+@pytest.mark.parametrize(
+    ("depth", "given", "column"),
+    [
+        (4.5, {"depth": 9.0}, "depth"),
+        (4.5, {"top": 4.5}, "top"),
+        (4.5, {"depth": 4.5, "base": 5.0}, "base"),
+        (None, {"top": 4.0, "base": 9.0}, "base"),
+        (None, {"depth": 4.0}, "depth"),
+        (None, {"top": "four"}, "top"),
+    ],
+)
+def test_a_place_a_sample_gives_that_is_not_its_activitys_is_reported(
+    depth: float | None, given: dict[str, Any], column: str
+) -> None:
+    data = well(depth=depth)
+    data["samples"][0] |= given
+    made = tables.to_model(data)
+    assert not made.lossless
+    (noted,) = [f for f in made.findings if f.rule_id == "tables.not-carried"]
+    assert noted.path == f"samples/1/{column}"
+    (sample,) = made.model.samples
+    assert sample.sampling_activity == "SA-1"
+    assert (
+        made.model.sampling_activities
+        == tables.to_model(well(depth=depth)).model.sampling_activities
+    )
+
+
+@pytest.mark.parametrize(
+    ("depth", "given"),
+    [(4.5, {"depth": 4.5}), (4.5, {"depth": "4.50"}), (None, {"top": 4, "base": 4.5})],
+)
+def test_a_sample_that_gives_its_activitys_own_place_again_is_lossless(
+    depth: float | None, given: dict[str, Any]
+) -> None:
+    data = well(depth=depth)
+    data["samples"][0] |= given
+    assert tables.to_model(data).lossless
 
 
 def test_a_point_depth_in_another_unit_is_reported_never_converted() -> None:
@@ -305,6 +369,15 @@ def test_depths_along_a_system_the_file_does_not_define_are_read_and_reported() 
 
 def test_a_well_with_no_depths_still_gives_the_unit_its_registry_method_states() -> None:
     sent = tables.from_model(pydiggs.read(PIEZOMETER))
+    units = {f["element"]: f["depth_uom"] for f in sent.rows("features")}
+    assert units == {"Borehole": "ft", "Well": "ft"}
+
+
+def test_the_registry_unit_does_not_depend_on_the_files_xlink_prefix() -> None:
+    renamed = PIEZOMETER.read_bytes().replace(b"xmlns:xlink=", b"xmlns:xl=")
+    renamed = renamed.replace(b"xlink:", b"xl:")
+    assert b"xlink:" not in renamed
+    sent = tables.from_model(pydiggs.read_bytes(renamed))
     units = {f["element"]: f["depth_uom"] for f in sent.rows("features")}
     assert units == {"Borehole": "ft", "Well": "ft"}
 
