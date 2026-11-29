@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-11-29
+
 ### Added
 
 - **Wells with screens, samples taken at a point, and specimens (preview).** The tables
@@ -1893,7 +1895,8 @@ Stable release of the DIGGS 3.0 and packaging work first shipped as 1.0.0a1.
 ### Changed
 - License Apache-2.0; optional log output CLI control; docs updates.
 
-[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.18.1...HEAD
+[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.19.0...HEAD
+[1.19.0]: https://github.com/xinp-hub/pydiggs/compare/v1.18.1...v1.19.0
 [1.18.1]: https://github.com/xinp-hub/pydiggs/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/xinp-hub/pydiggs/compare/v1.17.0...v1.18.0
 [1.17.0]: https://github.com/xinp-hub/pydiggs/compare/v1.16.0...v1.17.0
