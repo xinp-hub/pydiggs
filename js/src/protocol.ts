@@ -60,7 +60,12 @@ export type RequestKind =
   | "diff"
   | "capabilities"
   | "tables"
-  | "tables-from-diggs";
+  | "tables-from-diggs"
+  | "conformance-classes"
+  | "conformance-new"
+  | "conformance-reference"
+  | "conformance-grade"
+  | "conformance-verify";
 
 /** The request's parameters, in the HTTP API's own names. */
 export interface RequestParameters {
@@ -70,7 +75,11 @@ export interface RequestParameters {
   diggs_version?: string;
   /** validate: most findings reported. Default: pyDIGGS's, 10 000. */
   max_findings?: number;
-  /** validate: seconds pyDIGGS may spend, checked between steps. Default: no budget. */
+  /**
+   * validate: seconds pyDIGGS may spend, checked between steps. Default: no budget.
+   * conformance-*: seconds for reading, and again for validating, each file graded.
+   * Default: the suite's, 120.
+   */
   time_budget?: number;
   /** validate, ags4-check: "findings" (default) or "sarif". */
   format?: "findings" | "sarif";
@@ -100,23 +109,44 @@ export interface RequestParameters {
   step?: string;
   /** explain: the rule id. */
   rule_id?: string;
+  /** conformance-new: the class of the challenge. */
+  class_id?: string;
+  /** conformance-new: the product the challenge is for. */
+  product?: string;
+  /** conformance-new: the product's version. */
+  version?: string;
+  /** conformance-new: the seed. Default: a random one. */
+  seed?: string;
 }
 
 /** page -> worker. `data` is transferred. */
 export interface RequestMessage {
   id: number;
   type: RequestKind;
-  /** validate, read: the file name to report; diff: the old file's; tables: the package's. */
+  /**
+   * validate, read: the file name to report; diff: the old file's; tables: the package's;
+   * conformance-grade, conformance-verify: the submission's, which the evidence records.
+   */
   name?: string;
   /**
    * validate, read, convert, ags4-check, tables-from-diggs: the document; diff: the old
-   * file; tables: the package, a ZIP.
+   * file; tables: the package, a ZIP; conformance-reference, -grade, -verify: the
+   * challenge (`challenge.json` or the challenge ZIP); conformance-new: the other
+   * product's export a pairwise challenge is made from.
    */
   data?: ArrayBuffer;
   /** diff: the new file's name to report. */
   newName?: string;
-  /** diff: the new file. Transferred like `data`. */
+  /**
+   * diff: the new file; conformance-grade, conformance-verify: the submission (a DIGGS
+   * file, or the filled answers.csv of an import class). Transferred like `data`.
+   */
   newData?: ArrayBuffer;
+  /**
+   * conformance-verify: the evidence to compare with; conformance-new: the evidence of
+   * the export a pairwise challenge is made from. Transferred like `data`.
+   */
+  evidence?: ArrayBuffer;
   /** ags4-check: an AGS4 data dictionary. Transferred like `data`. */
   dictionary?: ArrayBuffer;
   parameters?: RequestParameters;
