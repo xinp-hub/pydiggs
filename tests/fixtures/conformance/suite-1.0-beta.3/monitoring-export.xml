@@ -1,0 +1,329 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<Diggs xmlns="http://diggsml.org/schemas/3" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:glr="http://www.opengis.net/gml/3.3/lr" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://diggsml.org/schemas/3 https://diggsml.org/schemas/3.0.0/Diggs.xsd" gml:id="Diggs">
+  <documentInformation>
+    <DocumentInformation>
+      <creationDate indeterminatePosition="unknown"/>
+    </DocumentInformation>
+  </documentInformation>
+  <project>
+    <Project gml:id="project-P-96271A">
+      <gml:name>P-96271A</gml:name>
+      <gml:name>Harbour Embankment &amp; Approach 96271A</gml:name>
+    </Project>
+  </project>
+  <samplingFeature>
+    <Borehole gml:id="boring-1">
+      <gml:name>PZ-39</gml:name>
+      <projectRef xlink:href="#project-P-96271A"/>
+      <referencePoint>
+        <PointLocation gml:id="boring-1.point" srsDimension="3">
+          <gml:pos>471488.00 207521.00 35.05</gml:pos>
+        </PointLocation>
+      </referencePoint>
+      <centerLine>
+        <LinearExtent gml:id="boring-1.centerLine" srsDimension="3">
+          <gml:posList>471488.00 207521.00 35.05</gml:posList>
+        </LinearExtent>
+      </centerLine>
+      <linearReferencing>
+        <LinearSpatialReferenceSystem gml:id="boring-1-lrs">
+          <gml:identifier codeSpace="urn:x-pydiggs:id">boring-1-lrs</gml:identifier>
+          <glr:linearElement xlink:href="#boring-1.centerLine"/>
+          <lrm>
+            <LinearReferencingMethod gml:id="boring-1-lrs.lrm">
+              <gml:identifier codeSpace="urn:x-pydiggs:id">boring-1-lrs.lrm</gml:identifier>
+              <name>trueMeters</name>
+              <type>absolute</type>
+              <units>m</units>
+            </LinearReferencingMethod>
+          </lrm>
+        </LinearSpatialReferenceSystem>
+      </linearReferencing>
+      <totalMeasuredDepth uom="m">10.00</totalMeasuredDepth>
+    </Borehole>
+  </samplingFeature>
+  <samplingFeature>
+    <Borehole gml:id="boring-2">
+      <gml:name>PZ 40A</gml:name>
+      <projectRef xlink:href="#project-P-96271A"/>
+      <referencePoint>
+        <PointLocation gml:id="boring-2.point" srsDimension="3">
+          <gml:pos>471480.00 207575.00 17.18</gml:pos>
+        </PointLocation>
+      </referencePoint>
+      <centerLine>
+        <LinearExtent gml:id="boring-2.centerLine" srsDimension="3">
+          <gml:posList>471480.00 207575.00 17.18</gml:posList>
+        </LinearExtent>
+      </centerLine>
+      <linearReferencing>
+        <LinearSpatialReferenceSystem gml:id="boring-2-lrs">
+          <gml:identifier codeSpace="urn:x-pydiggs:id">boring-2-lrs</gml:identifier>
+          <glr:linearElement xlink:href="#boring-2.centerLine"/>
+          <lrm>
+            <LinearReferencingMethod gml:id="boring-2-lrs.lrm">
+              <gml:identifier codeSpace="urn:x-pydiggs:id">boring-2-lrs.lrm</gml:identifier>
+              <name>trueMeters</name>
+              <type>absolute</type>
+              <units>m</units>
+            </LinearReferencingMethod>
+          </lrm>
+        </LinearSpatialReferenceSystem>
+      </linearReferencing>
+      <totalMeasuredDepth uom="m">7.50</totalMeasuredDepth>
+    </Borehole>
+  </samplingFeature>
+  <samplingFeature>
+    <Borehole gml:id="boring-3">
+      <gml:name>PZ-41</gml:name>
+      <projectRef xlink:href="#project-P-96271A"/>
+      <referencePoint>
+        <PointLocation gml:id="boring-3.point" srsDimension="3">
+          <gml:pos>471554.00 207539.00 21.27</gml:pos>
+        </PointLocation>
+      </referencePoint>
+      <centerLine>
+        <LinearExtent gml:id="boring-3.centerLine" srsDimension="3">
+          <gml:posList>471554.00 207539.00 21.27</gml:posList>
+        </LinearExtent>
+      </centerLine>
+      <linearReferencing>
+        <LinearSpatialReferenceSystem gml:id="boring-3-lrs">
+          <gml:identifier codeSpace="urn:x-pydiggs:id">boring-3-lrs</gml:identifier>
+          <glr:linearElement xlink:href="#boring-3.centerLine"/>
+          <lrm>
+            <LinearReferencingMethod gml:id="boring-3-lrs.lrm">
+              <gml:identifier codeSpace="urn:x-pydiggs:id">boring-3-lrs.lrm</gml:identifier>
+              <name>trueMeters</name>
+              <type>absolute</type>
+              <units>m</units>
+            </LinearReferencingMethod>
+          </lrm>
+        </LinearSpatialReferenceSystem>
+      </linearReferencing>
+      <totalMeasuredDepth uom="m">12.50</totalMeasuredDepth>
+    </Borehole>
+  </samplingFeature>
+  <measurement>
+    <Monitor gml:id="monitor-1">
+      <gml:name>PZ-39 water levels</gml:name>
+      <projectRef xlink:href="#project-P-96271A"/>
+      <samplingFeatureRef xlink:href="#boring-1"/>
+      <monitorLocation xlink:href="#monitor-1.sensor-location"/>
+      <outcome>
+        <TemporalResult gml:id="monitor-1.result">
+          <timeDomain>
+            <TimePositionList gml:id="monitor-1.times">
+              <timePositionList>2025-09-21T23:00:00Z 2025-09-22T00:00:00Z 2025-09-22T01:00:00Z 2025-09-22T02:00:00Z 2025-09-22T03:00:00Z 2025-09-22T04:00:00Z 2025-09-22T05:00:00Z 2025-09-22T06:00:00Z 2025-09-22T07:00:00Z 2025-09-22T08:00:00Z 2025-09-22T09:00:00Z 2025-09-22T10:00:00Z 2025-09-22T11:00:00Z 2025-09-22T12:00:00Z 2025-09-22T13:00:00Z 2025-09-22T14:00:00Z 2025-09-22T15:00:00Z 2025-09-22T16:00:00Z 2025-09-22T17:00:00Z 2025-09-22T18:00:00Z 2025-09-22T19:00:00Z 2025-09-22T20:00:00Z 2025-09-22T21:00:00Z 2025-09-22T22:00:00Z 2025-09-22T23:00:00Z 2025-09-23T00:00:00Z 2025-09-23T04:00:00Z 2025-09-23T05:00:00Z 2025-09-23T06:00:00Z 2025-09-23T07:00:00Z 2025-09-23T08:00:00Z 2025-09-23T09:00:00Z 2025-09-23T10:00:00Z 2025-09-23T11:00:00Z 2025-09-23T12:00:00Z 2025-09-23T13:00:00Z 2025-09-23T14:00:00Z 2025-09-23T15:00:00Z 2025-09-23T16:00:00Z 2025-09-23T17:00:00Z 2025-09-23T18:00:00Z 2025-09-23T19:00:00Z 2025-09-23T20:00:00Z 2025-09-23T21:00:00Z 2025-09-23T22:00:00Z 2025-09-23T23:00:00Z 2025-09-24T00:00:00Z</timePositionList>
+            </TimePositionList>
+          </timeDomain>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>water_depth</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#water_depth">water_depth</propertyClass>
+                      <uom>m</uom>
+                    </Property>
+                    <Property index="2">
+                      <propertyName>water_elev</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#water_elev">water_elev</propertyClass>
+                      <uom>m</uom>
+                    </Property>
+                    <Property index="3">
+                      <propertyName>temperature</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#temperature">temperature</propertyClass>
+                      <uom>degC</uom>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">3.42,31.63,11.6 3.38,31.67,11.6 3.35,31.70,11.5 3.35,31.70,11.6 3.35,31.70,11.8 3.32,31.73,11.8 3.28,31.77,11.8 3.31,31.74,12.0 3.35,31.70,11.8 3.32,31.73,12.0 3.32,31.73,12.1 3.36,31.69,11.9 3.32,31.73,12.1 3.36,31.69,11.9 3.33,31.72,12.1 3.34,31.71,12.3 3.38,31.67,12.4 3.40,31.65,12.2 3.36,31.69,12.4 3.32,31.73,12.4 3.28,31.77,12.3 3.28,31.77,12.5 3.27,31.78,12.4 3.31,31.74,12.5 3.32,31.73,12.4 3.30,31.75,12.6 3.31,31.74,12.4 3.32,31.73,12.4 3.32,31.73,12.5 3.35,31.70,12.7 3.32,31.73,12.6 3.32,31.73,12.5 3.34,31.71,12.4 3.30,31.75,12.4 3.32,31.73,12.4 3.29,31.76,12.2 3.29,31.76,12.1 3.29,31.76,11.9 3.31,31.74,12.0 3.32,31.73,11.8 3.35,31.70,11.8 3.32,31.73,11.9 3.35,31.70,12.0 3.36,31.69,12.2 3.40,31.65,12.4 3.44,31.61,12.4 3.46,31.59,12.3</dataValues>
+            </ResultSet>
+          </results>
+        </TemporalResult>
+      </outcome>
+      <procedure>
+        <WaterLevelMonitoring gml:id="monitor-1.procedure">
+          <testProcedureEquipment>
+            <Sensor gml:id="monitor-1.sensor">
+              <gml:name>VW-15825</gml:name>
+              <detector>
+                <Detector gml:id="monitor-1.detector">
+                  <detectorLocation>
+                    <PointLocation gml:id="monitor-1.sensor-location" srsName="#boring-1-lrs" srsDimension="1">
+                      <gml:pos>7.00</gml:pos>
+                    </PointLocation>
+                  </detectorLocation>
+                </Detector>
+              </detector>
+            </Sensor>
+          </testProcedureEquipment>
+          <referencePoints>
+            <ReferencePoint gml:id="monitor-1.datum">
+              <time>
+                <TimeInterval gml:id="monitor-1.datum.time">
+                  <start>2025-09-20T00:00:00Z</start>
+                </TimeInterval>
+              </time>
+              <rpLocation xlink:href="#boring-1.point"/>
+            </ReferencePoint>
+          </referencePoints>
+        </WaterLevelMonitoring>
+      </procedure>
+    </Monitor>
+  </measurement>
+  <measurement>
+    <Monitor gml:id="monitor-2">
+      <gml:name>PZ 40A water levels</gml:name>
+      <projectRef xlink:href="#project-P-96271A"/>
+      <samplingFeatureRef xlink:href="#boring-2"/>
+      <monitorLocation xlink:href="#monitor-2.sensor-location"/>
+      <outcome>
+        <TemporalResult gml:id="monitor-2.result">
+          <timeDomain>
+            <TimePositionList gml:id="monitor-2.times">
+              <timePositionList>2024-04-16T11:45:00Z 2024-04-16T12:45:00Z 2024-04-16T13:45:00Z 2024-04-16T14:45:00Z 2024-04-16T15:45:00Z 2024-04-16T16:45:00Z 2024-04-16T17:45:00Z 2024-04-16T18:45:00Z 2024-04-16T19:45:00Z 2024-04-16T20:45:00Z 2024-04-16T21:45:00Z 2024-04-16T22:45:00Z 2024-04-16T23:45:00Z 2024-04-17T00:45:00Z 2024-04-17T01:45:00Z 2024-04-17T02:45:00Z 2024-04-17T03:45:00Z 2024-04-17T04:45:00Z 2024-04-17T05:45:00Z 2024-04-17T06:45:00Z 2024-04-17T13:45:00Z 2024-04-17T14:45:00Z 2024-04-17T15:45:00Z 2024-04-17T16:45:00Z 2024-04-17T17:45:00Z 2024-04-17T18:45:00Z 2024-04-17T19:45:00Z 2024-04-17T20:45:00Z 2024-04-17T21:45:00Z 2024-04-17T22:45:00Z 2024-04-17T23:45:00Z 2024-04-18T00:45:00Z 2024-04-18T01:45:00Z 2024-04-18T02:45:00Z 2024-04-18T03:45:00Z</timePositionList>
+            </TimePositionList>
+          </timeDomain>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>water_depth</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#water_depth">water_depth</propertyClass>
+                      <uom>m</uom>
+                    </Property>
+                    <Property index="2">
+                      <propertyName>water_elev</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#water_elev">water_elev</propertyClass>
+                      <uom>m</uom>
+                    </Property>
+                    <Property index="3">
+                      <propertyName>temperature</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#temperature">temperature</propertyClass>
+                      <uom>degC</uom>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">5.74,11.44,9.9 5.74,11.44,10.1 5.73,11.45,10.2 5.77,11.41,10.0 5.73,11.45, 5.72,11.46, 5.76,11.42, 5.76,11.42,9.9 5.72,11.46,10.0 5.72,11.46,9.8 5.68,11.50,9.9 5.70,11.48,10.1 5.67,11.51,10.3 0.00,17.18,10.4 5.70,11.48,10.5 5.74,11.44,10.7 5.77,11.41,10.7 5.80,11.38,10.9 5.79,11.39,10.8 5.82,11.36,11.0 5.84,11.34,10.9 5.85,11.33,11.1 5.89,11.29,10.9 5.88,11.30,10.8 5.85,11.33,10.8 5.87,11.31,10.8 5.89,11.29,10.7 5.90,11.28,10.7 5.90,11.28,10.7 5.88,11.30,10.5 5.87,11.31,10.3 5.90,11.28,10.4 5.90,11.28,10.2 5.90,11.28,10.2 5.90,11.28,10.2</dataValues>
+            </ResultSet>
+          </results>
+        </TemporalResult>
+      </outcome>
+      <procedure>
+        <WaterLevelMonitoring gml:id="monitor-2.procedure">
+          <testProcedureEquipment>
+            <Sensor gml:id="monitor-2.sensor">
+              <gml:name>VW-74597</gml:name>
+              <detector>
+                <Detector gml:id="monitor-2.detector">
+                  <detectorLocation>
+                    <PointLocation gml:id="monitor-2.sensor-location" srsName="#boring-2-lrs" srsDimension="1">
+                      <gml:pos>6.50</gml:pos>
+                    </PointLocation>
+                  </detectorLocation>
+                </Detector>
+              </detector>
+            </Sensor>
+          </testProcedureEquipment>
+          <referencePoints>
+            <ReferencePoint gml:id="monitor-2.datum">
+              <time>
+                <TimeInterval gml:id="monitor-2.datum.time">
+                  <start>2024-04-15T00:00:00Z</start>
+                </TimeInterval>
+              </time>
+              <rpLocation xlink:href="#boring-2.point"/>
+            </ReferencePoint>
+          </referencePoints>
+        </WaterLevelMonitoring>
+      </procedure>
+    </Monitor>
+  </measurement>
+  <measurement>
+    <Monitor gml:id="monitor-3">
+      <gml:name>PZ-41 water levels</gml:name>
+      <projectRef xlink:href="#project-P-96271A"/>
+      <samplingFeatureRef xlink:href="#boring-3"/>
+      <monitorLocation xlink:href="#monitor-3.sensor-location"/>
+      <outcome>
+        <TemporalResult gml:id="monitor-3.result">
+          <timeDomain>
+            <TimePositionList gml:id="monitor-3.times">
+              <timePositionList>2025-05-23T20:15:00Z 2025-05-23T20:45:00Z 2025-05-23T21:15:00Z 2025-05-23T21:45:00Z 2025-05-23T22:15:00Z 2025-05-23T22:45:00Z 2025-05-23T23:15:00Z 2025-05-23T23:45:00Z 2025-05-24T00:15:00Z 2025-05-24T00:45:00Z 2025-05-24T02:15:00Z 2025-05-24T02:45:00Z 2025-05-24T03:15:00Z 2025-05-24T03:45:00Z 2025-05-24T04:15:00Z 2025-05-24T04:45:00Z 2025-05-24T05:15:00Z 2025-05-24T05:45:00Z 2025-05-24T06:15:00Z 2025-05-24T06:45:00Z 2025-05-24T07:15:00Z 2025-05-24T07:45:00Z 2025-05-24T08:15:00Z 2025-05-24T08:45:00Z 2025-05-24T09:15:00Z 2025-05-24T09:45:00Z 2025-05-24T10:15:00Z 2025-05-24T10:45:00Z 2025-05-24T11:15:00Z 2025-05-24T11:45:00Z 2025-05-24T12:15:00Z 2025-05-24T12:45:00Z 2025-05-24T13:15:00Z 2025-05-24T13:45:00Z 2025-05-24T14:15:00Z 2025-05-24T14:45:00Z 2025-05-24T15:15:00Z 2025-05-24T15:45:00Z 2025-05-24T16:15:00Z 2025-05-24T16:45:00Z 2025-05-24T17:15:00Z 2025-05-24T17:45:00Z 2025-05-24T18:15:00Z 2025-05-24T18:45:00Z 2025-05-24T19:15:00Z</timePositionList>
+            </TimePositionList>
+          </timeDomain>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>water_depth</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#water_depth">water_depth</propertyClass>
+                      <uom>m</uom>
+                    </Property>
+                    <Property index="2">
+                      <propertyName>water_elev</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#water_elev">water_elev</propertyClass>
+                      <uom>m</uom>
+                    </Property>
+                    <Property index="3">
+                      <propertyName>temperature</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#temperature">temperature</propertyClass>
+                      <uom>degC</uom>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">0.84,20.43,9.4 0.88,20.39,9.6 0.91,20.36,9.6 0.88,20.39,9.4 0.84,20.43,9.5 0.80,20.47,9.7 0.79,20.48,9.9 0.79,20.48,9.7 0.81,20.46,9.6 0.83,20.44,9.6 0.87,20.40,9.6 0.90,20.37,9.8 0.94,20.33,9.6 0.95,20.32,9.6 0.92,20.35,9.6 0.91,20.36,9.5 0.89,20.38,9.6 0.86,20.41,9.6 0.88,20.39,9.6 0.90,20.37,9.4 0.94,20.33,9.4 0.98,20.29,9.4 0.95,20.32,9.4 0.97,20.30,9.4 0.94,20.33,9.2 0.97,20.30,9.2 1.01,20.26,9.2 1.04,20.23,9.1 1.07,20.20,9.1 1.06,20.21,9.3 1.09,20.18,9.5 1.08,20.19,9.4 1.08,20.19,9.6 1.09,20.18,9.7 1.07,20.20,9.8 1.08,20.19,9.9 1.05,20.22,9.8 1.03,20.24,9.9 1.00,20.27,9.8 0.97,20.30,9.6 0.93,20.34,9.8 0.96,20.31,10.0 1.00,20.27,10.0 1.03,20.24,9.9 1.01,20.26,10.1</dataValues>
+            </ResultSet>
+          </results>
+        </TemporalResult>
+      </outcome>
+      <procedure>
+        <WaterLevelMonitoring gml:id="monitor-3.procedure">
+          <testProcedureEquipment>
+            <Sensor gml:id="monitor-3.sensor">
+              <gml:name>VW-24350</gml:name>
+              <detector>
+                <Detector gml:id="monitor-3.detector">
+                  <detectorLocation>
+                    <PointLocation gml:id="monitor-3.sensor-location" srsName="#boring-3-lrs" srsDimension="1">
+                      <gml:pos>9.50</gml:pos>
+                    </PointLocation>
+                  </detectorLocation>
+                </Detector>
+              </detector>
+            </Sensor>
+          </testProcedureEquipment>
+          <referencePoints>
+            <ReferencePoint gml:id="monitor-3.datum">
+              <time>
+                <TimeInterval gml:id="monitor-3.datum.time">
+                  <start>2025-05-22T00:00:00Z</start>
+                </TimeInterval>
+              </time>
+              <rpLocation xlink:href="#boring-3.point"/>
+            </ReferencePoint>
+          </referencePoints>
+        </WaterLevelMonitoring>
+      </procedure>
+    </Monitor>
+  </measurement>
+</Diggs>

@@ -1,0 +1,11 @@
+question_id,answer
+core.project-name,Northgate Embankment & Approach 17044B
+core.locations,3
+core.total-depth,34.4488189
+values.tests,15
+values.n-value,12
+values.n-value-low,0
+values.penetration,2.95275591
+values.deepest,24.6062992
+values.hammer-efficiency,63
+robustness.defect,invalid-unit

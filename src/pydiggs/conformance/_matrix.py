@@ -9,8 +9,9 @@ against the suite's own challenge. Testing B on *A's* export needs an import cha
 made from A's export (``new(..., from_export=...)``); the evidence graded from one carries
 a ``source_export`` that names A's file by its SHA-256. That is B's statement, so it fills
 a round-trip cell in only beside A's own passing export evidence, in the same folder and
-verified: ``read`` when B's answers passed, ``not-read`` when they failed. A pair without
-both documents is ``not-tested-together``.
+verified: ``read`` when B's answers passed, ``read-as-written`` when the advisory
+``source-file`` stage passed as well (the answers about the file as A wrote it), and
+``not-read`` when they failed. A pair without both documents is ``not-tested-together``.
 """
 
 from __future__ import annotations
@@ -40,9 +41,9 @@ __all__ = [
 ]
 
 #: The version of the diggs-conformance-matrix document; preview.
-MATRIX_SCHEMA_VERSION: Final = "1.0-beta.1"
+MATRIX_SCHEMA_VERSION: Final = "1.0-beta.2"
 #: The resource name of its packaged JSON Schema.
-MATRIX_SCHEMA_RESOURCE: Final = "diggs-conformance-matrix-1.0-beta.1.schema.json"
+MATRIX_SCHEMA_RESOURCE: Final = "diggs-conformance-matrix-1.0-beta.2.schema.json"
 #: Where that schema is published; the ``$id`` of the schema.
 #: (The schema's own ``$id`` spells it out in full.)
 MATRIX_SCHEMA_URL: Final = "https://xinp-hub.github.io/pydiggs/" + (
@@ -67,11 +68,22 @@ PAIRWISE_NOTE: Final = (
     "read: the exporting product's file, named by its SHA-256, passed the export class;"
     " that file was the one in the importing product's challenge; and the answers given"
     " for the importing product are right for it. Each of the three is verified here from"
-    " evidence in this folder. not-read: the same, and none of the answers given passed."
-    " not-tested-together: no such evidence, or the exporter's own evidence is not in"
-    " this folder. Self-tested: a cell does not show which software opened the file, nor"
-    " that the answers were taken from that file rather than from another copy of the"
-    " same data."
+    " evidence in this folder. read-as-written: as read, and the answers about that file"
+    " as its exporter wrote it (identifiers, units and values as written, where it differs"
+    " from the suite's own file) were right too. not-read: the same, and none of the"
+    " answers given passed. not-tested-together: no such evidence, or the exporter's own"
+    " evidence is not in this folder. Self-tested: a read cell does not show that the"
+    " answers were taken from that file rather than from another copy of the same data."
+    " read-as-written shows the answers came from this file; it does not show which"
+    " software opened it."
+)
+#: A ``read`` cell's note: why it is not ``read-as-written``.
+NOTE_FAILED: Final = (
+    "the source-file stage failed: an answer about the file as its exporter wrote it was wrong"
+)
+NOTE_NOT_RUN: Final = (
+    "the source-file stage was not run: the export does not differ from the suite's own"
+    " file in what can be asked"
 )
 #: On verified pairwise evidence that decides no cell, in place of "reproduced".
 UNBOUND: Final = (
@@ -98,6 +110,8 @@ class Entry:
     ``source_export`` is None, except for evidence of an import challenge made from
     another product's export: such an entry decides a round-trip cell and no class, and
     its ``reason`` says so when the exporter's own evidence is not in the folder.
+    ``source_file`` is the status of its ``source-file`` stage, as the document states
+    it (empty when it has none).
     """
 
     path: str
@@ -111,6 +125,7 @@ class Entry:
     submission_sha256: str = ""
     source_export: SourceExport | None = None
     seed: str = ""
+    source_file: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """The entry as plain data."""
@@ -133,11 +148,14 @@ class RoundTrip:
     """One cell of a family's round-trip table: an exporter and an importer.
 
     ``status`` is ``read`` when verified evidence of an import challenge made from the
-    exporter's file passed, ``not-read`` when such evidence exists and none passed, and
+    exporter's file passed, ``read-as-written`` when its advisory ``source-file`` stage
+    passed as well, ``not-read`` when such evidence exists and none passed, and
     ``not-tested-together`` when there is none: then both products passed their class
-    separately, against the suite's own challenge. A ``read`` or ``not-read`` cell cites
-    what decided it: ``export_sha256``, the digest of the exported file in the challenge,
-    and ``evidence``, the path of the import evidence under the matrix folder.
+    separately, against the suite's own challenge. A tested cell cites what decided it:
+    ``export_sha256``, the digest of the exported file in the challenge, and
+    ``evidence``, the path of the import evidence under the matrix folder. A ``read``
+    cell's ``note`` says why it is not ``read-as-written``: the ``source-file`` stage
+    failed or was not run.
     """
 
     family: str
@@ -146,6 +164,7 @@ class RoundTrip:
     status: str = "not-tested-together"
     export_sha256: str | None = None
     evidence: str | None = None
+    note: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """The cell as plain data."""
@@ -159,6 +178,8 @@ class RoundTrip:
             out["export_sha256"] = self.export_sha256
         if self.evidence is not None:
             out["evidence"] = self.evidence
+        if self.note is not None:
+            out["note"] = self.note
         return out
 
 
@@ -211,7 +232,8 @@ class Matrix:
         Pairwise evidence counts only when the export evidence it was made from is in the
         folder too (:func:`_source_entry`). What it says of its source is the importing
         party's own statement, so a name alone never decides a cell. A passing entry
-        decides before a failing one.
+        decides before a failing one, and one whose ``source-file`` stage passed too
+        before one whose stage did not.
         """
         found: dict[tuple[tuple[str, str], tuple[str, str]], Entry] = {}
         for entry in self.entries:
@@ -222,7 +244,7 @@ class Matrix:
                 continue
             exporter = (source.product_name, source.product_version)
             pair = (exporter, (entry.product_name, entry.product_version))
-            if pair not in found or (found[pair].verdict != "pass" and entry.verdict == "pass"):
+            if pair not in found or _rank(entry) > _rank(found[pair]):
                 found[pair] = entry
         return found
 
@@ -249,9 +271,9 @@ class Matrix:
                 if entry is None or entry.source_export is None:
                     out.append(RoundTrip(family, exporter, importer))
                     continue
-                status = "read" if entry.verdict == "pass" else "not-read"
+                status, note = _status(entry)
                 digest = entry.source_export.export_sha256
-                out.append(RoundTrip(family, exporter, importer, status, digest, entry.path))
+                out.append(RoundTrip(family, exporter, importer, status, digest, entry.path, note))
         return tuple(out)
 
     @property
@@ -347,7 +369,8 @@ class Matrix:
             ]
             lines += [
                 f"| {r.family} | {_markdown(f'{r.exporter[0]} {r.exporter[1]}')}"
-                f" | {_markdown(f'{r.importer[0]} {r.importer[1]}')} | {r.status}"
+                f" | {_markdown(f'{r.importer[0]} {r.importer[1]}')}"
+                f" | {r.status}{'' if r.note is None else f' ({_markdown(r.note)})'}"
                 f" | `{r.export_sha256}` |"
                 for r in tested
             ]
@@ -380,7 +403,7 @@ class Matrix:
             f"<tr><td><code>{escape(r.family)}</code></td>"
             f"<td>{escape(f'{r.exporter[0]} {r.exporter[1]}')}</td>"
             f"<td>{escape(f'{r.importer[0]} {r.importer[1]}')}</td>"
-            f"<td>{escape(r.status)}</td>"
+            f"<td>{escape(r.status)}{'' if r.note is None else f' ({escape(r.note)})'}</td>"
             f"<td><code>{escape(r.export_sha256 or '')}</code></td></tr>"
             for r in self.round_trips()
         )
@@ -445,9 +468,28 @@ def _source_entry(entry: Entry, entries: tuple[Entry, ...]) -> Entry | None:
     return None
 
 
+def _rank(entry: Entry) -> int:
+    """How strongly pairwise ``entry`` claims its cell: the strongest decides."""
+    return (entry.verdict == "pass") * 2 + (entry.source_file == "pass")
+
+
+def _status(entry: Entry) -> tuple[str, str | None]:
+    """The status of the cell pairwise ``entry`` decides, and the note a ``read`` cell has."""
+    if entry.verdict != "pass":
+        return "not-read", None
+    if entry.source_file == "pass":
+        return "read-as-written", None
+    if entry.source_file == "fail":
+        return "read", NOTE_FAILED
+    if entry.source_file == "not-run":
+        return "read", NOTE_NOT_RUN
+    return "read", None
+
+
 def _cited(trip: RoundTrip) -> str:
     """What a tested round-trip cell cites, for the text report."""
-    return "" if trip.export_sha256 is None else f" (export sha256 {trip.export_sha256})"
+    cited = "" if trip.export_sha256 is None else f" (export sha256 {trip.export_sha256})"
+    return cited if trip.note is None else f"{cited}; {trip.note}"
 
 
 def _evidence_files(folder: Path) -> Iterator[Path]:
@@ -522,6 +564,20 @@ def _stated(document: dict[str, Any]) -> dict[str, str]:
     }
 
 
+def _source_file_status(document: dict[str, Any]) -> str:
+    """The status the document gives its ``source-file`` stage; empty when it has none.
+
+    Only a verified document counts, and verifying compares every stage, so the status
+    is the one grading again gives.
+    """
+    stages = document.get("stages")
+    for stage in stages if isinstance(stages, list) else []:
+        if isinstance(stage, dict) and stage.get("id") == "source-file":
+            status = stage.get("status")
+            return status if isinstance(status, str) else ""
+    return ""
+
+
 def _entry(path: Path, base: Path, max_bytes: int, time_budget: float | None) -> Entry:
     from pydiggs.conformance._grade import verify  # noqa: PLC0415  # grading loads on demand
 
@@ -553,6 +609,7 @@ def _entry(path: Path, base: Path, max_bytes: int, time_budget: float | None) ->
                 source = SourceExport.from_dict(document["source_export"])
             except ValueError as exc:
                 raise _UnverifiedError(f"a malformed diggs-conformance document: {exc}") from None
+            stated["source_file"] = _source_file_status(document)
         found = _submission(path.parent, named)
         if found is None:
             raise _UnverifiedError(

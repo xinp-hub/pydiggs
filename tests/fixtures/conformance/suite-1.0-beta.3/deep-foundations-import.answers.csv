@@ -1,0 +1,10 @@
+question_id,answer
+core.project-name,Northgate Retaining Wall & Approach 7A65FB
+core.piles,2
+core.embedded-length,48.8845144
+values.blow-count,25
+values.blow-count-low,0
+values.last-blows,99
+values.deepest,61.023622
+values.width,14.015748
+robustness.defect,broken-reference

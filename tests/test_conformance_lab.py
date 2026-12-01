@@ -199,6 +199,11 @@ def test_an_export_challenge_is_a_tables_package_that_the_kit_passes(
     assert result.passed, result.to_text()
 
 
+#: A seed whose non-plastic specimen is in the first boring, beside the Atterberg test the
+#: twins below are copied from (each suite version draws its own data for a seed).
+TWIN_SEED = "s5"
+
+
 def _np_depth_and_plastic_depth(challenge: conformance.Challenge) -> tuple[str, str]:
     tests = challenge.dataset().table("lab_tests").rows
     non_plastic = next(r for r in tests if r[4] == "NP")
@@ -217,7 +222,7 @@ def _atterberg_test(xml: str, depth: str, *, flag: bool) -> str:
 
 
 def test_values_invented_for_the_non_plastic_specimen_are_named() -> None:
-    challenge = _challenge_for(EXPORT)
+    challenge = _challenge_for(EXPORT, TWIN_SEED)
     non_plastic, _plastic = _np_depth_and_plastic_depth(challenge)
     xml = challenge.reference().decode()
     twin = _atterberg_test(xml, non_plastic, flag=False)
@@ -228,7 +233,7 @@ def test_values_invented_for_the_non_plastic_specimen_are_named() -> None:
 
 
 def test_a_plastic_specimen_flagged_non_plastic_is_named() -> None:
-    challenge = _challenge_for(EXPORT)
+    challenge = _challenge_for(EXPORT, TWIN_SEED)
     _non_plastic, plastic = _np_depth_and_plastic_depth(challenge)
     xml = challenge.reference().decode()
     twin = _atterberg_test(xml, plastic, flag=True)

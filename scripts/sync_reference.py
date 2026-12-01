@@ -173,6 +173,12 @@ PACKAGE_LOCAL = {
         "The conformance class catalogue (pydiggs.conformance): pyDIGGS's own data, checked "
         "against the bundled DIGGS 3.0.0 layout by tests/test_conformance_suite.py."
     ),
+    "conformance/diggs-conformance-1.0-beta.4.schema.json": (
+        "The diggs-conformance 1.0-beta.4 JSON Schema (pydiggs.conformance, preview; adds the "
+        "source-file stage of a pairwise import result and the stage status not-run): "
+        "pyDIGGS's own output contract, checked against the output by "
+        "tests/test_conformance_source_file.py."
+    ),
     "conformance/diggs-conformance-1.0-beta.3.schema.json": (
         "The diggs-conformance 1.0-beta.3 JSON Schema (pydiggs.conformance, preview; adds the "
         "optional source_export of a pairwise import result): pyDIGGS's own output contract, "
@@ -197,6 +203,11 @@ PACKAGE_LOCAL = {
         "The diggs-conformance-matrix 1.0-beta.1 JSON Schema (pydiggs conformance matrix, "
         "preview): pyDIGGS's own output contract, checked against the output by "
         "tests/test_conformance_matrix.py."
+    ),
+    "conformance/diggs-conformance-matrix-1.0-beta.2.schema.json": (
+        "The diggs-conformance-matrix 1.0-beta.2 JSON Schema (pydiggs conformance matrix, "
+        "preview; adds read-as-written and a round-trip cell's note): pyDIGGS's own output "
+        "contract, checked against the output by tests/test_conformance_matrix.py."
     ),
     "diff/diggs-diff-1.0.schema.json": (
         "The diggs-diff 1.0 JSON Schema (pydiggs.diff): pyDIGGS's own output contract, "

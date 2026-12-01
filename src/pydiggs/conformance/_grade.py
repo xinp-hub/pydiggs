@@ -22,9 +22,11 @@ from pydiggs import __version__
 from pydiggs.conformance import _facts, _registry
 from pydiggs.conformance._catalogue import ClassInfo
 from pydiggs.conformance._challenge import (
+    IMPORT_FILE,
     SUITE_VERSION,
     Challenge,
     SourceExport,
+    asks_the_file,
     honours_null_value,
     load,
 )
@@ -43,13 +45,13 @@ __all__ = [
     "verify",
 ]
 
-CONFORMANCE_SCHEMA_VERSION: Final = "1.0-beta.3"
+CONFORMANCE_SCHEMA_VERSION: Final = "1.0-beta.4"
 #: Every evidence schema version this release reads (verify, scorecard).
-READ_SCHEMA_VERSIONS: Final = ("1.0-beta.1", "1.0-beta.2", "1.0-beta.3")
+READ_SCHEMA_VERSIONS: Final = ("1.0-beta.1", "1.0-beta.2", "1.0-beta.3", "1.0-beta.4")
 CONFORMANCE_SCHEMA_URL: Final = (
-    "https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.3.schema.json"
+    "https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.4.schema.json"
 )
-SCHEMA_RESOURCE: Final = "diggs-conformance-1.0-beta.3.schema.json"
+SCHEMA_RESOURCE: Final = "diggs-conformance-1.0-beta.4.schema.json"
 
 #: What a self-tested result does and does not show; every evidence document carries it.
 STATEMENT: Final = (
@@ -67,6 +69,7 @@ _STAGE_TITLES: Final = {
     "fidelity": "Every source value, at its depth",
     "values": "Values read from the file",
     "robustness": "The planted defect is reported",
+    "source-file": "Answers only the exporter's file gives",
 }
 
 #: Check id -> what went wrong, in a few words.
@@ -106,10 +109,12 @@ class Item:
 class Stage:
     """One stage of grading.
 
-    ``status`` is ``pass``, ``fail`` or ``skipped`` (an earlier stage stopped the
-    grading). ``required`` says whether the stage decides the verdict. ``items`` lists
-    what failed, at most 200; ``failed`` is how many things failed in all (for the
-    validation stage, the number of validation errors).
+    ``status`` is ``pass``, ``fail``, ``skipped`` (an earlier stage stopped the
+    grading) or ``not-run`` (the stage had nothing to ask: only the ``source-file``
+    stage, when the export does not differ from the suite's own file). ``required``
+    says whether the stage decides the verdict. ``items`` lists what failed, at most
+    200; ``failed`` is how many things failed in all (for the validation stage, the
+    number of validation errors).
     """
 
     id: str
@@ -340,7 +345,9 @@ def _grade_export(
     )
     # A challenge is graded by the rules of the suite that made it.
     nulls = honours_null_value(challenge.suite_version)
-    seen = _registry.observe(challenge.info.scenario, model, nulls=nulls)
+    seen = _registry.observe(
+        challenge.info.scenario, model, nulls=nulls, suite=challenge.suite_version
+    )
     return (
         Stage(
             "readable",
@@ -414,6 +421,13 @@ def _judge(question: _facts.Question, answer: str | None) -> _facts.Outcome:
 
     if not answer:
         return outcome("missing", "conformance.answer-missing")
+    if question.kind == "exact":
+        # An identifier or a unit exactly as the file writes it.
+        return (
+            outcome("found")
+            if answer == question.expected.strip()
+            else outcome("differs", "conformance.answer-differs")
+        )
     if question.kind in ("text", "choice"):
         same = " ".join(answer.split()).casefold() == " ".join(question.expected.split()).casefold()
         return outcome("found") if same else outcome("differs", "conformance.answer-differs")
@@ -425,14 +439,30 @@ def _judge(question: _facts.Question, answer: str | None) -> _facts.Outcome:
 
 
 def _grade_import(challenge: Challenge, data: bytes) -> tuple[Stage, ...]:
-    asked = _registry.questions(challenge.dataset(), challenge.stream)
+    dataset = challenge.dataset()
+    asked = _registry.questions(dataset, challenge.stream)
     given = _answers(data)
     judged = [_judge(q, given.get(q.id)) for q in asked]
-    return (
+    stages = (
         _stage("core", [o for o in judged if o.group == "core"]),
         _stage("values", [o for o in judged if o.group == "values"]),
         _stage("robustness", [o for o in judged if o.group == "robustness"], required=False),
     )
+    if challenge.source_export is None or not asks_the_file(challenge.suite_version):
+        return stages
+    from pydiggs.conformance import _source_file  # noqa: PLC0415  # reads the export
+
+    # The key is worked out again from challenge.xml, which loading checked by its digest.
+    of_file = _source_file.questions(
+        dataset,
+        challenge.files[IMPORT_FILE],
+        suite=challenge.suite_version,
+        product=(challenge.product_name, challenge.product_version),
+    )
+    if not of_file:
+        return (*stages, Stage(_source_file.STAGE, False, "not-run", 0, 0))
+    judged_file = [_judge(q, given.get(q.id)) for q in of_file]
+    return (*stages, _stage(_source_file.STAGE, judged_file, required=False))
 
 
 def grade(
@@ -448,6 +478,10 @@ def grade(
     import class it is the filled ``answers.csv`` (or a JSON object of question id to
     answer). An export is graded in four stages (readable, validation, core, fidelity);
     an import in three (core, values, and robustness, which does not decide the verdict).
+    The answers to an import challenge made from another product's export are graded in
+    a fourth stage too, ``source-file``: the ``file.*`` questions about that file as it
+    is written, which does not decide the verdict either and is ``not-run`` when the
+    file does not differ from the suite's own in what can be asked.
     The submission is untrusted: its size and the time spent on it are limited.
 
     A challenge is graded by the rules of the suite version that made it, which the

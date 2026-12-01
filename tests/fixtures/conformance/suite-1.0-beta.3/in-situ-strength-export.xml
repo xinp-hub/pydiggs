@@ -1,0 +1,283 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<Diggs xmlns="http://diggsml.org/schemas/3" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:glr="http://www.opengis.net/gml/3.3/lr" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://diggsml.org/schemas/3 https://diggsml.org/schemas/3.0.0/Diggs.xsd" gml:id="Diggs">
+  <documentInformation>
+    <DocumentInformation>
+      <creationDate indeterminatePosition="unknown"/>
+    </DocumentInformation>
+  </documentInformation>
+  <project>
+    <Project gml:id="project-P-D965C1">
+      <gml:name>P-D965C1</gml:name>
+      <gml:name>Summit Bridge &amp; Approach D965C1</gml:name>
+    </Project>
+  </project>
+  <samplingFeature>
+    <Borehole gml:id="location-1">
+      <gml:name>VB 38A</gml:name>
+      <projectRef xlink:href="#project-P-D965C1"/>
+      <referencePoint>
+        <PointLocation gml:id="location-1.point" srsDimension="3">
+          <gml:pos>443845.00 206713.00 27.85</gml:pos>
+        </PointLocation>
+      </referencePoint>
+      <centerLine>
+        <LinearExtent gml:id="location-1.centerLine" srsDimension="3">
+          <gml:posList>443845.00 206713.00 27.85</gml:posList>
+        </LinearExtent>
+      </centerLine>
+      <linearReferencing>
+        <LinearSpatialReferenceSystem gml:id="location-1-lrs">
+          <gml:identifier codeSpace="urn:x-pydiggs:id">location-1-lrs</gml:identifier>
+          <glr:linearElement xlink:href="#location-1.centerLine"/>
+          <lrm>
+            <LinearReferencingMethod gml:id="location-1-lrs.lrm">
+              <gml:identifier codeSpace="urn:x-pydiggs:id">location-1-lrs.lrm</gml:identifier>
+              <name>trueFootage</name>
+              <type>absolute</type>
+              <units>ft</units>
+            </LinearReferencingMethod>
+          </lrm>
+        </LinearSpatialReferenceSystem>
+      </linearReferencing>
+      <totalMeasuredDepth uom="ft">35.00</totalMeasuredDepth>
+    </Borehole>
+  </samplingFeature>
+  <samplingFeature>
+    <Sounding gml:id="location-2">
+      <gml:name>DMT-40</gml:name>
+      <projectRef xlink:href="#project-P-D965C1"/>
+      <referencePoint>
+        <PointLocation gml:id="location-2.point" srsDimension="3">
+          <gml:pos>443901.00 206725.00 39.71</gml:pos>
+        </PointLocation>
+      </referencePoint>
+      <centerLine>
+        <LinearExtent gml:id="location-2.centerLine" srsDimension="3">
+          <gml:posList>443901.00 206725.00 39.71</gml:posList>
+        </LinearExtent>
+      </centerLine>
+      <linearReferencing>
+        <LinearSpatialReferenceSystem gml:id="location-2-lrs">
+          <gml:identifier codeSpace="urn:x-pydiggs:id">location-2-lrs</gml:identifier>
+          <glr:linearElement xlink:href="#location-2.centerLine"/>
+          <lrm>
+            <LinearReferencingMethod gml:id="location-2-lrs.lrm">
+              <gml:identifier codeSpace="urn:x-pydiggs:id">location-2-lrs.lrm</gml:identifier>
+              <name>trueFootage</name>
+              <type>absolute</type>
+              <units>ft</units>
+            </LinearReferencingMethod>
+          </lrm>
+        </LinearSpatialReferenceSystem>
+      </linearReferencing>
+      <totalMeasuredDepth uom="ft">17.50</totalMeasuredDepth>
+    </Sounding>
+  </samplingFeature>
+  <measurement>
+    <Test gml:id="vane-1">
+      <projectRef xlink:href="#project-P-D965C1"/>
+      <samplingFeatureRef xlink:href="#location-1"/>
+      <outcome>
+        <TestResult gml:id="vane-1.result">
+          <location>
+            <PointLocation gml:id="vane-1.location" srsName="#location-1-lrs" srsDimension="1">
+              <gml:pos>15.00</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>peak_strength</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#shear_strength_undrained">shear_strength_undrained</propertyClass>
+                      <uom>lbf/ft2</uom>
+                    </Property>
+                    <Property index="2">
+                      <propertyName>remoulded_strength</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#shear_strength_undrained_residual">shear_strength_undrained_residual</propertyClass>
+                      <uom>lbf/ft2</uom>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">200,32</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <InsituVaneTest gml:id="vane-1.procedure">
+          <intactVaneTest>
+            <VaneTestMeasurementData gml:id="vane-1.intactVaneTest">
+              <maximumMeasuredTorque uom="lbf.ft">124.1</maximumMeasuredTorque>
+            </VaneTestMeasurementData>
+          </intactVaneTest>
+          <remoldedVaneTest>
+            <VaneTestMeasurementData gml:id="vane-1.remoldedVaneTest">
+              <maximumMeasuredTorque uom="lbf.ft">19.9</maximumMeasuredTorque>
+            </VaneTestMeasurementData>
+          </remoldedVaneTest>
+          <vaneDiameter uom="in">2.50</vaneDiameter>
+          <vaneHeight uom="in">5.00</vaneHeight>
+        </InsituVaneTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="vane-2">
+      <projectRef xlink:href="#project-P-D965C1"/>
+      <samplingFeatureRef xlink:href="#location-1"/>
+      <outcome>
+        <TestResult gml:id="vane-2.result">
+          <location>
+            <PointLocation gml:id="vane-2.location" srsName="#location-1-lrs" srsDimension="1">
+              <gml:pos>22.50</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>peak_strength</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#shear_strength_undrained">shear_strength_undrained</propertyClass>
+                      <uom>lbf/ft2</uom>
+                    </Property>
+                    <Property index="2">
+                      <propertyName>remoulded_strength</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#shear_strength_undrained_residual">shear_strength_undrained_residual</propertyClass>
+                      <uom>lbf/ft2</uom>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">1750,472</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <InsituVaneTest gml:id="vane-2.procedure">
+          <intactVaneTest>
+            <VaneTestMeasurementData gml:id="vane-2.intactVaneTest">
+              <maximumMeasuredTorque uom="lbf.ft">31.2</maximumMeasuredTorque>
+            </VaneTestMeasurementData>
+          </intactVaneTest>
+          <remoldedVaneTest>
+            <VaneTestMeasurementData gml:id="vane-2.remoldedVaneTest">
+              <maximumMeasuredTorque uom="lbf.ft">8.4</maximumMeasuredTorque>
+            </VaneTestMeasurementData>
+          </remoldedVaneTest>
+          <vaneDiameter uom="in">2.50</vaneDiameter>
+          <vaneHeight uom="in">5.00</vaneHeight>
+        </InsituVaneTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="vane-3">
+      <projectRef xlink:href="#project-P-D965C1"/>
+      <samplingFeatureRef xlink:href="#location-1"/>
+      <outcome>
+        <TestResult gml:id="vane-3.result">
+          <location>
+            <PointLocation gml:id="vane-3.location" srsName="#location-1-lrs" srsDimension="1">
+              <gml:pos>30.00</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>peak_strength</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#shear_strength_undrained">shear_strength_undrained</propertyClass>
+                      <uom>lbf/ft2</uom>
+                    </Property>
+                    <Property index="2">
+                      <propertyName>remoulded_strength</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#shear_strength_undrained_residual">shear_strength_undrained_residual</propertyClass>
+                      <uom>lbf/ft2</uom>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">1070,</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <InsituVaneTest gml:id="vane-3.procedure">
+          <intactVaneTest>
+            <VaneTestMeasurementData gml:id="vane-3.intactVaneTest">
+              <maximumMeasuredTorque uom="lbf.ft">51.6</maximumMeasuredTorque>
+            </VaneTestMeasurementData>
+          </intactVaneTest>
+          <vaneDiameter uom="in">2.50</vaneDiameter>
+          <vaneHeight uom="in">5.00</vaneHeight>
+        </InsituVaneTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="dilatometer-1">
+      <projectRef xlink:href="#project-P-D965C1"/>
+      <samplingFeatureRef xlink:href="#location-2"/>
+      <outcome>
+        <TestResult gml:id="dilatometer-1.result">
+          <location>
+            <MultiPointLocation gml:id="dilatometer-1.location" srsName="#location-2-lrs" srsDimension="1">
+              <gml:posList>4.50 5.00 5.50 6.00 6.50 7.00 7.50 8.00 8.50 9.00 9.50 10.00 10.50 11.00 11.50 12.00 12.50</gml:posList>
+            </MultiPointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>a_pressure</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#a_pressure">a_pressure</propertyClass>
+                      <uom>psi</uom>
+                    </Property>
+                    <Property index="2">
+                      <propertyName>b_pressure</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#b_pressure">b_pressure</propertyClass>
+                      <uom>psi</uom>
+                    </Property>
+                    <Property index="3">
+                      <propertyName>c_pressure</propertyName>
+                      <typeData>double</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#c_pressure">c_pressure</propertyClass>
+                      <uom>psi</uom>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">54.7,103.9, 101.8,293.2, 59.2,210.2, 100.0,392.0,60.0 69.1,276.4, 78.8,279.7, 70.5,270.0, 46.5,181.4, 113.9,422.6, 63.2,162.4,52.5 76.5,187.4, 128.3,454.2, 94.8,153.6, 107.8,287.8, 118.2,318.0, 70.5,129.7,31.7 80.1,257.1,</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <FlatPlateDilatometerTest gml:id="dilatometer-1.procedure">
+          <deltaA uom="psi">1.7</deltaA>
+          <deltaB uom="psi">4.6</deltaB>
+        </FlatPlateDilatometerTest>
+      </procedure>
+    </Test>
+  </measurement>
+</Diggs>

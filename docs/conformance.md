@@ -8,7 +8,7 @@ anyone you give the files to.
 
 !!! info "Preview (since pyDIGGS 1.15)"
     The classes, the checks and the evidence document may still change before they are
-    frozen. The suite has its own version (`1.0-beta.3`), which changes whenever a file
+    frozen. The suite has its own version (`1.0-beta.4`), which changes whenever a file
     could be graded differently. A challenge is graded by the suite version that made it
     ([versions](#versions)).
 
@@ -18,7 +18,7 @@ anyone you give the files to.
     committee or the ASCE Geo-Institute. Every evidence document says so.
 
 - **JSON Schema of the evidence:**
-  [`schemas/preview/diggs-conformance-1.0-beta.3.schema.json`](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.3.schema.json)
+  [`schemas/preview/diggs-conformance-1.0-beta.4.schema.json`](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.4.schema.json)
   (also `pydiggs.conformance.conformance_schema()`).
 - **API reference:** [Conformance suite](reference.md#conformance-suite).
 - **In your browser:** [the same three steps on a web page](conformance/try/index.html),
@@ -59,7 +59,7 @@ of your software would.
 $ pydiggs conformance grade challenge my-export.xml
 spt-export: PASS
   product     MyLog 4.2.1 (as declared)
-  suite       1.0-beta.3, DIGGS 3.0.0, self-tested
+  suite       1.0-beta.4, DIGGS 3.0.0, self-tested
   challenge   seed 5f0c2a9d41b7e386, token 9D21F4
   submission  my-export.xml, sha256 1c0e6f1d2a7b4c55…
 
@@ -234,18 +234,26 @@ limit pressure and derives nothing from a loop.
 ### Monitoring
 
 The `monitoring` challenge is a [tables profile](tables.md) package too: two or three
-piezometers, each a borehole in `features.csv` with one `Monitor` in `measurements.csv`
-and its readings in `results_WaterLevelMonitoring.csv`, placed by `time`. The columns are
-the three properties the DIGGS property dictionary defines for a `WaterLevelMonitoring`
-procedure: `water_depth`, `water_elev` and `temperature`, in metres and degrees Celsius
-or in feet and degrees Fahrenheit. `components.csv` holds each series' sensor, the
-detector at the sensor depth, and the reference point the levels are measured from;
-`links.csv` says that the series' `monitorLocation` is that detector. Every value is
-carried as the logger reports it: the suite works out no level, head or pressure.
+monitoring wells, each a `Well` in `features.csv` that sits in its own borehole (its
+`parent`), with its screen in `components.csv` (a `WellOpening`, its screened interval in
+`top` and `base`, along the well; see [wells](tables.md#wells-samples-and-specimens)). Each
+well has one `Monitor` in `measurements.csv` and its readings in
+`results_WaterLevelMonitoring.csv`, placed by `time`. The columns are the three
+properties the DIGGS property dictionary defines for a `WaterLevelMonitoring` procedure:
+`water_depth`, `water_elev` and `temperature`, in metres and degrees Celsius or in feet
+and degrees Fahrenheit. `components.csv` also holds each series' sensor, the detector at
+the sensor depth, and the reference point the levels are measured from; `links.csv` says
+that the series' `monitorLocation` is the well's screen. Every value is carried as the
+logger reports it: the suite works out no level, head or pressure.
 
+- **Where the well is.** Each well must sit in its borehole (the `Well`'s
+  `samplingFeatureRef`), and its screen's top and base and its `wellDepth` are compared
+  as depths along the well, in any length unit the file states. The borehole has the
+  total depth.
 - **Where values are looked up.** Each value is found by its property on a `Monitor` of
-  the borehole whose procedure is a `WaterLevelMonitoring`, at the time of its row: the
-  result's `timeDomain` must give one time per row (a `TimePositionList`).
+  the well whose procedure is a `WaterLevelMonitoring`, at the time of its row: the
+  result's `timeDomain` must give one time per row (a `TimePositionList`). A series put
+  on the borehole instead of its well is not found.
 - **A time is an instant.** The tables write each time as an ISO 8601 date and time with
   its offset from UTC: `Z` for about half the seeds, an offset such as `-05:00` for the
   others. Times are compared as instants, to the second, so `2024-03-05T09:30:00-05:00`
@@ -256,10 +264,10 @@ carried as the logger reports it: the suite works out no level, head or pressure
 - **Any unit DIGGS can convert.** Values are compared in SI: a length in metres, a
   temperature in kelvin, so a file may state `degC`, `degF` or `K` as long as its numbers
   are in the unit it states.
-- **The sensor depth** is the place the series' `monitorLocation` gives, along the
-  borehole: a one-dimensional `PointLocation` in the `monitorLocation` itself, or the
-  location of the part of the procedure it refers to (the `detectorLocation` of a
-  sensor's `Detector`, as in the suite's own file).
+- **The sensor depth** is the place of the series' sensor along the well: the
+  `detectorLocation` of a `Detector` of its procedure, as in the suite's own file, or a
+  one-dimensional place the `monitorLocation` gives (a `PointLocation` in it, or the
+  part of the procedure it refers to).
 - **No reading is invented.** A temperature the tables leave empty must be absent, or a
   value the column's `nullValue` marks as missing; a zero fails. Each logger was stopped
   once: the readings of two to six intervals are not there, and a file that gives a
@@ -269,7 +277,11 @@ carried as the logger reports it: the suite works out no level, head or pressure
   water of 0; it must be in the file.
 
 The import class asks for the reading at a time given in UTC, whatever offset the file
-writes: software that ignores the offset finds another reading, or none.
+writes: software that ignores the offset finds another reading, or none. It also asks
+which borehole a well is in, and where its screen starts and ends.
+
+Suite 1.0-beta.3 put each piezometer on a borehole, with a sensor depth and no well. A
+challenge of that suite is still made and graded that way ([versions](#versions)).
 
 ## Test your import
 
@@ -296,8 +308,9 @@ stage is **advisory**: it is reported and recorded, and it does not decide the v
 ## Test two products together
 
 !!! info "Preview (since pyDIGGS 1.18)"
-    Pairwise import challenges, the `source_export` of their evidence and the `read` and
-    `not-read` cells of the matrix may still change.
+    Pairwise import challenges, the `source_export` of their evidence, the `source-file`
+    stage and the `read-as-written`, `read` and `not-read` cells of the matrix may still
+    change.
 
 Passing `spt-export` shows that product A writes a correct file, and passing `spt-import`
 shows that product B reads the suite's own file. Neither is a test of B on **the file A
@@ -335,6 +348,9 @@ the suite's ordinary import challenge of that seed: they come from the seed's da
 from the bytes of `challenge.xml`. They are right for A's file because A's file passed
 the export class, which checks every source value at its depth.
 
+`answers.csv` then has up to five more rows, `file.1` to `file.5`: questions that only
+A's file answers ([below](#questions-only-the-exporters-file-answers)).
+
 **3. Open `challenge.xml` in the importing product, fill `answers.csv`, and grade**, as
 for any import class.
 
@@ -342,7 +358,7 @@ for any import class.
 $ pydiggs conformance grade b-spt-import b-spt-import/answers.csv
 spt-import: PASS
   product     Viewer 7 (as declared)
-  suite       1.0-beta.3, DIGGS 3.0.0, self-tested
+  suite       1.0-beta.4, DIGGS 3.0.0, self-tested
   challenge   seed 5f0c2a9d41b7e386, token 9D21F4
   file given  exported by LogA 2.0 (as declared), sha256 519e60ede7332895…
   submission  answers.csv, sha256 51f84aa598539cde…
@@ -355,7 +371,7 @@ The evidence of that run carries a `source_export` member, copied from the chall
   "product": {"name": "LogA", "version": "2.0"},
   "export_sha256": "519e60ede733289510fad9d2aa0ccc8aa7e26a11dc91164ca0bbb52888e4fbc8",
   "evidence_sha256": "d60e14b16f0881234c899be91f1a96db1b6b94c339762866b6d87c3a50b928e4",
-  "suite_version": "1.0-beta.3"
+  "suite_version": "1.0-beta.4"
 }
 ```
 
@@ -364,6 +380,37 @@ version as its evidence states them, the SHA-256 of the exported file, the SHA-2
 exporter's `evidence.json` as it was given, and the suite version that graded the export.
 Evidence without `source_export` means what it always has: the file in the challenge
 was the suite's own.
+
+### Questions only the exporter's file answers
+
+Since suite 1.0-beta.4, a pairwise challenge also asks about A's file **as A wrote it**,
+where it differs from the suite's own file of the same seed:
+
+- the `gml:id` the file gives a location the challenge names;
+- the unit the file states for a location's total depth, or for a result column of the
+  tests or series on it (`ft`, `m`, `kPa` …), exactly as written;
+- a location's total depth as the file writes it, in the unit the file gives it in.
+
+Each is a read-back of the file: nothing is converted or worked out. A number is judged
+with the same tolerance as every other answer; an identifier or a unit must be exactly
+as the file writes it. A question names the location it is about and never its answer,
+and the answer key is not stored anywhere: `grade` works it out again from
+`challenge.xml`, whose digest loading has just checked. A wrong answer shows the
+expected value, as every question does: the suite is open, so hiding it would be
+pretence.
+
+Only a fact whose answer differs from the suite's own file is asked, at most five, so
+answers taken from the seed, the source tables or the suite's own file are wrong for
+every one of them. Which ones are asked follows from the suite version, the SHA-256 of
+A's export and B's product name and version: the same challenge always asks the same
+questions, so `verify` reproduces them. With fewer than three such facts (an export
+written by pyDIGGS's own converter, say) nothing is asked and the stage is `not-run`:
+"the export does not differ from the suite's own file in what can be asked".
+
+They are graded in their own stage, `source-file`, which is **advisory** like the
+defect question: it is reported and recorded and never decides the verdict. Software
+that drops identifiers or converts units when it reads a file is not wrong; it gets
+`read` in the [matrix](#round-trip-matrix), not `read-as-written`.
 
 ### What is checked before the challenge is made
 
@@ -425,16 +472,37 @@ halves, each verified. It means three things, each graded again by whoever runs
 - **the answers given for B are right for it**: counts, names, and values in the units
   asked for, which are often not the units of the file.
 
-It does not show:
+`read-as-written` means all of that, and also that B's answers to the `file.` questions
+were right: the identifiers, units and values as A's file writes them, where they differ
+from the suite's own file. **`read-as-written` shows the answers came from this file; it
+does not show which software opened it.**
+
+In vendor words:
+
+| What the cell claims | `read` | `read-as-written` |
+| --- | --- | --- |
+| A's file is a correct export | shown (graded again) | shown |
+| That file is the one in B's challenge | shown (by digest) | shown |
+| The answers are right for the data | shown | shown |
+| The answers were taken from **these bytes** | not shown | shown, where the file differs from the suite's own in what is asked |
+| **B's product** opened the file | not shown | not shown |
+
+A `read` cell's note says why it is not `read-as-written`: the `source-file` stage
+failed, or was not run because A's file does not differ from the suite's own in what can
+be asked.
+
+Neither shows:
 
 - **which software opened the file.** Like every result of this suite it is self-tested:
-  it records answers, not how they were produced;
-- **that the answers were taken from that file.** The expected answers depend on the
-  seed, not on the bytes of `challenge.xml`: they are the same as for the suite's own
-  import challenge of that seed. Answers worked out from any other copy of the same data
-  (the suite's own file, the source tables) are graded the same. The suite cannot tell
-  the difference; a signature from B's own CI, over a run that opens the file in B's
+  it records answers, not how they were produced. Whatever the grader works out from the
+  file, the vendor can too (`pydiggs read challenge.xml`, a text editor, the failure
+  report): the `file.` questions catch answers taken from another copy of the data, not
+  a determined party. A signature from B's own CI, over a run that opens the file in B's
   product, is what adds that: see [Signing conformance evidence](conformance-signing.md);
+- for `read`, **that the answers were taken from that file.** The expected answers depend
+  on the seed, not on the bytes of `challenge.xml`: they are the same as for the suite's
+  own import challenge of that seed. Answers worked out from any other copy of the same
+  data (the suite's own file, the source tables) are graded the same;
 - that B reads **every** file A can write. One export of one seed was used: one set of
   borings, in the units and layout A chose that time. Run several seeds for more;
 - anything about values the questions do not ask for. A question set samples the file; it
@@ -464,15 +532,15 @@ parts of DIGGS have scenario challenges, each in both directions:
 | `dissipation` | Dissipation tests in two piezocone soundings: u0, u50 and t50, and the u1 and u2 series by elapsed time in seconds or minutes; one test stopped before t50, one reading with no u2 |
 | `in-situ-strength` | Field vane tests (peak and remoulded torque and strength, vane size; one test with no remoulded reading) and a flat plate dilatometer sounding (A, B and C readings, C at a few depths only), in SI or US units |
 | `pressuremeter` | Pressuremeter tests at several depths in two or three borings: in-situ horizontal stress, pressuremeter (Menard) modulus and limit pressure, the probe diameter, and the unload-reload loops of a test (shear modulus, strains, pressures); one test ended before its limit pressure, tests with no loop, kPa and MPa or psi and tons-force per square foot |
-| `monitoring` | Water level series of two or three piezometers, each with a sensor at a depth: depth to water, water elevation and temperature at each time, in UTC or with an offset from UTC; a stretch where the logger was stopped, readings with no temperature, metres and degrees Celsius or feet and degrees Fahrenheit |
+| `monitoring` | Water level series of two or three monitoring wells, each in its borehole with its screen (top and base) and depth, and a sensor at a depth: depth to water, water elevation and temperature at each time, in UTC or with an offset from UTC; a stretch where the logger was stopped, readings with no temperature, metres and degrees Celsius or feet and degrees Fahrenheit |
 
 The catalogue behind the classes covers the whole of DIGGS 3.0.0: every test procedure of
 the schema, piles and driving records, grouting, monitoring, geophysics and the rest. A part
 with no challenge yet is listed as **not yet testable**, here and on every scorecard, so a
 few passing classes are never mistaken for full DIGGS support. A family with a challenge
 may still grade only part of what it names, and its note in `pydiggs conformance classes`
-says which part: the `monitoring` family grades water level series, and not yet wells,
-well openings or stations; the `pressuremeter` family grades the values a test reports,
+says which part: the `monitoring` family grades water level series on wells with
+screens, and not yet stations or other instruments; the `pressuremeter` family grades the values a test reports,
 and not the pressure-volume curve, for which DIGGS defines no property.
 
 ## Known limits of this version
@@ -492,12 +560,15 @@ and not the pressure-volume curve, for which DIGGS defines no property.
 - **MWD readings below the last one.** A reading invented in the rod-change pause is
   caught, whichever cells it fills. A reading added below a log's last reading is not:
   the tables say nothing of those depths. (A total depth that moved with it is caught.)
-- **Monitoring series are piezometers in boreholes.** The `monitoring` challenge has
-  water level series only (`WaterLevelMonitoring`: depth to water, water elevation,
-  temperature), each on a `Borehole`. A `Well` with its openings, a `Station`, and a
-  series of any other procedure are in the family and are not graded yet. The sensor
-  depth is read only as a point: a file that gives the `monitorLocation` as an interval
-  (a response zone) has its sensor depth reported as missing.
+- **Monitoring series are water levels in wells.** The `monitoring` challenge has water
+  level series only (`WaterLevelMonitoring`: depth to water, water elevation,
+  temperature), each on a `Well` with one screen. What places a well is graded as the
+  file states it: the borehole it sits in, its screen's top and base and its depth,
+  along the well; its casing, backfill and installation events are not. A well with two
+  screens fails the screen of the challenge's well: the values are compared with every
+  `WellOpening` it has. A `Station` and a series of any other procedure are in the
+  family and are not graded yet. The sensor depth is read only as a point: a sensor
+  given only as an interval (a response zone) has its depth reported as missing.
 - **Monitoring readings outside the series.** A reading invented where the logger was
   stopped is caught only at a time the logger would have read at (its regular interval);
   one added at another time in the gap, before the first reading or after the last is
@@ -509,8 +580,14 @@ and not the pressure-volume curve, for which DIGGS defines no property.
   import challenge.
 - **A pairwise challenge needs an export of the same suite version.** The questions are
   drawn from the suite's data for a seed, and each suite version draws its own. An export
-  graded under suite 1.0-beta.2 cannot be the source of a 1.0-beta.3 import challenge:
+  graded under suite 1.0-beta.3 cannot be the source of a 1.0-beta.4 import challenge:
   grade the exporting product against a new challenge first.
+- **The file key is pyDIGGS's reading of the file.** Every other answer key is built
+  from the source tables, never from a DIGGS file. The `file.` questions are the
+  exception: their answers are what pyDIGGS reads in the exporter's file (an attribute,
+  a unit or a value's text as written), so a fault in pyDIGGS's reader would mark a right
+  answer wrong. They are advisory for that reason too. A location named by more than one
+  feature of the file is not asked about.
 - **Very many parameters on a very long test.** A procedure parameter (and a vane torque)
   applies at every depth its test has a row at. The first of a test always does; past
   that, one file is read up to a million such placements, and a file with more has the
@@ -527,8 +604,9 @@ and not the pressure-volume curve, for which DIGGS defines no property.
   tests are in the family but not yet in its challenge; a pass covers vane and
   dilatometer tests only. Vane torque increments (the torque-rotation curve) and the
   dilatometer's derived indices are not graded. Pressuremeter tests have their own
-  family, `pressuremeter`; the family's title still names them, because a class's title
-  is part of its evidence and the evidence of a suite version does not change.
+  family, `pressuremeter`. Until suite 1.0-beta.4 the family's title still named them; a
+  class's title is part of its evidence, so a challenge of an earlier suite keeps the
+  title it was graded under.
 - **Pressuremeter: reported values only.** The `pressuremeter` challenge grades what a
   test report states for each test (in-situ horizontal stress, pressuremeter modulus,
   limit pressure, probe diameter) and for each unload-reload loop. The pressure-volume
@@ -545,7 +623,7 @@ and not the pressure-volume curve, for which DIGGS defines no property.
 ## Evidence anyone can re-run
 
 `grade` writes `evidence.json`, a
-[diggs-conformance](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.3.schema.json)
+[diggs-conformance](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.4.schema.json)
 document: the suite and pyDIGGS versions, the class, the challenge, the SHA-256 of the
 submission, every stage, and the verdict. It holds no time and no machine detail.
 
@@ -572,8 +650,10 @@ Reproduced: spt-export pass.
 ```
 
 The schema of the evidence is
-[`diggs-conformance-1.0-beta.3`](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.3.schema.json).
+[`diggs-conformance-1.0-beta.4`](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.4.schema.json).
 The earlier ones stay published, and `verify` still reads evidence written to them:
+[`1.0-beta.3`](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.3.schema.json)
+(pyDIGGS 1.18 and 1.19),
 [`1.0-beta.2`](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.2.schema.json)
 (pyDIGGS 1.17) and
 [`1.0-beta.1`](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.1.schema.json)
@@ -591,14 +671,17 @@ version draws its own data, so a seed gives other borings and values in another 
 | --- | --- | --- |
 | `1.0-beta.1` | 1.15 | The first suite: `spt` and `cpt`. |
 | `1.0-beta.2` | 1.16, 1.17 | A value where the source leaves the cell empty fails (`conformance.value-invented`); a percentage may be a plain percent number; `lab-index` and `deep-foundations` were added. The `mwd`, `dissipation` and `in-situ-strength` classes joined this suite later, reading a declared `nullValue` as empty from the start. |
-| `1.0-beta.3` | 1.18 | A cell that holds the `nullValue` its property declares is empty in `spt`, `cpt`, `lab-index` and `deep-foundations` too: a correct export that marks an unmeasured value that way failed in those classes before, and passes now. A file that declares as `nullValue` a number it also reports as a real value (a `nullValue` of 0 on a column with a real zero) passed before and fails now: that cell is missing, as DIGGS defines it. The `monitoring` and `pressuremeter` classes joined this suite in the release after 1.18; no file of another class is graded differently for them. |
+| `1.0-beta.3` | 1.18, 1.19 | A cell that holds the `nullValue` its property declares is empty in `spt`, `cpt`, `lab-index` and `deep-foundations` too: a correct export that marks an unmeasured value that way failed in those classes before, and passes now. A file that declares as `nullValue` a number it also reports as a real value (a `nullValue` of 0 on a column with a real zero) passed before and fails now: that cell is missing, as DIGGS defines it. The `monitoring` and `pressuremeter` classes joined this suite in the release after 1.18; no file of another class is graded differently for them. |
+| `1.0-beta.4` | 1.20 | `monitoring` puts its instruments on wells with screens, each in its borehole, and grades where the well is (its borehole, its screen's top and base, its depth). A pairwise import challenge adds the advisory `file.` questions and the `source-file` stage ([questions only the exporter's file answers](#questions-only-the-exporters-file-answers)); the matrix adds `read-as-written`. The `in-situ-strength` family's title no longer names pressuremeter tests. No file of another class is graded differently, but every seed draws new data, as with any new suite. |
 
 **What an older suite version on evidence means.** Evidence states the suite that graded
 it (`suite_version`), and it stays true of that suite: the file passed, or failed, by
-the rules that suite had. This release grades challenges of suite `1.0-beta.2` and
-`1.0-beta.3` (`conformance.GRADED_SUITES`), each by its own rules, so `grade` and
-`verify` on a `1.0-beta.2` challenge folder give what pyDIGGS 1.16 and 1.17 gave, and its evidence
-still verifies. A `1.0-beta.1` challenge is refused with a message that says so: install
+the rules that suite had. This release grades challenges of suite `1.0-beta.2`,
+`1.0-beta.3` and `1.0-beta.4` (`conformance.GRADED_SUITES`), each by its own rules, so
+`grade` and `verify` on a `1.0-beta.2` or `1.0-beta.3` challenge folder give what the
+release that made it gave, and its evidence still verifies: a `1.0-beta.3` monitoring
+challenge keeps its piezometers on boreholes, a `1.0-beta.3` pairwise challenge asks no
+`file.` questions, and a `1.0-beta.3` `in-situ-strength` result keeps its title. A `1.0-beta.1` challenge is refused with a message that says so: install
 the release that has that suite, or make a new challenge. New challenges are always of
 the current suite. A [scorecard](#scorecard) and a [matrix](#round-trip-matrix) are each
 of one suite version, the current one: they refuse or list evidence of another suite and
@@ -611,7 +694,8 @@ The **evidence schema version** is the shape of `evidence.json`.
 | --- | --- | --- |
 | `1.0-beta.1` | 1.15, 1.16 | The first document. |
 | `1.0-beta.2` | 1.17 | Adds `challenge.id`. |
-| `1.0-beta.3` | 1.18 | Adds the optional `source_export`, which only evidence of a pairwise import challenge has. A document without it means what a `1.0-beta.2` document means. |
+| `1.0-beta.3` | 1.18, 1.19 | Adds the optional `source_export`, which only evidence of a pairwise import challenge has. A document without it means what a `1.0-beta.2` document means. |
+| `1.0-beta.4` | 1.20 | Adds the stage `source-file`, which only evidence of a pairwise import challenge of suite 1.0-beta.4 or later has, and the stage status `not-run`. A document without that stage means what a `1.0-beta.3` document means. This release writes every result, of any suite, as a `1.0-beta.4` document. |
 
 To show that a result came from your own build, sign the evidence in your CI: see
 [Signing conformance evidence](conformance-signing.md). How pyDIGGS's own verdicts compare
@@ -638,8 +722,9 @@ writes (as a ZIP), its evidence is the document `grade` writes for the same file
 each side verifies the other's. A result is self-tested there too. The page offers the
 classes of the pyDIGGS it runs (in 1.19, all 18: `spt`, `cpt`, `dissipation`,
 `in-situ-strength`, `pressuremeter`, `mwd`, `lab-index`, `deep-foundations` and
-`monitoring`, export and import), its challenges and evidence are of suite 1.0-beta.3, and
-it still grades and verifies a challenge of suite 1.0-beta.2 ([versions](#versions)).
+`monitoring`, export and import), its challenges and evidence are of suite 1.0-beta.3 (of
+1.0-beta.4 once the client pins pyDIGGS 1.20), and it still grades and verifies a
+challenge of suite 1.0-beta.2 ([versions](#versions)).
 
 A [pairwise challenge](#test-two-products-together) is made on the page too: in step 1,
 choose an import class and give the other product's passing evidence and the DIGGS file it
@@ -704,7 +789,7 @@ $ pydiggs conformance accept B-030.xml --class spt --report acceptance.html
 spt: ACCEPTED
   file     B-030.xml, 26500 bytes
   sha256   5ffc8827f8457258b1e9de5343cea7db91e1e973bdc933da6ec20d9ae7772ba4
-  checked  Standard penetration and other driven tests requirements, suite 1.0-beta.3, DIGGS 3.0.0
+  checked  Standard penetration and other driven tests requirements, suite 1.0-beta.4, DIGGS 3.0.0
 
   PASS     accept.diggs-3   (1/1) The file is a DIGGS 3 document, read to its end within the reader's limits.
   PASS     accept.valid     (1/1) The file has no validation error: XML Schema, dictionaries, Schematron business rules and cross-references (warnings are allowed).
@@ -770,8 +855,9 @@ grading the challenge and the file again must give it back. Evidence that does n
 
 The matrix shows each product (as its vendor declared it) against every class: pass, fail
 or not run. A class passes when any verified evidence of it passed. Formats: text, `json` (a
-[`diggs-conformance-matrix-1.0-beta.1`](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-matrix-1.0-beta.1.schema.json)
-document, preview; also `conformance.conformance_schema("matrix")`), `markdown` and `html`; every value from a file is escaped in the
+[`diggs-conformance-matrix-1.0-beta.2`](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-matrix-1.0-beta.2.schema.json)
+document, preview, which adds `read-as-written` and a cell's `note` to
+[`1.0-beta.1`](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-matrix-1.0-beta.1.schema.json) (pyDIGGS 1.18 and 1.19); also `conformance.conformance_schema("matrix")`), `markdown` and `html`; every value from a file is escaped in the
 text, Markdown and HTML. The exit status is 0 when every evidence document verified, 1
 when one did not (the matrix is still written, without it), and 2 when the folder holds
 no evidence or cannot be read.
@@ -781,16 +867,17 @@ family:
 
 | Cell | When |
 | --- | --- |
-| `read` | The folder holds A's passing export evidence and evidence of a [pairwise import challenge](#test-two-products-together) made from that very file, both verified, and B's answers passed. |
+| `read-as-written` | As `read`, and the advisory `source-file` stage passed too: B's answers about A's file as A wrote it were right. It shows the answers came from this file; it does not show which software opened it. |
+| `read` | The folder holds A's passing export evidence and evidence of a [pairwise import challenge](#test-two-products-together) made from that very file, both verified, and B's answers passed. Its `note` says whether the `source-file` stage failed or was not run. |
 | `not-read` | The same, and none of the answers given for B passed. |
 | `not-tested-together` | No such pair of documents in the folder. Both products passed their class separately, against the suite's own challenge: "A's export passed" and "B's import passed". |
 
 ```text
 Round trips (export by A, import by B):
-  spt: LogA 2.0 -> Viewer 7: read (export sha256 519e60ede733289510fad9d2aa0ccc8aa7e26a11dc91164ca0bbb52888e4fbc8)
+  spt: LogA 2.0 -> Viewer 7: read-as-written (export sha256 519e60ede733289510fad9d2aa0ccc8aa7e26a11dc91164ca0bbb52888e4fbc8)
 ```
 
-A `read` or `not-read` cell **cites the export file by its SHA-256** (`export_sha256` in
+A tested cell (`read-as-written`, `read` or `not-read`) **cites the export file by its SHA-256** (`export_sha256` in
 the JSON) and the import evidence that decides it (`evidence`, its path under the
 folder), so anyone can check which file it was.
 
@@ -850,7 +937,7 @@ print(result.file_sha256, [r.id for r in conformance.requirements("cpt")])
 grid = conformance.matrix("evidence")
 grid.unverified  # what did not verify, with the reason
 grid.cell(("MyLog", "4.2.1"), "spt-export")  # pass, fail or not-run
-[(r.exporter, r.importer, r.status, r.export_sha256) for r in grid.round_trips()]
+[(r.exporter, r.importer, r.status, r.note) for r in grid.round_trips()]
 ```
 
 A pairwise import challenge, from another product's evidence and export (paths, or the

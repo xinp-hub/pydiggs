@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from importlib import resources
 
@@ -31,6 +31,8 @@ class Family:
     scenario: str | None = None
     note: str | None = None
     embedded: bool = False
+    #: Suite version -> the title the family had in that suite, where it was another.
+    earlier_titles: tuple[tuple[str, str], ...] = ()
 
     @property
     def testable(self) -> bool:
@@ -76,6 +78,10 @@ def _load() -> tuple[str, tuple[Family, ...]]:
                 scenario=item.get("scenario"),
                 note=item.get("note"),
                 embedded=bool(item.get("embedded", False)),
+                earlier_titles=tuple(
+                    (str(suite), str(title))
+                    for suite, title in item.get("earlier_titles", {}).items()
+                ),
             )
             for item in data["family"]
         )
@@ -127,6 +133,28 @@ def classes() -> tuple[ClassInfo, ...]:
         if family.scenario is not None
         for direction in DIRECTIONS
     )
+
+
+def as_of(info: ClassInfo, suite: str) -> ClassInfo:
+    """``info`` as the suite version ``suite`` named it.
+
+    The class's title is written into the evidence, and a family's title may have been
+    corrected since an earlier suite: a challenge of that suite keeps the title it was
+    graded under, so its evidence is reproduced as it was written.
+
+    Examples:
+        >>> from pydiggs.conformance._catalogue import as_of, class_info
+        >>> info = class_info("in-situ-strength-export")
+        >>> info.title
+        'Vane, dilatometer and penetrometer tests: export'
+        >>> as_of(info, "1.0-beta.3").title
+        'Vane, pressuremeter, dilatometer and penetrometer tests: export'
+    """
+    family = next((f for f in families() if f.id == info.family), None)
+    earlier = dict(family.earlier_titles) if family is not None else {}
+    if suite not in earlier:
+        return info
+    return replace(info, title=f"{earlier[suite]}: {info.direction}")
 
 
 def class_info(class_id: str) -> ClassInfo:

@@ -1,0 +1,12 @@
+question_id,answer
+core.project-name,Summit Bridge & Approach D965C1
+core.locations,2
+core.total-depth,10.668
+values.vane-tests,3
+values.peak,83.7904532
+values.remoulded,22.5994822
+values.no-remoulded,30
+values.dmt-readings,17
+values.dmt-b,3131.59876
+values.dmt-c,3
+robustness.defect,invalid-unit

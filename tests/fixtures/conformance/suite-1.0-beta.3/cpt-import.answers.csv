@@ -1,0 +1,10 @@
+question_id,answer
+core.project-name,Westfield Embankment & Approach 3BD291
+core.locations,2
+core.total-depth,2.1336
+values.readings,30
+values.tip-resistance,2500
+values.sleeve-friction,27.5
+values.lowest-u2,-11.3
+values.deepest,2.07264
+robustness.defect,unknown-property

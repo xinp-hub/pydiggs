@@ -1,0 +1,82 @@
+{
+  "$schema": "https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.3.schema.json",
+  "format": "diggs-conformance",
+  "schema_version": "1.0-beta.3",
+  "suite_version": "1.0-beta.3",
+  "tool": {
+    "name": "pydiggs",
+    "version": "1.19.0"
+  },
+  "tier": "self-tested",
+  "statement": "Self-tested. This records that the submitted file passed or failed the named class of the pyDIGGS conformance suite. It does not show which software produced the file, and it is not a certification by the DIGGS committee or the ASCE Geo-Institute.",
+  "class": {
+    "id": "cpt-export",
+    "family": "cpt",
+    "direction": "export",
+    "title": "Cone penetration tests: export",
+    "level": "core",
+    "diggs_version": "3.0.0"
+  },
+  "product": {
+    "name": "Demo",
+    "version": "1"
+  },
+  "challenge": {
+    "id": "fd11cf3033cdf119843f3d74193ad44a632c863e6af4123ea137787b8ea5c002",
+    "seed": "demo",
+    "token": "3BD291",
+    "sha256": "066a1ef43b8ab5010ffa04c3682a4eeca7fea171b604cb4d5b0ae95185b9c962"
+  },
+  "submission": {
+    "name": "submission",
+    "sha256": "955f87d43514be4846047b4f87d268bc93f15b44ee37402901d925c4da8c0e85",
+    "bytes": 8559
+  },
+  "verdict": "pass",
+  "stages": [
+    {
+      "id": "readable",
+      "title": "The file is a DIGGS 3 document",
+      "required": true,
+      "status": "pass",
+      "passed": 1,
+      "total": 1,
+      "failed": 0,
+      "items": [],
+      "items_truncated": false
+    },
+    {
+      "id": "validation",
+      "title": "Valid DIGGS: schema, dictionaries and business rules",
+      "required": true,
+      "status": "pass",
+      "passed": 1,
+      "total": 1,
+      "failed": 0,
+      "items": [],
+      "items_truncated": false
+    },
+    {
+      "id": "core",
+      "title": "Project, locations and depths",
+      "required": true,
+      "status": "pass",
+      "passed": 5,
+      "total": 5,
+      "failed": 0,
+      "items": [],
+      "items_truncated": false
+    },
+    {
+      "id": "fidelity",
+      "title": "Every source value, at its depth",
+      "required": true,
+      "status": "pass",
+      "passed": 198,
+      "total": 198,
+      "failed": 0,
+      "items": [],
+      "items_truncated": false
+    }
+  ]
+}

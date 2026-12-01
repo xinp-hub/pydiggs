@@ -1,4 +1,4 @@
-"""The monitoring classes of the conformance suite: piezometer and logger time series."""
+"""The monitoring classes of the conformance suite: wells, their screens and logger series."""
 
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ def _challenge_for(class_id: str, seed: str = "demo") -> conformance.Challenge:
     return conformance.new(class_id, product="Demo Logger", version="2.0", seed=seed)
 
 
-def _dataset(seed: str = "demo") -> Dataset:
-    return _monitoring.build(f"1.0-beta.3|monitoring|{seed}", "ABC123")
+def _dataset(seed: str = "demo", suite: str = conformance.SUITE_VERSION) -> Dataset:
+    return _monitoring.build(f"{suite}|monitoring|{seed}", "ABC123")
 
 
 def _records(dataset: Dataset, name: str) -> list[Row]:
@@ -101,12 +101,23 @@ def test_the_monitoring_classes_are_in_the_catalogue() -> None:
     assert sum(f.testable for f in conformance.families()) == 9
 
 
-def test_the_suite_version_did_not_change_with_the_new_classes() -> None:
-    # Adding a class grades no file of another class differently, so the suite keeps its
-    # version, as it did when the mwd, dissipation and in-situ strength classes joined.
-    assert conformance.SUITE_VERSION == "1.0-beta.3"
-    assert conformance.GRADED_SUITES == ("1.0-beta.2", "1.0-beta.3")
-    assert _challenge_for(EXPORT).manifest["suite_version"] == "1.0-beta.3"
+def test_wells_came_with_a_new_suite_version() -> None:
+    # The classes joined suite 1.0-beta.3 with piezometers on boreholes. Putting them on
+    # wells grades a file differently, so it came with suite 1.0-beta.4, and a challenge
+    # of 1.0-beta.3 is still made and graded as before (tests/test_conformance_old_suites.py).
+    assert conformance.SUITE_VERSION == "1.0-beta.4"
+    assert conformance.GRADED_SUITES == ("1.0-beta.2", "1.0-beta.3", "1.0-beta.4")
+    assert _challenge_for(EXPORT).manifest["suite_version"] == "1.0-beta.4"
+    assert _monitoring.on_wells("1.0-beta.4") and not _monitoring.on_wells("1.0-beta.3")
+    old = [t.name for t in _dataset(suite="1.0-beta.3").tables]
+    assert old == ["project", "locations", "piezometers", "readings"]
+    assert [t.name for t in _dataset().tables] == [
+        "project",
+        "locations",
+        "wells",
+        "piezometers",
+        "readings",
+    ]
 
 
 def test_the_scenario_uses_what_the_dictionary_defines_for_the_procedure() -> None:
@@ -125,15 +136,26 @@ def test_every_dataset_has_its_traps() -> None:
         fields = {f.name: f.unit for f in dataset.table("readings").fields}
         units.add((fields["water_depth"], fields["water_elev"], fields["temperature"]))
         zones.add(_zone(dataset))
-        names = dataset.table("locations").column("location_id")
+        borings = dataset.table("locations").column("location_id")
+        wells = {r["well_id"]: r for r in _records(dataset, "wells")}
+        names = list(wells)
         assert 2 <= len(names) <= 3 and any(" " in name for name in names)
-        assert list(installed) == list(names)
+        assert list(installed) == names
+        # Each well in a borehole of its own, which has another name.
+        assert [w["location_id"] for w in wells.values()] == list(borings)
+        assert not set(names) & set(borings)
         holed = {r["location_id"] for r in rows if not r["temperature"]}
         assert len(holed) == 1  # one piezometer's temperature channel dropped out
         assert 2 <= sum(not r["temperature"] for r in rows) <= 4
         assert sum(Decimal(r["water_depth"]) == 0 for r in rows) == 1  # one real zero
         totals = dict(zip(names, dataset.table("locations").column("total_depth"), strict=True))
         for name in names:
+            well = wells[name]
+            top, base = Decimal(well["screen_top"]), Decimal(well["screen_base"])
+            sensor = Decimal(installed[name]["sensor_depth"])
+            # The sensor hangs in the screen, the well ends at or below its base, and the
+            # borehole below the well.
+            assert 0 < top < sensor < base <= Decimal(well["well_depth"]) < Decimal(totals[name])
             mine = [r for r in rows if r["location_id"] == name]
             assert 24 <= len(mine) <= 48
             assert len({_zone_of(r["time"]) for r in mine}) == 1
@@ -172,7 +194,10 @@ def test_the_key_comes_from_the_tables_alone() -> None:
     values = [f for f in fidelity if f.kind == "value"]
     filled = sum(1 for r in rows for c in _monitoring.CHANNELS if r[c])
     series = len(dataset.table("piezometers").rows)
-    assert len(values) == filled + series  # every cell that holds a value, each sensor depth
+    # Every cell that holds a value, and of each well its sensor depth, screen top and
+    # base and well depth; and the borehole each well is in.
+    assert len(values) == filled + 4 * series
+    assert sum(f.kind == "parent" for f in fidelity) == series
     empty = sum(1 for r in rows if not r["temperature"])
     stopped = [f for f in fidelity if f.kind == "absent" and f.key == "water_depth"]
     # At each time the logger was stopped: no value of any channel.
@@ -270,6 +295,7 @@ def test_the_reference_file_is_shaped_as_diggs_3_0_0_requires_a_monitor() -> Non
     xml = _monitoring.reference_xml(dataset).decode()
     series = len(dataset.table("piezometers").rows)
     assert xml.count("<Monitor ") == series == xml.count("<WaterLevelMonitoring ")
+    assert xml.count("<Well ") == series == xml.count("<WellOpening ")
     # What MonitorType requires: a monitorLocation and an outcome (a TemporalResult with
     # a timeDomain and results); what WaterLevelMonitoringType requires: a ReferencePoint
     # with a time and an rpLocation. The official piezometer example has the same parts.
@@ -284,6 +310,8 @@ def test_the_reference_file_is_shaped_as_diggs_3_0_0_requires_a_monitor() -> Non
         "<rpLocation xlink:href=",
         "<Sensor ",
         "<Detector ",
+        "<openInterval>",
+        "<wellDepth ",
     ):
         assert xml.count(part) == series, part
         assert part in official, part
@@ -293,7 +321,11 @@ def test_the_reference_file_is_shaped_as_diggs_3_0_0_requires_a_monitor() -> Non
     assert "&amp; Approach" in xml
     # Every reference resolves to the kind of thing it names.
     for target in re.findall(r'<monitorLocation xlink:href="#([^"]+)"', xml):
-        assert f'<PointLocation gml:id="{target}" srsName="#boring-' in xml
+        assert f'<LinearExtent gml:id="{target}" srsName="#well-' in xml  # the screen
+    for well, boring in re.findall(
+        r'<Well gml:id="([^"]+)">.*?<samplingFeatureRef xlink:href="#([^"]+)"/>', xml, re.S
+    ):
+        assert boring.startswith("boring-") and well.startswith("well-")
     for target in re.findall(r'<rpLocation xlink:href="#([^"]+)"', xml):
         assert f'<PointLocation gml:id="{target}" srsDimension="3">' in xml
 
@@ -387,7 +419,7 @@ def test_a_time_with_its_offset_dropped_is_not_found() -> None:
     readings = [
         f
         for f in _monitoring.facts(challenge.dataset())
-        if f.kind == "value" and f.key != _monitoring.SENSOR_DEPTH and f.group == "fidelity"
+        if f.kind == "value" and f.key in _monitoring.CHANNELS and f.group == "fidelity"
     ]
     assert {i.check for i in fidelity.items} == {"conformance.fact-missing"}
     assert fidelity.failed == len(readings)  # every reading, and nothing else
@@ -609,11 +641,15 @@ def test_a_sensor_at_another_depth_differs_and_one_with_no_place_is_missing() ->
         f"monitoring/{name}/sensor-depth",
         "conformance.value-differs",
     )
-    # A monitorLocation that names the borehole says where the series is, not how deep.
+    # A sensor that does not say where it is, under a monitorLocation that names the
+    # screen (an interval), has no depth.
     xml = challenge.reference().decode()
-    unplaced = xml.replace(
-        '<monitorLocation xlink:href="#monitor-1.sensor-location"/>',
-        '<monitorLocation xlink:href="#boring-1"/>',
+    unplaced = re.sub(
+        r'<detectorLocation>\s*<PointLocation gml:id="monitor-1\.sensor-location".*?'
+        r"</detectorLocation>",
+        "",
+        xml,
+        flags=re.S,
     )
     assert unplaced != xml
     (item,) = _fidelity(challenge, unplaced.encode())
@@ -629,11 +665,11 @@ def test_a_sensor_depth_given_in_the_monitor_location_itself_is_read() -> None:
     xml = challenge.reference().decode()
     for i, row in enumerate(_records(dataset, "piezometers"), start=1):
         inline = (
-            f'<monitorLocation><PointLocation gml:id="monitor-{i}.at" srsName="#boring-{i}-lrs"'
+            f'<monitorLocation><PointLocation gml:id="monitor-{i}.at" srsName="#well-{i}-lrs"'
             f' srsDimension="1"><gml:pos>{row["sensor_depth"]}</gml:pos></PointLocation>'
             "</monitorLocation>"
         )
-        old = f'<monitorLocation xlink:href="#monitor-{i}.sensor-location"/>'
+        old = f'<monitorLocation xlink:href="#well-{i}.screen.interval"/>'
         assert old in xml
         xml = xml.replace(old, inline)
         # The detector no longer says where it is: the monitorLocation alone does.
@@ -654,22 +690,176 @@ def test_a_series_without_its_procedure_is_not_read_as_water_levels() -> None:
     # properties for a WaterLevelMonitoring procedure: the suite looks for them there.
     challenge = _challenge_for(EXPORT)
     xml = re.sub(r"<procedure>.*?</procedure>", "", challenge.reference().decode(), flags=re.S)
-    xml = re.sub(r'xlink:href="#monitor-(\d)\.sensor-location"', r'xlink:href="#boring-\1"', xml)
     result = conformance.grade(challenge, xml.encode())
     assert result.stage("validation").status == result.stage("core").status == "pass"
     fidelity = result.stage("fidelity")
     values = [f for f in _monitoring.facts(challenge.dataset()) if f.group == "fidelity"]
     assert {i.check for i in fidelity.items} == {"conformance.fact-missing"}
-    assert fidelity.failed == sum(f.kind == "value" for f in values) and not result.passed
+    # Every value of the series and its sensor depth; the well is still where it was.
+    series = [f for f in values if f.kind == "value" and f.procedure == _monitoring.PROCEDURE]
+    assert fidelity.failed == len(series) and not result.passed
 
 
-def test_a_renamed_piezometer_is_missing() -> None:
+def test_a_renamed_well_or_borehole_is_missing() -> None:
     challenge = _challenge_for(EXPORT)
-    name = next(n for n in challenge.dataset().table("locations").column("location_id") if " " in n)
+    dataset = challenge.dataset()
+    name = next(w["well_id"] for w in _records(dataset, "wells") if " " in w["well_id"])
     xml = challenge.reference().decode().replace(f">{name}<", f">{name.replace(' ', '-')}<")
     result = conformance.grade(challenge, xml.encode())
-    assert not result.passed
+    assert not result.passed and result.stage("core").status == "pass"
+    items = result.stage("fidelity").items
+    assert {i.check for i in items} == {"conformance.fact-missing"}
+    assert all(f"/{name}/" in i.id for i in items)
+    boring = dataset.table("locations").column("location_id")[0]
+    xml = challenge.reference().decode().replace(f">{boring}<", f">{boring}X<")
+    result = conformance.grade(challenge, xml.encode())
     assert {i.check for i in result.stage("core").items} == {"conformance.fact-missing"}
+    # The well that sits in it now sits in a borehole of another name.
+    (item,) = result.stage("fidelity").items
+    assert (item.check, item.expected, item.got) == (
+        "conformance.value-differs",
+        boring,
+        f"{boring}X",
+    )
+
+
+# --- wells and their screens (suite 1.0-beta.4) -------------------------------------------
+
+
+def _well(dataset: Dataset, n: int = 0) -> Row:
+    return _records(dataset, "wells")[n]
+
+
+def test_a_screen_moved_or_a_well_depth_changed_differs() -> None:
+    challenge = _challenge_for(EXPORT)
+    dataset = challenge.dataset()
+    wells = _records(dataset, "wells")
+    name = wells[0]["well_id"]
+    for column in ("screen_top", "screen_base", "well_depth"):
+        changed = [dict(w) for w in wells]
+        changed[0][column] = str(Decimal(changed[0][column]) + 1)
+        moved = _monitoring.reference_xml(_with(dataset, "wells", changed))
+        (item,) = _fidelity(challenge, moved)
+        assert (item.id, item.check) == (
+            f"monitoring/{name}/{column.replace('_', '-')}",
+            "conformance.value-differs",
+        )
+
+
+def test_a_well_in_another_borehole_fails() -> None:
+    # DIGGS 3.0.0 requires a well to name the feature it sits in: one in none is invalid.
+    challenge = _challenge_for(EXPORT)
+    dataset = challenge.dataset()
+    name = _well(dataset)["well_id"]
+    xml = challenge.reference().decode()
+    first = re.search(
+        r'(<Well gml:id="well-1">.*?<samplingFeatureRef xlink:href=")#boring-1"', xml, re.S
+    )
+    assert first is not None
+    elsewhere = xml.replace(first.group(0), first.group(1) + '#boring-2"')
+    (item,) = _fidelity(challenge, elsewhere.encode())
+    assert (item.id, item.check) == (f"monitoring/{name}/borehole", "conformance.value-differs")
+
+
+def test_a_series_on_the_borehole_instead_of_its_well_is_not_found() -> None:
+    challenge = _challenge_for(EXPORT)
+    xml = challenge.reference().decode()
+    moved = re.sub(
+        r'(<Monitor gml:id="monitor-1">.*?<samplingFeatureRef xlink:href=")#well-1"',
+        r'\1#boring-1"',
+        xml,
+        count=1,
+        flags=re.S,
+    )
+    assert moved != xml
+    items = _fidelity(challenge, moved.encode())
+    name = _well(challenge.dataset())["well_id"]
+    assert items and {i.check for i in items} == {"conformance.fact-missing"}
+    assert all(i.id.startswith(f"monitoring/{name}/") for i in items)
+
+
+def test_a_screen_in_another_length_unit_passes() -> None:
+    challenge = _challenge_for(EXPORT, _seed_with(_in("m")))
+    xml = challenge.reference().decode()
+
+    def feet(match: re.Match[str]) -> str:
+        top, base = (Decimal(v) / Decimal("0.3048") for v in match.group(2).split())
+        return f"{match.group(1)}{top:.6f} {base:.6f}<"
+
+    # The screen along a well whose depth system is in feet: its own, re-declared.
+    converted = re.sub(r'(srsDimension="1">\s*<gml:posList>)([^<]+)<', feet, xml)
+    converted = converted.replace("<units>m</units>", "<units>ft</units>")
+    converted = re.sub(
+        r'<wellDepth uom="m">([^<]+)<',
+        lambda m: f'<wellDepth uom="ft">{Decimal(m.group(1)) / Decimal("0.3048"):.6f}<',
+        converted,
+    )
+    assert converted != xml
+    result = conformance.grade(challenge, converted.encode())
+    failed = [i.id for i in result.stage("fidelity").items]
+    # Every depth along a system now in feet is converted: the sensor's too.
+    assert not [i for i in failed if "/screen-" in i or "/well-depth" in i], failed
+
+
+def test_the_strict_utc_rule_holds_on_wells() -> None:
+    challenge = _challenge_for(EXPORT, _seed_with(lambda d: _zone(d) != "Z"))
+    xml = _retimed(challenge.reference(), lambda t: t[:19])
+    items = _fidelity(challenge, xml)
+    assert items and {i.check for i in items} == {"conformance.fact-missing"}
+    assert not [i for i in items if i.id.endswith(("/borehole", "/screen-top", "/screen-base"))]
+
+
+def test_the_export_challenge_carries_the_wells_as_tables(tmp_path: Path) -> None:
+    challenge = _challenge_for(EXPORT)
+    folder = challenge.write(tmp_path / "challenge")
+    features = (folder / "features.csv").read_text("utf-8")
+    components = (folder / "components.csv").read_text("utf-8")
+    dataset = challenge.dataset()
+    assert features.count(",Well,") == len(_records(dataset, "wells"))
+    assert components.count("WellOpening") == len(_records(dataset, "wells"))
+    readme = (folder / "README.md").read_text("utf-8")
+    assert "sits in its borehole" in readme and "screen" in readme
+
+
+@pytest.mark.parametrize(
+    ("question", "wrong"),
+    [
+        ("values.well-borehole", lambda v: v + "X"),
+        ("values.screen-top", lambda v: str(float(v) + 3)),
+        ("values.screen-base", lambda v: str(float(v) * 1.5)),
+    ],
+)
+def test_a_wrong_answer_about_a_well_is_named(question: str, wrong: Callable[[str], str]) -> None:
+    challenge = _challenge_for(IMPORT)
+    answers = _right_answers(challenge)
+    assert conformance.grade(challenge, json.dumps(answers).encode()).passed
+    answers[question] = wrong(answers[question])
+    result = conformance.grade(challenge, json.dumps(answers).encode())
+    assert not result.passed
+    assert [i.id for i in result.stage("values").items] == [question]
+
+
+def test_the_well_questions_are_answered_from_the_file() -> None:
+    challenge = _challenge_for(IMPORT)
+    model = pydiggs.read_bytes(challenge.files["challenge.xml"])
+    answers = _right_answers(challenge)
+    sheet = challenge.files["answers.csv"].decode()
+    asked = re.search(r"In which borehole is the well (.+?) installed\?", sheet)
+    assert asked is not None
+    (well,) = [f for f in model.features if asked.group(1) in f.names]
+    parent = model.get(well.parent or "")
+    assert parent is not None and answers["values.well-borehole"] in parent.names
+    (screen,) = [c for c in well.construction if c.element == "WellOpening"]
+    assert screen.interval is not None and screen.interval.base is not None
+    assert float(answers["values.screen-base"]) == pytest.approx(screen.interval.base.value)
+
+
+def test_a_challenge_of_suite_1_0_beta_3_is_observed_without_wells() -> None:
+    model = pydiggs.read_bytes(_challenge_for(EXPORT).reference())
+    assert _monitoring.observe(model).parents
+    assert not _monitoring.observe(model, wells=False).parents
+    keys = {k[2] for k in _monitoring.observe(model, wells=False).readings}
+    assert not keys & {_monitoring.SCREEN_TOP, _monitoring.SCREEN_BASE, _monitoring.WELL_DEPTH}
 
 
 def test_values_placed_by_depth_are_not_read_as_readings_at_a_time() -> None:
