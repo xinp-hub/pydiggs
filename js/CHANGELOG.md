@@ -8,6 +8,8 @@ matching pyDIGGS version number.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-30
+
 ### Added
 
 - **The conformance suite, on the engines that run pyDIGGS (preview).** Five methods on
