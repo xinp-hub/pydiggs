@@ -194,7 +194,9 @@ test("make, grade and verify in the tab, with nothing sent anywhere", async ({ p
   });
   await page.getByRole("button", { name: "Grade", exact: true }).click();
   await expect(page.locator("#grade-result-title")).toHaveText("spt-import: FAIL");
-  await saved(page, () => page.getByRole("button", { name: "Download evidence.json" }).click(), testInfo.outputPath("pair-evidence.json"));
+  const pairEvidence = await saved(page, () => page.getByRole("button", { name: "Download evidence.json" }).click(), testInfo.outputPath("pair-evidence.json"));
+  // The evidence of this grading, not the one before: it names the export it was made from.
+  expect(JSON.parse(pairEvidence.data.toString("utf8")).source_export.export_sha256).toBe(evidence.submission.sha256);
   await page.getByRole("tab", { name: "3. Verify evidence" }).click();
   await page.getByLabel("Evidence: evidence.json", { exact: true }).setInputFiles(testInfo.outputPath("pair-evidence.json"));
   await page.locator("#verify-challenge").setInputFiles(testInfo.outputPath("pair.zip"));

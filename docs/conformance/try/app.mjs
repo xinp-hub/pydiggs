@@ -111,6 +111,13 @@ async function run(working, task) {
   }
 }
 
+// A grading's earlier result is taken down as it starts, so one that fails or is still
+// running never leaves an older result on show as if it were its own.
+function clearResult(step) {
+  $(`#${step}-result`).hidden = true;
+  $(`#${step}-result-title`).textContent = "";
+}
+
 // --- 1. Make ----------------------------------------------------------------------
 
 let made = null; // the challenge made on this page: { classId, seed, folder, zip, pairwise }
@@ -139,6 +146,7 @@ async function onMake(event) {
     return;
   }
   await run("Making the challenge…", async () => {
+    $("#make-result").hidden = true;
     const request = { classId: form.class.value, product, version };
     if (seed) request.seed = seed;
     if (pairEvidence) request.fromExport = { evidence: pairEvidence, export: pairExport };
@@ -221,6 +229,8 @@ async function onGrade(event) {
   event.preventDefault();
   const form = event.currentTarget;
   await run("Grading…", async () => {
+    clearResult("grade");
+    graded = null;
     const submission = chosen(form.submission);
     if (!submission) throw new Error("Choose your DIGGS export, or the filled answers.csv.");
     const body = await engine.conformanceGrade(challengeFrom(form.challenge), submission, { name: submission.name });
@@ -261,6 +271,7 @@ async function onVerify(event) {
   event.preventDefault();
   const form = event.currentTarget;
   await run("Grading again…", async () => {
+    clearResult("verify");
     const evidence = chosen(form.evidence);
     const submission = chosen(form.submission);
     if (!evidence) throw new Error("Choose the evidence.json to check.");
