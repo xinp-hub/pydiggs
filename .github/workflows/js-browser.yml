@@ -14,8 +14,9 @@
 #   PydiggsNode behind a route handler on the Node runtime.
 # - runtimes: the Node smoke (tests/pyodide/node-smoke.mjs) under Bun and Deno.
 # - conformance-page: the in-browser conformance page (docs/conformance/try/) as the
-#   docs site serves it, with the pinned Pyodide and pyDIGGS release, in Chromium,
-#   Firefox and WebKit; it also checks that no request leaves the tab once files are in.
+#   docs site serves it, on the @pydiggs/client built from this checkout with its pinned
+#   Pyodide and pyDIGGS release, in Chromium, Firefox and WebKit; it also checks that no
+#   request leaves the tab once files are in.
 #
 # Every answer is compared with CPython's. These jobs download Pyodide, browsers and
 # Next.js, so they run when js/ changes, weekly, and on demand, and are not required.
@@ -27,6 +28,7 @@ on:
     paths:
       - "docs/conformance/try/**"
       - "js/**"
+      - "scripts/mkdocs_hooks.py"
       - "tests/pyodide/fixtures/**"
       - "tests/pyodide/cases.py"
       - "tests/pyodide/node-smoke.mjs"
@@ -36,6 +38,7 @@ on:
     paths:
       - "docs/conformance/try/**"
       - "js/**"
+      - "scripts/mkdocs_hooks.py"
       - "tests/pyodide/fixtures/**"
       - "tests/pyodide/cases.py"
       - "tests/pyodide/node-smoke.mjs"
@@ -277,7 +280,15 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: js/e2e/package-lock.json
+          cache-dependency-path: |
+            js/package-lock.json
+            js/e2e/package-lock.json
+      # The page runs on the client built from this checkout, as the docs build serves it.
+      - name: Build the client
+        working-directory: js
+        run: |
+          npm ci --ignore-scripts
+          npm run build
       - name: Install the test app's dependencies
         run: npm ci --ignore-scripts
       - name: Install the browsers

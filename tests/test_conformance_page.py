@@ -1,441 +1,323 @@
-"""The in-browser conformance page (``docs/conformance/try/``), without a browser.
+"""The in-browser conformance page (``docs/conformance/try/``) runs on ``@pydiggs/client``.
 
-The page's worker runs ``conformance_page.py`` in Pyodide. Here the same functions run
-under CPython: what they return, that the page's evidence is the command line's, and how
-they treat hostile files. The pins of the worker and the page's own promises are checked
-as text. ``js/e2e/conformance/`` runs the page itself in three browsers (CI).
+The page has no loader, worker, Python or pins of its own: it imports the client's public
+browser entry from ``client/``, where ``scripts/mkdocs_hooks.py`` copies the client built
+from this checkout's ``js/``. So what it runs is what the npm package ships, and the
+pyDIGGS it runs is the client's pin. Here: the page's text and scripts, the hook that
+serves the client, and the docs workflow that builds it. What the five methods answer is
+tested in ``tests/test_service_conformance.py`` and ``js/test/conformance.test.ts``;
+``js/e2e/conformance/`` runs the page itself in three browsers (CI).
 """
 
 from __future__ import annotations
 
-import ast
-import base64
-import doctest
 import hashlib
 import importlib.util
-import io
 import json
 import re
-import sys
-import zipfile
 from pathlib import Path
 from types import ModuleType
-from typing import Any
 
 import pytest
 
 import pydiggs
-from pydiggs import conformance
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "docs" / "conformance" / "try"
+JS = ROOT / "js"
 pytestmark = pytest.mark.skipif(not PAGE.is_dir(), reason="docs/ is not in the sdist")
+
+#: The client's five conformance methods, and the helper that reads a file from a result.
+METHODS = (
+    "conformanceClasses",
+    "conformanceNew",
+    "conformanceReference",
+    "conformanceGrade",
+    "conformanceVerify",
+    "conversionOutput",
+)
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+HTML = _read(PAGE / "index.html")
+APP = _read(PAGE / "app.mjs")
+
+
+def _code(source: str) -> str:
+    """The script without its line comments, which may name what the code must not do."""
+    return "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("//"))
 
 
 @pytest.fixture(scope="module")
-def page() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("conformance_page", PAGE / "conformance_page.py")
+def hooks() -> ModuleType:
+    spec = importlib.util.spec_from_file_location(
+        "mkdocs_hooks", ROOT / "scripts" / "mkdocs_hooks.py"
+    )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    # No __pycache__ next to the page: the docs build would publish it.
-    writes, sys.dont_write_bytecode = sys.dont_write_bytecode, True
-    try:
-        spec.loader.exec_module(module)
-    finally:
-        sys.dont_write_bytecode = writes
+    spec.loader.exec_module(module)
     return module
 
 
-def _ok(text: str) -> dict[str, Any]:
-    body = json.loads(text)
-    assert body["ok"] is True, body
-    return dict(body)
+# --- The page runs on the client, and on nothing of its own ---------------------------
 
 
-def _refused(text: str) -> str:
-    body = json.loads(text)
-    assert body["ok"] is False, body
-    return str(body["error"])
+def test_the_page_is_three_files_with_no_engine_of_its_own() -> None:
+    assert {p.name for p in PAGE.iterdir()} == {"index.html", "app.mjs", "style.css"}
 
 
-def _zip(files: dict[str, bytes]) -> bytes:
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        for name, data in files.items():
-            archive.writestr(name, data)
-    return buffer.getvalue()
+def test_the_page_imports_only_the_clients_public_browser_entry() -> None:
+    imports = re.findall(r"""\bimport\b[^;]*?\bfrom\s*["']([^"']+)["']""", APP, re.DOTALL)
+    imports += re.findall(r"""\bimport\s*\(\s*["']([^"']+)["']""", APP)
+    imports += re.findall(r"""^\s*import\s*["']([^"']+)["']""", APP, re.MULTILINE)
+    assert imports == ["./client/browser.js"]
+    named = re.search(r"import \{([^}]*)\} from", APP)
+    assert named
+    used = {name.strip() for name in named.group(1).split(",")}
+    assert "PydiggsBrowser" in used
+    assert '<script type="module" src="app.mjs"></script>' in HTML
+    assert len(re.findall(r"<script\b", HTML)) == 1
 
 
-EXPORTS = [c.id for c in conformance.classes() if c.direction == "export"]
-IMPORTS = [c.id for c in conformance.classes() if c.direction == "import"]
+def test_the_page_keeps_no_pins_loader_or_worker_of_its_own() -> None:
+    code = _code(APP)
+    for absent in (
+        "new Worker",
+        "fetch(",
+        "cdn.jsdelivr",
+        "pythonhosted",
+        "pyodide.mjs",
+        "loadPyodide",
+        "integrity",
+        "sha384-",
+        "runPython",
+        "postMessage",
+    ):
+        assert absent not in code, f"app.mjs has {absent!r}"
+    # No release number, digest or URL of anything it runs, in the script or the page.
+    for text, name in ((code, "app.mjs"), (HTML, "index.html")):
+        named = re.findall(r"(?:pyDIGGS|Pyodide|lxml)\W{0,3}\d+\.\d+", text, re.IGNORECASE)
+        assert not named, f"{name} names a version: {named}"
+        for pinned in (_pin("PYDIGGS_VERSION"), _pin("PYODIDE_VERSION"), "1.18.0"):
+            assert pinned not in text, f"{name} names {pinned}"
+        assert not re.search(r"\b[0-9a-f]{64}\b", text), f"{name} names a digest"
+        assert "https://" not in text, f"{name} names an address"
 
 
-# --- What each step returns -----------------------------------------------------------
+def test_every_step_goes_through_the_clients_methods() -> None:
+    code = _code(APP)
+    for method in METHODS:
+        assert method in code, f"app.mjs does not use {method}"
+    # The versions it names come from the client: its pins, then what loaded.
+    assert "PYDIGGS_VERSION" in code and "PYODIDE_VERSION" in code
+    assert "engine.ready" in code
+    assert HTML.count("data-pydiggs-version") == 2
+    assert "data-pyodide-version" in HTML
 
 
-def test_the_docstring_examples_run(page: ModuleType) -> None:
-    failed, tried = doctest.testmod(page, raise_on_error=False)
-    assert tried > 0
-    assert failed == 0
+def test_a_pairwise_challenge_is_offered() -> None:
+    # Before the client, the page refused one and sent it to the command line.
+    assert "command line only" not in HTML
+    assert "fromExport" in _code(APP)
+    for control in ("make-pair-evidence", "make-pair-export"):
+        assert re.search(rf'<input id="{control}"[^>]*type="file"', HTML)
+    assert '<fieldset class="pairwise"' in HTML and "<legend>Pairwise" in HTML
+    # A challenge made on the page goes to grade and verify as its ZIP, which a pairwise
+    # challenge must be.
+    assert "if (made) return made.zip;" in APP
 
 
-def test_the_catalogue_lists_every_class(page: ModuleType) -> None:
-    listing = _ok(page.catalogue())
-    assert [c["id"] for c in listing["classes"]] == [c.id for c in conformance.classes()]
-    assert listing["suite_version"] == conformance.SUITE_VERSION
-    assert listing["pydiggs"] == pydiggs.__version__
-    assert listing["statement"] == conformance.STATEMENT
-    assert listing["untestable"]  # the parts of DIGGS the suite cannot test yet
-
-
-@pytest.mark.parametrize("class_id", [*EXPORTS, *IMPORTS])
-def test_make_gives_the_folder_the_command_line_writes(page: ModuleType, class_id: str) -> None:
-    made = _ok(page.make(class_id, "MyLog", "4.2.1", "page"))
-    expected = conformance.new(class_id, product="MyLog", version="4.2.1", seed="page")
-    folder = f"{class_id}-page"
-    assert made["folder"] == folder
-    assert made["id"] == expected.id
-    assert made["token"] == expected.token
-    assert made["files"] == sorted(expected.files)
-    assert made["manifest"].encode("utf-8") == expected.files["challenge.json"]
-    archive = zipfile.ZipFile(io.BytesIO(base64.b64decode(made["zip"])))
-    assert {i.filename: archive.read(i) for i in archive.infolist()} == {
-        f"{folder}/{name}": data for name, data in expected.files.items()
-    }
-    # The same seed gives the same ZIP, byte for byte.
-    assert _ok(page.make(class_id, "MyLog", "4.2.1", "page"))["zip"] == made["zip"]
-
-
-def test_make_draws_a_fresh_seed_when_none_is_given(page: ModuleType) -> None:
-    first = _ok(page.make("cpt-export", "MyLog", "1", ""))
-    second = _ok(page.make("cpt-export", "MyLog", "1", ""))
-    assert first["seed"] != second["seed"]
-
-
-@pytest.mark.parametrize(
-    ("given", "error"),
-    [
-        (("no-such-class", "P", "1", ""), "no conformance class"),
-        (("spt-export", "  ", "1", ""), "product must be"),
-        (("spt-export", "P", "", ""), "version must be"),
-        (("spt-export", "P", "1", "../x"), "seed must be"),
-    ],
-)
-def test_make_refuses_what_the_command_line_refuses(
-    page: ModuleType, given: tuple[str, str, str, str], error: str
-) -> None:
-    assert error in _refused(page.make(*given))
-
-
-@pytest.mark.parametrize("class_id", EXPORTS)
-@pytest.mark.parametrize("given", ["manifest", "zip"])
-def test_grade_gives_the_evidence_the_command_line_gives(
-    page: ModuleType, class_id: str, given: str, tmp_path: Path
-) -> None:
-    made = _ok(page.make(class_id, "MyLog", "4.2.1", "page"))
-    challenge = made["manifest"].encode() if given == "manifest" else base64.b64decode(made["zip"])
-    xml = base64.b64decode(_ok(page.reference(challenge))["data"])
-    graded = _ok(page.grade(challenge, xml, "my-export.xml"))
-    assert graded["passed"] is True
-    # What `pydiggs conformance grade` writes for the same files.
-    folder = conformance.new(class_id, product="MyLog", version="4.2.1", seed="page").write(
-        tmp_path / "challenge"
-    )
-    (tmp_path / "my-export.xml").write_bytes(xml)
-    result = conformance.grade(folder, tmp_path / "my-export.xml")
-    assert graded["evidence"] == result.to_dict()
-    assert graded["evidence_json"] == result.to_json() + "\n"
-    assert graded["report_html"] == result.to_html()
-    # ... and the command line's verify confirms the page's evidence.
-    assert conformance.verify(json.loads(graded["evidence_json"]), folder, xml).ok
-
-
-@pytest.mark.parametrize("class_id", IMPORTS)
-def test_grade_takes_answers_for_an_import_class(page: ModuleType, class_id: str) -> None:
-    made = _ok(page.make(class_id, "MyLog", "1", "page"))
-    graded = _ok(page.grade(made["manifest"].encode(), b"question_id,answer\r\n", "answers.csv"))
-    evidence = graded["evidence"]
-    assert graded["passed"] is False
-    assert [s["id"] for s in evidence["stages"]] == ["core", "values", "robustness"]
-    checks = {i["check"] for s in evidence["stages"] for i in s["items"]}
-    assert checks == {"conformance.answer-missing"}
-
-
-def test_the_reference_is_the_challenges_own(page: ModuleType) -> None:
-    made = _ok(page.make("spt-export", "P", "1", "page"))
-    reference = _ok(page.reference(made["manifest"].encode()))
-    assert reference["name"] == "spt-export-page-pydiggs.xml"
-    expected = conformance.new("spt-export", product="P", version="1", seed="page").reference()
-    assert base64.b64decode(reference["data"]) == expected
-
-
-def test_verify_reproduces_and_catches_a_tampered_document(page: ModuleType) -> None:
-    made = _ok(page.make("cpt-export", "P", "1", "page"))
-    zipped = base64.b64decode(made["zip"])
-    xml = base64.b64decode(_ok(page.reference(zipped))["data"])
-    evidence = _ok(page.grade(zipped, xml, "x.xml"))["evidence_json"]
-    checked = _ok(page.verify(evidence.encode(), zipped, xml, "renamed.xml"))
-    assert checked == {
-        "ok": True,
-        "reproduced": True,
-        "differences": [],
-        "notes": [],
-        "verdict": "pass",
-        "class_id": "cpt-export",
-    }
-    tampered = json.loads(evidence) | {"verdict": "fail"}
-    again = _ok(page.verify(json.dumps(tampered).encode(), zipped, xml, "x.xml"))
-    assert again["reproduced"] is False
-    assert again["differences"] == ["verdict"]
-    # Another file: the digest and the verdict differ.
-    other = _ok(page.verify(evidence.encode(), zipped, b"<x/>", "x.xml"))
-    assert "submission" in other["differences"]
-
-
-@pytest.mark.parametrize(
-    ("evidence", "error"),
-    [
-        (b"not json", "not JSON"),
-        (b"[1, 2]", "not a diggs-conformance document"),
-        (b'{"format": "something-else"}', "not a diggs-conformance document"),
-        (b"\xff\xfe", "not JSON"),
-    ],
-)
-def test_verify_refuses_what_is_not_evidence(page: ModuleType, evidence: bytes, error: str) -> None:
-    made = _ok(page.make("cpt-export", "P", "1", "page"))
-    assert error in _refused(page.verify(evidence, made["manifest"].encode(), b"<x/>", "x.xml"))
-
-
-# --- Hostile files --------------------------------------------------------------------
-
-
-def _manifest() -> bytes:
-    return conformance.new("spt-export", product="P", version="1", seed="page").files[
-        "challenge.json"
-    ]
-
-
-@pytest.mark.parametrize(
-    ("challenge", "error"),
-    [
-        (b"{}", "challenge.json is not a challenge manifest"),
-        (b"[]", "challenge.json is not a challenge manifest"),
-        (b"x" * (64 * 1024 + 1), "at most 64 KiB"),
-        (b"PK\x03\x04 broken", "the ZIP cannot be read"),
-        (_zip({"a/README.md": b"x"}), "exactly one challenge.json"),
-        (_zip({"a/challenge.json": b"{}", "b/challenge.json": b"{}"}), "exactly one"),
-        (_zip({"a/challenge.json": b" " * (64 * 1024 + 1)}), "too large"),
-        (_zip({f"f{i}": b"" for i in range(201)}), "too many files"),
-    ],
-)
-def test_a_challenge_that_is_not_one_is_refused(
-    page: ModuleType, challenge: bytes, error: str
-) -> None:
-    message = _refused(page.grade(challenge, b"<x/>", "x.xml"))
-    assert error in message
-    # The private temporary folder is never named to the visitor.
-    assert "tmp" not in message.lower()
-
-
-def test_another_suite_versions_challenge_says_so(page: ModuleType) -> None:
-    manifest = json.loads(_manifest()) | {"suite_version": "0.1"}
-    message = _refused(page.grade(json.dumps(manifest).encode(), b"<x/>", "x.xml"))
-    assert "suite" in message
-    assert "0.1" in message
-
-
-@pytest.mark.parametrize(
-    "class_id", ["spt-export", "cpt-export", "lab-index-export", "deep-foundations-export"]
-)
-@pytest.mark.parametrize("given", ["manifest", "zip"])
-def test_a_challenge_of_the_earlier_suite_is_still_graded(
-    page: ModuleType, class_id: str, given: str
-) -> None:
-    # The page ran pyDIGGS 1.17 before: a challenge downloaded from it then is of suite
-    # 1.0-beta.2, and is graded and verified as that suite graded it.
-    from pydiggs.conformance import _challenge
-
-    assert "1.0-beta.2" in conformance.GRADED_SUITES
-    info = conformance.class_info(class_id)
-    earlier = _challenge._make(info, "MyLog", "4.2.1", "page", "1.0-beta.2")
-    assert earlier.token != conformance.new(class_id, product="P", version="1", seed="page").token
-    folder = _zip({f"{class_id}-page/{name}": data for name, data in earlier.files.items()})
-    challenge = earlier.files["challenge.json"] if given == "manifest" else folder
-    exported = base64.b64decode(_ok(page.reference(challenge))["data"])
-    assert exported == earlier.reference()
-    graded = _ok(page.grade(challenge, exported, "export.xml"))
-    assert graded["passed"] is True
-    assert graded["evidence"]["suite_version"] == "1.0-beta.2"
-    assert graded["evidence"]["challenge"]["token"] == earlier.token
-    outcome = _ok(page.verify(graded["evidence_json"].encode(), challenge, exported, "export.xml"))
-    assert outcome["reproduced"] is True
-    assert outcome["verdict"] == "pass"
-
-
-def test_a_pairwise_challenge_is_sent_to_the_command_line(page: ModuleType) -> None:
-    # Its challenge.xml is another product's export, which the page does not take; the
-    # refusal says where such a challenge is graded, whichever step it is given to.
-    source = conformance.new("spt-export", product="A", version="1", seed="page")
-    exported = source.reference()
-    evidence = conformance.grade(source, exported).to_json().encode()
-    pair = conformance.new(
-        "spt-import", product="B", version="2", from_export=evidence, export=exported
-    )
-    folder = _zip({f"pair/{name}": data for name, data in pair.files.items()})
-    answers = b"question_id,answer\r\n"
-    for given in (pair.files["challenge.json"], folder):
-        for message in (
-            _refused(page.grade(given, answers, "answers.csv")),
-            _refused(page.verify(b"{}", given, answers, "answers.csv")),
-            _refused(page.reference(given)),
-        ):
-            assert "pairwise challenge" in message
-            assert "command line" in message
-            assert "tmp" not in message.lower()
-
-
-def test_a_compressed_member_is_read_within_its_limit(page: ModuleType) -> None:
-    # A member that claims a small size but inflates to more is cut at the limit.
-    bomb = _zip({"c/challenge.json": _manifest() + b" " * (1024 * 1024)})
-    assert "too large" in _refused(page.grade(bomb, b"<x/>", "x.xml"))
-
-
-def test_a_file_over_the_limit_is_refused(
-    page: ModuleType, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(page, "MAX_BYTES", 10)
-    assert "larger than 10 bytes" in _refused(page.grade(_manifest(), b"x" * 11, "x.xml"))
-
-
-@pytest.mark.parametrize(
-    ("name", "recorded"),
-    [
-        ("../../etc/passwd", "passwd"),
-        ("C:\\Users\\me\\export.xml", "export.xml"),
-        ("challenge", "challenge"),
-        ("", "submission"),
-        ("..", "submission"),
-        ("<img src=x>.xml", "_img src_x_.xml"),
-    ],
-)
-def test_a_file_name_only_names_the_file(page: ModuleType, name: str, recorded: str) -> None:
-    graded = _ok(page.grade(_manifest(), b"<x/>", name))
-    assert graded["evidence"]["submission"]["name"] == recorded
-    assert graded["passed"] is False
-
-
-def test_a_typed_array_proxy_is_read_as_bytes(
-    page: ModuleType, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    class JsProxy:  # what a JavaScript Uint8Array is in Pyodide
-        def __init__(self, data: bytes) -> None:
-            self.data = data
-
-        def to_bytes(self) -> bytes:
-            return self.data
-
-    ffi = ModuleType("pyodide.ffi")
-    ffi.JsProxy = JsProxy  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "pyodide", ModuleType("pyodide"))
-    monkeypatch.setitem(sys.modules, "pyodide.ffi", ffi)
-    graded = _ok(page.grade(JsProxy(_manifest()), JsProxy(b"<x/>"), "x.xml"))
-    assert graded["evidence"]["submission"]["sha256"] == hashlib.sha256(b"<x/>").hexdigest()
-    assert _ok(page.grade(bytearray(_manifest()), memoryview(b"<x/>"), "x.xml"))
-    assert "bytes of a file" in _refused(page.grade(_manifest(), 42, "x.xml"))
-
-
-def test_the_glue_uses_only_the_public_api() -> None:
-    # The page pins a released wheel: a private name could be gone or changed in it.
-    tree = ast.parse((PAGE / "conformance_page.py").read_text(encoding="utf-8"))
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("pydiggs"):
-            assert not any(part.startswith("_") for part in node.module.split("."))
-            assert not any(alias.name.startswith("_") for alias in node.names)
-        if (
-            isinstance(node, ast.Attribute)
-            and isinstance(node.value, ast.Name)
-            and node.value.id in {"pydiggs", "conformance"}
-        ):
-            assert not node.attr.startswith("_") or node.attr == "__version__"
-        if isinstance(node, ast.Import):
-            assert not any(alias.name in {"socket", "urllib", "http"} for alias in node.names)
-
-
-# --- The page's pins and promises -----------------------------------------------------
-
-WORKER = (PAGE / "worker.mjs").read_text(encoding="utf-8") if PAGE.is_dir() else ""
-FACTS = json.loads((ROOT / "tests" / "pyodide" / "pyodide-facts.json").read_text("utf-8"))
-
-
-def _const(source: str, name: str) -> str:
-    match = re.search(rf'^const {name} = "([^"]+)";$', source, re.MULTILINE)
-    assert match, f"{name} is not a plain string constant"
-    return match.group(1)
-
-
-def test_the_worker_loads_the_tested_pyodide_with_the_engines_sri() -> None:
-    assert _const(WORKER, "PYODIDE_VERSION") == FACTS["pyodide"]
-    example = (ROOT / "examples" / "browser-worker" / "worker.mjs").read_text(encoding="utf-8")
-    assert _const(WORKER, "PYODIDE_SRI") == _const(example, "PYODIDE_SRI")
-    assert _const(WORKER, "PYODIDE_SRI").startswith("sha384-")
-    base = "const PYODIDE_BASE = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;"
-    assert base in WORKER
-
-
-def test_the_worker_pins_one_released_wheel_by_digest() -> None:
-    version = _const(WORKER, "PYDIGGS_VERSION")
-    url = re.search(r'url: "(https://files\.pythonhosted\.org/packages/[^"]+)"', WORKER)
-    sha256 = re.search(r'sha256: "([0-9a-f]{64})"', WORKER)
-    assert url and sha256
-    assert url.group(1).endswith(f"/pydiggs-{version}-py3-none-any.whl")
-    # The page runs a release that exists, never one ahead of this checkout.
-    released = tuple(int(p) for p in version.split("."))
-    here = tuple(int(p) for p in re.findall(r"\d+", pydiggs.__version__)[:3])
-    assert released <= here
-    # The page says which pyDIGGS it runs.
-    html = (PAGE / "index.html").read_text(encoding="utf-8")
-    assert f"<span data-pydiggs-version>{version}</span>" in html
-    assert f"pyDIGGS {version}." in html
-    assert f"Pyodide {FACTS['pyodide']}," in html
-    if version == pydiggs.__version__:
-        assert sha256.group(1) == "9a352a1180e38b2f7843b35e9819cce7ad335915db2daa73292ae7c42028b243"
+# --- Its promises -----------------------------------------------------------------------
 
 
 def test_the_page_says_what_it_is_and_connects_nowhere() -> None:
-    html = (PAGE / "index.html").read_text(encoding="utf-8")
-    policy = re.search(r'http-equiv="Content-Security-Policy"\s+content="([^"]+)"', html)
+    policy = re.search(r'http-equiv="Content-Security-Policy"\s+content="([^"]+)"', HTML)
     assert policy
     directives = dict(d.strip().split(" ", 1) for d in policy.group(1).split(";"))
     assert directives["connect-src"] == "'none'"
     assert directives["script-src"] == "'self'"
+    assert directives["worker-src"] == "'self'"
     assert directives["default-src"] == "'none'"
-    text = " ".join(re.sub(r"<[^>]+>", " ", html).split())
+    text = " ".join(re.sub(r"<[^>]+>", " ", HTML).split())
     assert "never uploaded" in text
     assert "self-tested" in text
     assert "not a certification" in text
-    assert 'role="status" aria-live="polite"' in html
+    assert 'role="status" aria-live="polite"' in HTML
+    assert 'role="alert"' in HTML
 
 
 def test_every_control_has_a_label() -> None:
-    html = (PAGE / "index.html").read_text(encoding="utf-8")
-    labelled = set(re.findall(r'<label for="([^"]+)"', html))
-    controls = set(re.findall(r'<(?:input|select|textarea)\b[^>]*\bid="([^"]+)"', html))
+    labelled = set(re.findall(r'<label for="([^"]+)"', HTML))
+    controls = set(re.findall(r'<(?:input|select|textarea)\b[^>]*\bid="([^"]+)"', HTML))
     assert controls
     assert controls <= labelled
 
 
 def test_the_scripts_never_parse_strings_as_html() -> None:
     for path in PAGE.glob("*.mjs"):
-        code = "\n".join(
-            line
-            for line in path.read_text(encoding="utf-8").splitlines()
-            if not line.lstrip().startswith("//")
-        )
+        code = _code(path.read_text(encoding="utf-8"))
         for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
             assert sink not in code, f"{path.name} uses {sink}"
 
 
-def test_the_e2e_server_serves_every_file_of_the_page() -> None:
-    server = (ROOT / "js" / "e2e" / "conformance" / "serve.mjs").read_text(encoding="utf-8")
+# --- The pyDIGGS it runs: the client's pin ----------------------------------------------
+
+PINS = _read(JS / "src" / "generated" / "pins.ts")
+FACTS = json.loads(_read(ROOT / "tests" / "pyodide" / "pyodide-facts.json") or "{}")
+
+
+def _pin(name: str) -> str:
+    match = re.search(rf'^export const {name}: string = "([^"]+)";$', PINS, re.MULTILINE)
+    assert match, f"{name} is not a plain string constant in pins.ts"
+    return match.group(1)
+
+
+def test_the_client_pins_one_released_wheel_by_digest() -> None:
+    version = _pin("PYDIGGS_VERSION")
+    wheel = json.loads(_read(JS / "pydiggs-wheel.json"))
+    assert wheel["version"] == version
+    assert wheel["filename"] == f"pydiggs-{version}-py3-none-any.whl"
+    assert wheel["url"].startswith("https://files.pythonhosted.org/packages/")
+    assert wheel["url"].endswith(f"/{wheel['filename']}")
+    assert re.fullmatch(r"[0-9a-f]{64}", wheel["sha256"])
+    assert f'url: "{wheel["url"]}", sha256: "{wheel["sha256"]}"' in PINS
+    # The page runs a release that exists, never one ahead of this checkout.
+    released = tuple(int(p) for p in version.split("."))
+    here = tuple(int(p) for p in re.findall(r"\d+", pydiggs.__version__)[:3])
+    assert released <= here
+    if version == "1.19.0":
+        assert wheel["sha256"] == "4c6ee020f1d222c5db7edb6e005720772840600ac25f5d8fa03bc4038aefabce"
+
+
+def test_the_client_loads_the_tested_pyodide_with_the_engines_sri() -> None:
+    assert _pin("PYODIDE_VERSION") == FACTS["pyodide"]
+    assert _pin("PYODIDE_SRI").startswith("sha384-")
+
+
+# --- How the client reaches the site ----------------------------------------------------
+
+
+def _dist(tmp_path: Path, files: dict[str, str]) -> Path:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    for name, text in files.items():
+        (dist / name).write_text(text, encoding="utf-8")
+    return dist
+
+
+def _sha256() -> str:
+    return str(json.loads(_read(JS / "pydiggs-wheel.json"))["sha256"])
+
+
+def test_the_hook_copies_the_browser_entry_and_everything_it_imports(
+    hooks: ModuleType, tmp_path: Path
+) -> None:
+    dist = _dist(
+        tmp_path,
+        {
+            "browser.js": 'import { a } from "./pool-x1.js";\nimport { b } from "./convert-y2.js";\n'
+            'new Worker(new URL("./browser-worker.js", import.meta.url), { type: "module" });\n'
+            "//# sourceMappingURL=browser.js.map\n",
+            "browser-worker.js": 'import { c } from "./worker-core-z3.js";\n'
+            "await import(/* @vite-ignore */ url);\n",
+            "worker-core-z3.js": f'import {{ p }} from "./pins-q.js";\nconst s = "{_sha256()}";\n',
+            "pins-q.js": "export const p = 1;\n",
+            "pool-x1.js": 'import { e } from "./errors-w.js";\n',
+            "convert-y2.js": 'import { e } from "./errors-w.js";\n',
+            "errors-w.js": "export const e = 1;\n",
+            "node.js": 'import { x } from "node:fs";\n',  # a Node entry: never copied
+            "browser.d.ts": "export {};\n",
+        },
+    )
+    expected = [
+        "browser-worker.js",
+        "browser.js",
+        "convert-y2.js",
+        "errors-w.js",
+        "pins-q.js",
+        "pool-x1.js",
+        "worker-core-z3.js",
+    ]
+    assert hooks.client_files(dist) == expected
+    site = tmp_path / "site"
+    assert hooks.copy_client(site, dist=dist) == expected
+    copied = site / "conformance" / "try" / "client"
+    assert sorted(p.name for p in copied.iterdir()) == expected
+    for name in expected:
+        assert (copied / name).read_bytes() == (dist / name).read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("browser", "error"),
+    [
+        ('import { x } from "pyodide";', ValueError),
+        ('import { x } from "node:fs";', ValueError),
+        ('import { x } from "https://cdn.example/x.js";', ValueError),
+        ('import { x } from "../outside.js";', ValueError),
+        ('import { x } from "./missing.js";', FileNotFoundError),
+    ],
+)
+def test_the_hook_refuses_what_the_site_cannot_serve(
+    hooks: ModuleType, tmp_path: Path, browser: str, error: type[Exception]
+) -> None:
+    dist = _dist(tmp_path, {"browser.js": browser})
+    with pytest.raises(error):
+        hooks.client_files(dist)
+
+
+def test_the_hook_refuses_a_build_of_other_pins(hooks: ModuleType, tmp_path: Path) -> None:
+    other = hashlib.sha256(b"another wheel").hexdigest()
+    dist = _dist(tmp_path, {"browser.js": f'const s = "{other}";\n'})
+    with pytest.raises(ValueError, match="not a build of this checkout"):
+        hooks.copy_client(tmp_path / "site", dist=dist)
+    assert not (tmp_path / "site" / "conformance").exists()
+
+
+def test_without_a_build_the_hook_skips_unless_required(hooks: ModuleType, tmp_path: Path) -> None:
+    empty = tmp_path / "dist"
+    assert hooks.copy_client(tmp_path / "site", dist=empty) == []
+    with pytest.raises(FileNotFoundError, match="CONFORMANCE_CLIENT_REQUIRE"):
+        hooks.copy_client(tmp_path / "site", dist=empty, require=True)
+
+
+def test_the_page_imports_what_the_hook_publishes(hooks: ModuleType) -> None:
+    # client/ beside the page is where the hook writes, and browser.js is what it starts at.
+    assert Path("conformance", "try", "client") == hooks.CLIENT_SITE
+    assert hooks.CLIENT_ENTRY == "browser.js"
+    assert hooks.CLIENT_DIST == JS / "dist"
+    assert "./client/browser.js" in APP
+
+
+@pytest.mark.skipif(not (JS / "dist" / "browser.js").is_file(), reason="js/ is not built")
+def test_the_built_client_is_served_whole(hooks: ModuleType) -> None:
+    names = hooks.client_files()
+    assert {"browser.js", "browser-worker.js"} <= set(names)
+    assert not any(name.startswith(("node", "cli", "http", "hybrid")) for name in names)
+    assert any(_sha256() in (JS / "dist" / name).read_text("utf-8") for name in names)
+
+
+def test_the_docs_workflow_builds_the_client_before_the_site() -> None:
+    workflow = _read(ROOT / ".github" / "workflows" / "docs.yml")
+    node = re.search(r"uses: actions/setup-node@([0-9a-f]{40})  # v", workflow)
+    assert node, "setup-node must be pinned by its full commit SHA"
+    assert "cache:" not in workflow[node.start() : workflow.index("- name:", node.start())]
+    assert re.search(r"^permissions:\n  contents: read$", workflow, re.MULTILINE)
+    dev = workflow[workflow.index("- name: Build dev") : workflow.index("- name: Build latest")]
+    assert 'CONFORMANCE_CLIENT_REQUIRE: "1"' in dev
+    build = "(cd js && npm ci --ignore-scripts && npm run build)"
+    assert dev.index(build) < dev.index("mkdocs build --strict")
+    latest = workflow[
+        workflow.index("- name: Build latest") : workflow.index("- name: Write versions")
+    ]
+    assert latest.index(build) < latest.index("mkdocs build --strict")
+
+
+def test_the_e2e_server_serves_the_page_and_the_built_client() -> None:
+    server = _read(JS / "e2e" / "conformance" / "serve.mjs")
     served = set(re.findall(r'^  "([^"]+)": "', server, re.MULTILINE))
     assert served == {p.name for p in PAGE.iterdir()}
+    assert 'new URL("../../dist/", import.meta.url)' in server
+    assert 'const WORKER = "client/browser-worker.js";' in server

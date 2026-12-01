@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The in-browser conformance page runs on `@pydiggs/client`, and takes pairwise
+  challenges.** [The page](https://xinp-hub.github.io/pydiggs/latest/conformance/try/) now
+  calls the client's five conformance methods on a `PydiggsBrowser`, from the client built
+  from the same commit as the documentation and served with it, so it runs the code the
+  npm package ships. Its own worker, Python glue and pins are gone: it runs the pyDIGGS
+  release the client pins (1.19.0, so all 18 classes, `monitoring` and `pressuremeter`
+  included), and Pyodide and the wheel are checked against the client's hashes. A pairwise
+  import challenge, which the page used to send to the command line, is now made on the
+  page from the other product's evidence and export, and graded and verified from its ZIP.
+  Nothing is uploaded, as before.
+
 ## [1.19.0] - 2026-11-29
 
 ### Added
