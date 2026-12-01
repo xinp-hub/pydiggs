@@ -86,14 +86,22 @@ def questions(dataset: Dataset, stream: str) -> tuple[Question, ...]:
     return _facts.questions(dataset, stream)
 
 
-def observe(scenario: str, model: Model, *, nulls: bool = True) -> Observed:
+def observe(
+    scenario: str, model: Model, *, nulls: bool = True, suite: str | None = None
+) -> Observed:
     """What the answer key of ``scenario`` is looked up in.
 
     ``nulls`` says whether a cell that holds its property's declared ``nullValue`` is
     empty. It is, since suite 1.0-beta.3. Suite 1.0-beta.2 read it as a value in the
     SPT, CPT, laboratory and pile scenarios, and a challenge of that suite is still
     graded that way; the scenarios added after it have always read it as empty.
+
+    ``suite`` is the suite version of the challenge (None for the current one): the
+    monitoring scenario looks at wells since suite 1.0-beta.4, and a challenge of an
+    earlier suite is observed as that suite observed it.
     """
+    if scenario == _monitoring.SCENARIO:
+        return _monitoring.observe(model, wells=suite is None or _monitoring.on_wells(suite))
     if scenario == _piles.SCENARIO:
         return _piles.observe(model, nulls=nulls)
     if scenario in _OWN:

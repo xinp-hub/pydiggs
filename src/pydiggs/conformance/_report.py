@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from html import escape
 from typing import TYPE_CHECKING, Any, Final
 
+from pydiggs.conformance import _source_file
 from pydiggs.conformance._catalogue import DIRECTIONS, families
 from pydiggs.conformance._challenge import SUITE_VERSION
 
@@ -16,7 +17,9 @@ if TYPE_CHECKING:
 __all__ = ["Scorecard", "ScorecardRow", "html", "scorecard", "text"]
 
 _SHOWN_ITEMS: Final = 20
-_MARK: Final = {"pass": "PASS", "fail": "FAIL", "skipped": "SKIPPED"}
+_MARK: Final = {"pass": "PASS", "fail": "FAIL", "skipped": "SKIPPED", "not-run": "NOT RUN"}
+#: Why a stage that was not run was not, by stage id.
+_NOT_RUN: Final = {_source_file.STAGE: _source_file.NOT_RUN}
 #: Scorecard cell -> how it is written.
 _CELL: Final = {
     "pass": "pass",
@@ -55,6 +58,8 @@ def text(result: Result) -> str:
     for stage in result.stages:
         count = f"{stage.passed}/{stage.total}" if stage.total else "-"
         lines.append(f"  {_stage_mark(stage.status, stage.required):<18} {stage.title} ({count})")
+        if stage.status == "not-run" and stage.id in _NOT_RUN:
+            lines.append(f"      {_NOT_RUN[stage.id]}")
         for item in stage.items[:_SHOWN_ITEMS]:
             detail = item.message
             if item.expected is not None or item.got is not None:
@@ -85,10 +90,13 @@ def html(result: Result) -> str:
     rows = []
     for stage in result.stages:
         css = stage.status if stage.required or stage.status != "fail" else "adv"
+        css = "skipped" if css == "not-run" else css
         count = f"{stage.passed}/{stage.total}" if stage.total else ""
+        why = _NOT_RUN.get(stage.id, "") if stage.status == "not-run" else ""
+        title = f"{stage.title} ({why})" if why else stage.title
         rows.append(
             f'<tr><td><span class="v {css}">{escape(_stage_mark(stage.status, stage.required))}'
-            f"</span></td><td>{escape(stage.title)}</td><td>{count}</td></tr>"
+            f"</span></td><td>{escape(title)}</td><td>{count}</td></tr>"
         )
     items = []
     for stage in result.stages:

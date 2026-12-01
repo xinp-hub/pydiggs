@@ -1,0 +1,71 @@
+{
+  "$schema": "https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.3.schema.json",
+  "format": "diggs-conformance",
+  "schema_version": "1.0-beta.3",
+  "suite_version": "1.0-beta.3",
+  "tool": {
+    "name": "pydiggs",
+    "version": "1.19.0"
+  },
+  "tier": "self-tested",
+  "statement": "Self-tested. This records that the submitted file passed or failed the named class of the pyDIGGS conformance suite. It does not show which software produced the file, and it is not a certification by the DIGGS committee or the ASCE Geo-Institute.",
+  "class": {
+    "id": "deep-foundations-import",
+    "family": "deep-foundations",
+    "direction": "import",
+    "title": "Piles and pile driving records: import",
+    "level": "core",
+    "diggs_version": "3.0.0"
+  },
+  "product": {
+    "name": "Demo",
+    "version": "1"
+  },
+  "challenge": {
+    "id": "e96f78f73d85564f1b4da9c0be9b6238f738348d84032972ece2004cf323aabd",
+    "seed": "demo",
+    "token": "7A65FB",
+    "sha256": "3bc37833381589bee6f73cba7e8a9036de44bd05ea19e540318a99f9f1f34733"
+  },
+  "submission": {
+    "name": "submission",
+    "sha256": "3982493b7c925b3f451231cf410b18af9df9fe5e1a3d1169cecdb42e9307829e",
+    "bytes": 284
+  },
+  "verdict": "pass",
+  "stages": [
+    {
+      "id": "core",
+      "title": "Project, locations and depths",
+      "required": true,
+      "status": "pass",
+      "passed": 3,
+      "total": 3,
+      "failed": 0,
+      "items": [],
+      "items_truncated": false
+    },
+    {
+      "id": "values",
+      "title": "Values read from the file",
+      "required": true,
+      "status": "pass",
+      "passed": 5,
+      "total": 5,
+      "failed": 0,
+      "items": [],
+      "items_truncated": false
+    },
+    {
+      "id": "robustness",
+      "title": "The planted defect is reported",
+      "required": false,
+      "status": "pass",
+      "passed": 1,
+      "total": 1,
+      "failed": 0,
+      "items": [],
+      "items_truncated": false
+    }
+  ]
+}

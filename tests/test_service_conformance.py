@@ -95,7 +95,7 @@ def pair() -> tuple[conformance.Challenge, bytes, bytes]:
 def test_classes_lists_what_the_suite_lists():
     listing = _service.conformance_classes()
     assert list(listing) == ["suite_version", "pydiggs", "statement", "classes", "untestable"]
-    assert listing["suite_version"] == conformance.SUITE_VERSION == "1.0-beta.3"
+    assert listing["suite_version"] == conformance.SUITE_VERSION == "1.0-beta.4"
     assert listing["pydiggs"] == pydiggs.__version__
     assert listing["statement"] == conformance.STATEMENT
     assert listing["classes"] == [
@@ -425,7 +425,7 @@ def test_grade_gives_the_evidence_the_command_line_gives(class_id, tmp_path):
     assert graded["evidence"] == result.to_dict()
     assert graded["evidence_json"] == result.to_json() + "\n"
     assert graded["report_html"] == result.to_html()
-    assert graded["evidence"]["suite_version"] == "1.0-beta.3"
+    assert graded["evidence"]["suite_version"] == "1.0-beta.4"
     # ... and the suite's own verify confirms it.
     assert conformance.verify(json.loads(graded["evidence_json"]), folder, xml).ok
 
@@ -707,7 +707,7 @@ def test_another_suite_versions_challenge_says_so():
         ConformanceRequest(challenge=json.dumps(manifest).encode(), submission=b"<x/>")
     )
     assert (outcome.code, outcome.kind) == (Code.INVALID_DOCUMENT, "suite-version")
-    assert "'0.1'" in outcome.detail and "1.0-beta.3" in outcome.detail
+    assert "'0.1'" in outcome.detail and "1.0-beta.4" in outcome.detail
 
 
 def test_a_long_value_of_a_file_is_cut_in_the_message():
@@ -882,7 +882,7 @@ def test_the_capabilities_entries_name_what_the_functions_take():
     assert new.options["class_id"].choices == tuple(c.id for c in conformance.classes())
     assert new.outputs == ("diggs-conformance-challenge",)
     evidence = f"diggs-conformance-{conformance.CONFORMANCE_SCHEMA_VERSION}"
-    assert by_id["conformance.grade"].outputs == (evidence,) == ("diggs-conformance-1.0-beta.3",)
+    assert by_id["conformance.grade"].outputs == (evidence,) == ("diggs-conformance-1.0-beta.4",)
     assert by_id["conformance.grade"].inputs == ("diggs-3.0.0", "text/csv")
     assert by_id["conformance.verify"].options["evidence"].required
 

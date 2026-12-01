@@ -119,21 +119,24 @@ def test_the_pressuremeter_classes_are_in_the_catalogue() -> None:
 
 
 def test_the_procedure_moved_out_of_the_in_situ_strength_family() -> None:
-    # An element is in one family. The family it left keeps its title, because the title
-    # of a class is written into its evidence and that evidence must not change.
+    # An element is in one family. The family it left kept its title until suite
+    # 1.0-beta.4, because the title of a class is written into its evidence: a challenge
+    # of an earlier suite still has it (tests/test_conformance_old_suites.py).
     family = next(f for f in conformance.families() if f.id == "in-situ-strength")
     assert pmt.PROCEDURE not in family.elements
     assert {"InsituVaneTest", "FlatPlateDilatometerTest"} <= set(family.elements)
-    assert family.title == "Vane, pressuremeter, dilatometer and penetrometer tests"
+    assert family.title == "Vane, dilatometer and penetrometer tests"
     assert conformance.class_info("in-situ-strength-export").title == f"{family.title}: export"
+    earlier = dict(family.earlier_titles)
+    assert earlier["1.0-beta.3"] == "Vane, pressuremeter, dilatometer and penetrometer tests"
 
 
-def test_the_suite_version_did_not_change_with_the_new_classes() -> None:
-    # Adding a class grades no file of another class differently, so the suite keeps its
-    # version, as it did when the earlier classes joined.
-    assert conformance.SUITE_VERSION == "1.0-beta.3"
-    assert conformance.GRADED_SUITES == ("1.0-beta.2", "1.0-beta.3")
-    assert _challenge_for(EXPORT).manifest["suite_version"] == "1.0-beta.3"
+def test_the_classes_are_of_the_current_suite() -> None:
+    # The classes joined suite 1.0-beta.3 without a new version; a challenge is now of
+    # suite 1.0-beta.4, which grades a pressuremeter export as 1.0-beta.3 did.
+    assert conformance.SUITE_VERSION == "1.0-beta.4"
+    assert conformance.GRADED_SUITES == ("1.0-beta.2", "1.0-beta.3", "1.0-beta.4")
+    assert _challenge_for(EXPORT).manifest["suite_version"] == "1.0-beta.4"
 
 
 def test_the_results_are_properties_the_dictionary_defines_for_the_procedure() -> None:

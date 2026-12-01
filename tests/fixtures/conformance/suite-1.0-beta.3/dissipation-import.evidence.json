@@ -1,0 +1,71 @@
+{
+  "$schema": "https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.3.schema.json",
+  "format": "diggs-conformance",
+  "schema_version": "1.0-beta.3",
+  "suite_version": "1.0-beta.3",
+  "tool": {
+    "name": "pydiggs",
+    "version": "1.19.0"
+  },
+  "tier": "self-tested",
+  "statement": "Self-tested. This records that the submitted file passed or failed the named class of the pyDIGGS conformance suite. It does not show which software produced the file, and it is not a certification by the DIGGS committee or the ASCE Geo-Institute.",
+  "class": {
+    "id": "dissipation-import",
+    "family": "dissipation",
+    "direction": "import",
+    "title": "Pore pressure dissipation tests: import",
+    "level": "core",
+    "diggs_version": "3.0.0"
+  },
+  "product": {
+    "name": "Demo",
+    "version": "1"
+  },
+  "challenge": {
+    "id": "2b83c25b563a36d54eab64ffcb445b8a8c48d259e0e5d23c80b43ff0f21493f3",
+    "seed": "demo",
+    "token": "CCA197",
+    "sha256": "9bd569da2c097b154be7aed2dca227c88dbe73ebf999e6b6c357e1d3d7cde6b2"
+  },
+  "submission": {
+    "name": "submission",
+    "sha256": "a23a9e8fa702569f7c2ce5e56bee6f0013e08fc705089877b3ff1c0227def8a6",
+    "bytes": 272
+  },
+  "verdict": "pass",
+  "stages": [
+    {
+      "id": "core",
+      "title": "Project, locations and depths",
+      "required": true,
+      "status": "pass",
+      "passed": 3,
+      "total": 3,
+      "failed": 0,
+      "items": [],
+      "items_truncated": false
+    },
+    {
+      "id": "values",
+      "title": "Values read from the file",
+      "required": true,
+      "status": "pass",
+      "passed": 6,
+      "total": 6,
+      "failed": 0,
+      "items": [],
+      "items_truncated": false
+    },
+    {
+      "id": "robustness",
+      "title": "The planted defect is reported",
+      "required": false,
+      "status": "pass",
+      "passed": 1,
+      "total": 1,
+      "failed": 0,
+      "items": [],
+      "items_truncated": false
+    }
+  ]
+}

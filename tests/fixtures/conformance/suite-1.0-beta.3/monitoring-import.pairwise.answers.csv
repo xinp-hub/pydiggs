@@ -1,0 +1,13 @@
+question_id,answer
+core.project-name,Harbour Embankment & Approach 96271A
+core.locations,3
+core.total-depth,32.808399
+values.series,3
+values.readings,45
+values.sensor-depth,31.167979
+values.water-depth,3.2808399
+values.water-elevation,20.27
+values.temperature,50
+values.no-temperature,3
+values.resumed,0.87
+robustness.defect,unknown-property

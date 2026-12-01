@@ -1,0 +1,11 @@
+question_id,answer
+core.project-name,Summit Culvert & Approach 6AB224
+core.locations,2
+core.total-depth,9.144
+values.tests,9
+values.limit-pressure,537.791069
+values.modulus,53.3386085
+values.no-limit-pressure,17
+values.tests-with-loops,6
+values.loop-modulus,65.0213917
+robustness.defect,broken-reference

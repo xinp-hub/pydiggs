@@ -1,0 +1,80 @@
+{
+  "$schema": "https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-1.0-beta.3.schema.json",
+  "format": "diggs-conformance",
+  "schema_version": "1.0-beta.3",
+  "suite_version": "1.0-beta.3",
+  "tool": {
+    "name": "pydiggs",
+    "version": "1.19.0"
+  },
+  "tier": "self-tested",
+  "statement": "Self-tested. This records that the submitted file passed or failed the named class of the pyDIGGS conformance suite. It does not show which software produced the file, and it is not a certification by the DIGGS committee or the ASCE Geo-Institute.",
+  "class": {
+    "id": "monitoring-import",
+    "family": "monitoring",
+    "direction": "import",
+    "title": "Wells, instruments and monitoring: import",
+    "level": "core",
+    "diggs_version": "3.0.0"
+  },
+  "product": {
+    "name": "Viewer",
+    "version": "7"
+  },
+  "challenge": {
+    "id": "44679bcf330bedbb89bd8aff54b3515895d6e6c02283c27f1899b02bc35fe8ac",
+    "seed": "demo",
+    "token": "96271A",
+    "sha256": "621caa8ab6d7eb236f05a028d38e0200e0808eb4084c3986daae93dc13907ed5"
+  },
+  "source_export": {
+    "product": {
+      "name": "Demo",
+      "version": "1"
+    },
+    "export_sha256": "3fa90ca2f426d0e464de22fc5f1fc6a72ee36ba20803abc41dced593b08c0cba",
+    "evidence_sha256": "085b44beeeac6c4cbb6a998845b657d4ea6f92944a67c54ffa14b5bac72756e5",
+    "suite_version": "1.0-beta.3"
+  },
+  "submission": {
+    "name": "submission",
+    "sha256": "35c82ab2cd5a34a0567e346fdacbda7421f4bb1adfe7dcce513954cfc82f8496",
+    "bytes": 355
+  },
+  "verdict": "pass",
+  "stages": [
+    {
+      "id": "core",
+      "title": "Project, locations and depths",
+      "required": true,
+      "status": "pass",
+      "passed": 3,
+      "total": 3,
+      "failed": 0,
+      "items": [],
+      "items_truncated": false
+    },
+    {
+      "id": "values",
+      "title": "Values read from the file",
+      "required": true,
+      "status": "pass",
+      "passed": 8,
+      "total": 8,
+      "failed": 0,
+      "items": [],
+      "items_truncated": false
+    },
+    {
+      "id": "robustness",
+      "title": "The planted defect is reported",
+      "required": false,
+      "status": "pass",
+      "passed": 1,
+      "total": 1,
+      "failed": 0,
+      "items": [],
+      "items_truncated": false
+    }
+  ]
+}

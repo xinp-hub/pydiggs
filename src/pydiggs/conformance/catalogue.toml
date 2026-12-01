@@ -51,7 +51,11 @@ elements = ["DynamicProbeTest"]
 [[family]]
 id = "in-situ-strength"
 group = "In-situ tests"
-title = "Vane, pressuremeter, dilatometer and penetrometer tests"
+title = "Vane, dilatometer and penetrometer tests"
+# Until suite 1.0-beta.4 the title still named pressuremeter tests, which have had their
+# own family since pyDIGGS 1.19. The title is written into the evidence, so a challenge of
+# an earlier suite keeps the title it was graded under.
+earlier_titles = { "1.0-beta.2" = "Vane, pressuremeter, dilatometer and penetrometer tests", "1.0-beta.3" = "Vane, pressuremeter, dilatometer and penetrometer tests" }
 scenario = "in-situ-strength"
 note = "Graded: field vane tests (peak and remoulded strength and torque, vane size) and flat plate dilatometer readings (A, B, C, calibrations). Penetrometer and in-situ CBR tests are not graded yet. Pressuremeter tests have their own family, pressuremeter."
 elements = [
@@ -211,7 +215,7 @@ id = "monitoring"
 group = "Monitoring"
 title = "Wells, instruments and monitoring"
 scenario = "monitoring"
-note = "Graded: each piezometer's sensor depth and every reading of its water level series (water depth, water elevation, temperature) at its time. Wells, well openings and stations are not graded yet."
+note = "Graded: each monitoring well's borehole, its screen (top and base, along the well) and its depth, the sensor depth, and every reading of its water level series (water depth, water elevation, temperature) at its time. Stations and other instruments are not graded yet."
 elements = ["Well", "WellOpening", "Monitor", "WaterLevelMonitoring", "Station"]
 
 [[family]]

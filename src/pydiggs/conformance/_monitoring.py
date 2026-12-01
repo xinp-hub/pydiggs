@@ -1,6 +1,16 @@
 """Monitoring: water level series of piezometers and data loggers, a scenario of the suite.
 
-A seeded, synthetic set of two or three piezometers, each a borehole with one sensor at a
+Since suite 1.0-beta.4 the instruments sit in monitoring wells: each well is a ``Well`` in
+a borehole of its own (its ``samplingFeatureRef``), with one screen (a ``WellOpening``
+whose ``openInterval`` runs from the screen's top to its base, along the well) and its
+``wellDepth``; the series is a ``Monitor`` on the well whose ``monitorLocation`` names the
+screen, and its sensor is a ``Detector`` of the procedure at the sensor depth, along the
+well. The well's borehole, screen and depth are graded as the file states them. Suite
+1.0-beta.3 put each piezometer on a borehole, with no well, and a challenge of that suite
+is still made and graded that way (:func:`on_wells`). The rest of this description holds
+for both.
+
+A seeded, synthetic set of two or three piezometers, each with one sensor at a
 depth and one series the data logger recorded: for every reading its time, the depth to
 water below the reference point, the water elevation and the water temperature. The data
 is written for the suite and is not from any project. Every value is carried as the logger
@@ -260,11 +270,11 @@ def _series(
     return rows, interval
 
 
-def build(seed_stream: str, token: str) -> Dataset:
-    """The monitoring dataset for ``seed_stream``; the same arguments give the same data.
+def _build_boreholes(seed_stream: str, token: str) -> Dataset:
+    """The monitoring dataset of suite 1.0-beta.3: piezometers in boreholes.
 
     Examples:
-        >>> data = build("1.0-beta.3|monitoring|demo", "ABC123")
+        >>> data = _build_boreholes("1.0-beta.3|monitoring|demo", "ABC123")
         >>> [t.name for t in data.tables]
         ['project', 'locations', 'piezometers', 'readings']
         >>> data == build("1.0-beta.3|monitoring|demo", "ABC123")
@@ -396,7 +406,7 @@ def _stopped(rows: list[dict[str, str]], intervals: dict[str, int]) -> Iterator[
             minutes += intervals[name]
 
 
-def facts(dataset: Dataset) -> tuple[Fact, ...]:
+def _facts_boreholes(dataset: Dataset) -> tuple[Fact, ...]:
     """The answer key of a monitoring ``dataset``, from its tables alone.
 
     Core: the project's name, each borehole and its depth. Fidelity: each piezometer's
@@ -547,14 +557,15 @@ def _value_questions(dataset: Dataset, rng: Rng) -> list[Question]:
     return out
 
 
-def questions(dataset: Dataset, stream: str) -> tuple[Question, ...]:
-    """The questions of the import challenge for a monitoring ``dataset``.
+def _questions_boreholes(dataset: Dataset, stream: str) -> tuple[Question, ...]:
+    """The questions of the import challenge for a monitoring ``dataset`` of 1.0-beta.3.
 
     Which piezometer and reading are asked about, and which defect the second file has,
     depend on ``stream``; the last question is the defect, as in every scenario.
 
     Examples:
-        >>> asked = questions(build("s", "ABC123"), "s")
+        >>> data = build("1.0-beta.3|monitoring|s", "ABC123")
+        >>> asked = _questions_boreholes(data, "1.0-beta.3|monitoring|s")
         >>> asked[0].id, asked[-1].id
         ('core.project-name', 'robustness.defect')
     """
@@ -574,14 +585,21 @@ def _write_series(
     installed: dict[str, str],
     readings: list[dict[str, str]],
     context: tuple[str, str, dict[str, str]],
+    *,
+    applies_to: str | None = None,
 ) -> None:
-    """One ``Monitor``: where its sensor is, its readings by time, and its procedure."""
+    """One ``Monitor``: where its sensor is, its readings by time, and its procedure.
+
+    ``applies_to`` is the ``gml:id`` the ``monitorLocation`` names; None names the
+    sensor's own place (suite 1.0-beta.3).
+    """
     project, boring, units = context
     monitor = _add(_add(root, "measurement"), ELEMENT, gml__id=ident)
     _add(monitor, "gml:name", f"{installed['location_id']} water levels")
     _add(monitor, "projectRef", xlink__href=f"#{project}")
     _add(monitor, "samplingFeatureRef", xlink__href=f"#{boring}")
-    _add(monitor, "monitorLocation", xlink__href=f"#{ident}.sensor-location")
+    located = applies_to or f"{ident}.sensor-location"
+    _add(monitor, "monitorLocation", xlink__href=f"#{located}")
     result = _add(_add(monitor, "outcome"), "TemporalResult", gml__id=f"{ident}.result")
     times = _add(_add(result, "timeDomain"), "TimePositionList", gml__id=f"{ident}.times")
     _add(times, "timePositionList", " ".join(r["time"] for r in readings))
@@ -603,8 +621,8 @@ def _write_series(
     _add(datum, "rpLocation", xlink__href=f"#{boring}.point")
 
 
-def reference_xml(dataset: Dataset) -> bytes:
-    """A monitoring ``dataset`` as a valid DIGGS 3.0.0 document, values in their units.
+def _reference_boreholes(dataset: Dataset) -> bytes:
+    """A monitoring ``dataset`` of 1.0-beta.3 as a valid DIGGS 3.0.0 document.
 
     Each piezometer is a ``Borehole`` with its own linear referencing system and one
     ``Monitor``: a ``TemporalResult`` with one time per reading, as the tables write it,
@@ -614,7 +632,7 @@ def reference_xml(dataset: Dataset) -> bytes:
 
     Examples:
         >>> import pydiggs
-        >>> xml = reference_xml(build("1.0-beta.3|monitoring|demo", "ABC123"))
+        >>> xml = _reference_boreholes(build("1.0-beta.3|monitoring|demo", "ABC123"))
         >>> pydiggs.validate_bytes(xml).ok
         True
     """
@@ -710,14 +728,17 @@ def _inline_depths(model: Model, nodes: tuple[ExtraNode, ...]) -> Iterator[float
 
 
 def _sensor_depths(
-    model: Model, measurement: Measurement, referred: dict[str, list[str]]
+    model: Model, measurement: Measurement, referred: dict[str, list[str]], *, wells: bool
 ) -> Iterator[float]:
     """The depth, in metres, of each point the series' ``monitorLocation`` gives.
 
     Either the point is in the ``monitorLocation`` itself, or the ``monitorLocation``
-    refers to a part of the series' procedure (a detector) placed at one depth.
+    refers to a part of the series' procedure (a detector) placed at one depth. With
+    ``wells``, each ``Detector`` of the procedure placed at one depth gives one too.
     """
     yield from _inline_depths(model, measurement.extra)
+    if wells:
+        yield from _detector_depths(model, measurement)
     targets = referred.get(measurement.key)
     if not targets:
         return
@@ -732,7 +753,7 @@ def _sensor_depths(
             yield where.coordinates[0] * factor
 
 
-def observe(model: Model) -> Observed:
+def observe(model: Model, *, wells: bool = True) -> Observed:
     """What a DIGGS file holds of monitoring series, for :func:`_facts.match`.
 
     Everything the generic observation reads (project names, features by name, total
@@ -744,6 +765,13 @@ def observe(model: Model) -> Observed:
       with no zone names no instant, and its row is not read;
     - the sensor depth, keyed ``"@sensorDepth"``: the one-dimensional point the
       ``monitorLocation`` holds, or the place of the part of the procedure it refers to.
+
+    With ``wells`` (suite 1.0-beta.4 on), also what places a well: the depth of each
+    ``Detector`` of the series' procedure, as a sensor depth too; of each feature, the
+    names of the feature it sits in (:attr:`Observed.parents`), the top and base of each
+    ``WellOpening`` it has (keyed ``(feature, "WellOpening", "@screenTop")`` and
+    ``"@screenBase"``) and its ``wellDepth`` (``(feature, "Well", "@wellDepth")``), in
+    metres. A challenge of suite 1.0-beta.3 is observed without them, as it was.
 
     Numbers become SI only through the units the file states; a cell that is its
     column's declared ``nullValue`` is empty.
@@ -774,8 +802,387 @@ def observe(model: Model) -> Observed:
         for table in measurement.results:
             for key, when, value, unit in _series_readings(table):
                 readings[(feature, PROCEDURE, key)].append((when, value, unit))
-        for depth in _sensor_depths(model, measurement, referred):
+        for depth in _sensor_depths(model, measurement, referred, wells=wells):
             readings[(feature, PROCEDURE, SENSOR_DEPTH)].append((0.0, depth, "m"))
+    parents = _well_readings(model, readings) if wells else {}
     for found in readings.values():
         found.sort()
-    return Observed(seen.project_names, seen.named, seen.totals, dict(readings))
+    return Observed(seen.project_names, seen.named, seen.totals, dict(readings), parents)
+
+
+# --- suite 1.0-beta.4: instruments on wells with screens --------------------------------
+
+#: The suites whose monitoring classes put each piezometer on a borehole, with a sensor
+#: depth and no well. Their challenges are still made and graded that way.
+_BEFORE_WELLS: Final = frozenset({"1.0-beta.2", "1.0-beta.3"})
+#: The DIGGS element of a well, and of a well's screen.
+WELL: Final = "Well"
+OPENING: Final = "WellOpening"
+#: The keys a well's placing is observed under (they are not result properties).
+SCREEN_TOP: Final = "@screenTop"
+SCREEN_BASE: Final = "@screenBase"
+WELL_DEPTH: Final = "@wellDepth"
+
+
+def on_wells(suite: str) -> bool:
+    """Whether the monitoring classes of ``suite`` put their instruments on wells.
+
+    Examples:
+        >>> on_wells("1.0-beta.3"), on_wells("1.0-beta.4")
+        (False, True)
+    """
+    return suite not in _BEFORE_WELLS
+
+
+def _has_wells(dataset: Dataset) -> bool:
+    return any(table.name == "wells" for table in dataset.tables)
+
+
+def _build_wells(seed_stream: str, token: str) -> Dataset:
+    """Monitoring wells with screens, each in its borehole, and the series measured in them.
+
+    Each well sits in a borehole of its own: the borehole has the total depth, the well
+    its screen (top and base, as depths along the well) and its depth. The sensor hangs
+    in the screened part, and the water stays above it.
+    """
+    rng = Rng(seed_stream)
+    system = _IMPERIAL if rng.integer(0, 1) == 1 else _METRIC
+    zone = rng.choice(_ZONES)
+    number = rng.integer(1, 80)
+    count = rng.integer(2, 3)
+    wells = (f"PZ-{number:02d}", f"PZ {number + 1}A", f"PZ-{number + 2}")[:count]
+    borings = tuple(f"BH-{number + i:02d}" for i in range(count))
+    dropout, zero = rng.choice(wells), rng.choice(wells)
+    located = _locations(rng.fork("loc"), borings, "borehole", system.length)
+    grounds = dict(zip(wells, located.column("ground_level"), strict=True))
+    step, fewest, most = system.sensor
+    placed: list[tuple[str, ...]] = []
+    installed: list[tuple[str, ...]] = []
+    readings: list[tuple[str, ...]] = []
+    totals: dict[str, str] = {}
+    for well, boring in zip(wells, borings, strict=True):
+        here = rng.fork("series/" + well)
+        sensor = step * here.integer(fewest, most)
+        top = sensor - step * here.integer(2, 6)
+        base = sensor + step * here.integer(1, 3)
+        depth = base + step * here.integer(0, 2)
+        totals[boring] = _fixed(depth + here.integer(*system.sump), 2)
+        placed.append((well, boring, _fixed(top, 2), _fixed(base, 2), _fixed(depth, 2)))
+        plan = _plan(here.fork("plan"), well == dropout, well == zero)
+        context = (well, zone, Decimal(grounds[well]), sensor)
+        rows, interval = _series(here, system, context, plan)
+        readings.extend(rows)
+        installed.append(
+            (
+                well,
+                f"VW-{here.integer(10_000, 99_999)}",
+                _fixed(sensor, 2),
+                str(interval),
+                _stamp((_minutes(rows[0][1]) // 1440 - 1) * 1440, "Z"),
+            )
+        )
+    fields = (*located.fields, Field("total_depth", system.length, "Final depth of the hole"))
+    locations = Table(located.name, fields, tuple((*r, totals[r[0]]) for r in located.rows))
+    length = system.length
+    well_table = Table(
+        "wells",
+        (
+            Field("well_id", "", "The well's name; carry it exactly"),
+            Field("location_id", "", "The borehole the well is installed in"),
+            Field("screen_top", length, "Top of the screen, as a depth along the well"),
+            Field("screen_base", length, "Base of the screen, as a depth along the well"),
+            Field("well_depth", length, "Depth of the well"),
+        ),
+        tuple(placed),
+    )
+    piezometers = Table(
+        "piezometers",
+        (
+            Field("location_id", "", "The well the piezometer is installed in"),
+            Field("sensor_id", "", "The sensor's name"),
+            Field("sensor_depth", length, "Depth of the sensor, along the well"),
+            Field("reading_interval", "min", "Time between two readings while the logger runs"),
+            Field(
+                "datum_from",
+                "",
+                "Since when the levels are measured from the reference point, the ground"
+                " level at the well (ISO 8601)",
+            ),
+        ),
+        tuple(installed),
+    )
+    data = Table(
+        "readings",
+        (
+            Field("location_id", "", "The well the series was measured in"),
+            Field("time", "", "When the reading was taken (ISO 8601, with its offset from UTC)"),
+            Field("water_depth", length, CHANNELS["water_depth"]),
+            Field("water_elev", length, CHANNELS["water_elev"]),
+            Field("temperature", system.temperature, CHANNELS["temperature"]),
+        ),
+        tuple(readings),
+    )
+    project = _project(rng.fork("proj"), token)
+    return Dataset(SCENARIO, token, (project, locations, well_table, piezometers, data))
+
+
+def _well_facts(dataset: Dataset) -> list[Fact]:
+    """Where each well is: its borehole, its screen's top and base, and its depth."""
+    table = dataset.table("wells")
+    units = _units(table)
+    out: list[Fact] = []
+    for row in _records(table):
+        well = row["well_id"]
+        out.append(
+            Fact(
+                id=f"{SCENARIO}/{well}/borehole",
+                group="fidelity",
+                kind="parent",
+                shown=f"well {well!r} in borehole {row['location_id']!r}",
+                feature=well,
+                text=row["location_id"],
+            )
+        )
+        for column, procedure, key, what in (
+            ("screen_top", OPENING, SCREEN_TOP, "screen top"),
+            ("screen_base", OPENING, SCREEN_BASE, "screen base"),
+            ("well_depth", WELL, WELL_DEPTH, "well depth"),
+        ):
+            value, tol = _number(row[column], units[column])
+            out.append(
+                Fact(
+                    id=f"{SCENARIO}/{well}/{column.replace('_', '-')}",
+                    group="fidelity",
+                    kind="value",
+                    shown=f"{what} {row[column]} {units[column]} of {well!r}",
+                    feature=well,
+                    procedure=procedure,
+                    key=key,
+                    value=value,
+                    tol=tol,
+                    si_unit="m",
+                )
+            )
+    return out
+
+
+def _facts_wells(dataset: Dataset) -> tuple[Fact, ...]:
+    key = _facts_boreholes(dataset)
+    core = [f for f in key if f.group == "core"]
+    rest = [f for f in key if f.group != "core"]
+    return (*core, *_well_facts(dataset), *rest)
+
+
+def _well_questions(dataset: Dataset, rng: Rng) -> list[Question]:
+    table = dataset.table("wells")
+    length = _units(table)["screen_top"]
+    chosen = rng.choice(_records(table))
+    well = chosen["well_id"]
+    return [
+        Question(
+            "values.well-borehole",
+            "values",
+            "text",
+            f"In which borehole is the well {well} installed?",
+            "",
+            chosen["location_id"],
+        ),
+        _number_question(
+            "values.screen-top",
+            f"At what depth along the well is the top of the screen of {well}?",
+            (chosen["screen_top"], length),
+            _ASKED[length],
+        ),
+        _number_question(
+            "values.screen-base",
+            f"At what depth along the well is the base of the screen of {well}?",
+            (chosen["screen_base"], length),
+            length,
+        ),
+    ]
+
+
+def _questions_wells(dataset: Dataset, stream: str) -> tuple[Question, ...]:
+    rng = Rng(stream + "/questions")
+    out = _facts.core_questions(dataset, rng)
+    out.extend(_value_questions(dataset, rng))
+    out.extend(_well_questions(dataset, rng))
+    out.append(_facts.defect_question(rng))
+    return tuple(out)
+
+
+def _write_well(
+    root: etree._Element, ident: str, row: dict[str, str], place: dict[str, str], refs: Refs
+) -> None:
+    """One ``Well`` in its borehole, with its screen as a ``WellOpening``."""
+    project, boring, unit = refs
+    well = _add(_add(root, "samplingFeature"), WELL, gml__id=ident)
+    _add(well, "gml:name", row["well_id"])
+    _add(well, "projectRef", xlink__href=f"#{project}")
+    _place(well, ident, place, unit)
+    _add(well, "samplingFeatureRef", xlink__href=f"#{boring}")
+    opening = _add(_add(well, "opening"), OPENING, gml__id=f"{ident}.screen")
+    extent = _add(_add(opening, "openInterval"), "LinearExtent", gml__id=f"{ident}.screen.interval")
+    extent.set("srsName", f"#{ident}-lrs")
+    extent.set("srsDimension", "1")
+    _add(extent, "gml:posList", f"{row['screen_top']} {row['screen_base']}")
+    _add(well, "wellDepth", row["well_depth"], uom=unit)
+
+
+Refs = tuple[str, str, str]
+
+
+def _reference_wells(dataset: Dataset) -> bytes:
+    """A monitoring ``dataset`` on wells as a valid DIGGS 3.0.0 document.
+
+    Each borehole is a ``Borehole`` with its total depth; each well a ``Well`` whose
+    ``samplingFeatureRef`` names its borehole, at the borehole's place, with its own
+    linear referencing system, its screen (a ``WellOpening`` whose ``openInterval`` runs
+    from the screen's top to its base, along the well) and its ``wellDepth``. Each
+    series is a ``Monitor`` on its well whose ``monitorLocation`` names the screen; its
+    ``WaterLevelMonitoring`` procedure holds the sensor (a ``Detector`` at the sensor
+    depth, along the well) and the reference point, the well's own.
+    """
+    project_row = dataset.table("project").rows[0]
+    project = f"project-{project_row[0]}"
+    root = etree.Element(_qname("Diggs"), nsmap=_NSMAP)
+    root.set(_qname("xsi:schemaLocation"), _SCHEMA_LOCATION)
+    root.set(_qname("gml:id"), "Diggs")
+    info = _add(_add(root, "documentInformation"), "DocumentInformation")
+    _add(info, "creationDate", indeterminatePosition="unknown")
+    holder = _add(_add(root, "project"), "Project", gml__id=project)
+    _add(holder, "gml:name", project_row[0])
+    _add(holder, "gml:name", project_row[1])
+    locations = dataset.table("locations")
+    unit = _units(locations)["total_depth"]
+    places: dict[str, dict[str, str]] = {}
+    borings: dict[str, str] = {}
+    for i, row in enumerate(_records(locations), start=1):
+        ident = borings[row["location_id"]] = f"boring-{i}"
+        places[row["location_id"]] = row
+        boring = _add(_add(root, "samplingFeature"), "Borehole", gml__id=ident)
+        _add(boring, "gml:name", row["location_id"])
+        _add(boring, "projectRef", xlink__href=f"#{project}")
+        _place(boring, ident, row, unit)
+        _add(boring, "totalMeasuredDepth", row["total_depth"], uom=unit)
+    idents: dict[str, str] = {}
+    for i, row in enumerate(_records(dataset.table("wells")), start=1):
+        ident = idents[row["well_id"]] = f"well-{i}"
+        boring = row["location_id"]
+        _write_well(root, ident, row, places[boring], (project, borings[boring], unit))
+    units = _units(dataset.table("readings"))
+    readings = _records(dataset.table("readings"))
+    for i, installed in enumerate(_records(dataset.table("piezometers")), start=1):
+        name = installed["location_id"]
+        mine = [r for r in readings if r["location_id"] == name]
+        # On a well, the series applies to its screen; the sensor stays in the procedure.
+        screen = f"{idents[name]}.screen.interval"
+        context = (project, idents[name], units)
+        _write_series(root, f"monitor-{i}", installed, mine, context, applies_to=screen)
+    return bytes(etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=True))
+
+
+def _detector_depths(model: Model, measurement: Measurement) -> Iterator[float]:
+    """The depth, in metres, of each ``Detector`` of the series' procedure placed at one."""
+    for component in _components(measurement).values():
+        where = component.location
+        if component.element != "Detector" or where is None or where.dim != 1:
+            continue
+        factor = _facts._crs_factor(model, where.crs)
+        if factor is not None:
+            yield where.coordinates[0] * factor
+
+
+def _well_readings(
+    model: Model, readings: dict[tuple[str, str, str], list[tuple[float, float, str]]]
+) -> dict[str, frozenset[str]]:
+    """Add each well's screens and depth to ``readings``; return each feature's parent names."""
+    parents: dict[str, frozenset[str]] = {}
+    for feature in model.features:
+        parent = model.get(feature.parent) if feature.parent else None
+        names = getattr(parent, "names", ())
+        if names:
+            parents[feature.key] = frozenset(names)
+        for component in feature.construction:
+            interval = component.interval
+            if component.element != OPENING or interval is None:
+                continue
+            for key, end in ((SCREEN_TOP, interval.top), (SCREEN_BASE, interval.base)):
+                metres = _facts._quantity_metres(end, model, interval.lrs)
+                if metres is not None:
+                    readings[(feature.key, OPENING, key)].append((0.0, metres, "m"))
+        depth = _facts._param_si(feature.params.get("wellDepth"))
+        if depth is not None:
+            readings[(feature.key, WELL, WELL_DEPTH)].append((0.0, depth[0], depth[1]))
+    return parents
+
+
+# --- one scenario, by suite ---------------------------------------------------------------
+
+
+def build(seed_stream: str, token: str) -> Dataset:
+    """The monitoring dataset for ``seed_stream``; the same arguments give the same data.
+
+    ``seed_stream`` starts with the suite version: a suite before 1.0-beta.4 gets its
+    piezometers on boreholes, and a later one gets wells with screens.
+
+    Examples:
+        >>> data = build("1.0-beta.4|monitoring|demo", "ABC123")
+        >>> [t.name for t in data.tables]
+        ['project', 'locations', 'wells', 'piezometers', 'readings']
+        >>> data == build("1.0-beta.4|monitoring|demo", "ABC123")
+        True
+        >>> [t.name for t in build("1.0-beta.3|monitoring|demo", "ABC123").tables]
+        ['project', 'locations', 'piezometers', 'readings']
+    """
+    if on_wells(seed_stream.partition("|")[0]):
+        return _build_wells(seed_stream, token)
+    return _build_boreholes(seed_stream, token)
+
+
+def facts(dataset: Dataset) -> tuple[Fact, ...]:
+    """The answer key of a monitoring ``dataset``, from its tables alone.
+
+    On wells: core, then each well's borehole, screen top and base and depth, then
+    what a dataset of 1.0-beta.3 has (see :func:`_facts_boreholes`), on the wells.
+
+    Examples:
+        >>> key = facts(build("1.0-beta.4|monitoring|demo", "ABC123"))
+        >>> sorted({f.kind for f in key if f.group == "fidelity"})
+        ['absent', 'parent', 'value']
+    """
+    return _facts_wells(dataset) if _has_wells(dataset) else _facts_boreholes(dataset)
+
+
+def questions(dataset: Dataset, stream: str) -> tuple[Question, ...]:
+    """The questions of the import challenge for a monitoring ``dataset``.
+
+    Which well and reading are asked about, and which defect the second file has,
+    depend on ``stream``; the last question is the defect, as in every scenario.
+
+    Examples:
+        >>> asked = questions(build("s", "ABC123"), "s")
+        >>> asked[0].id, asked[-1].id
+        ('core.project-name', 'robustness.defect')
+        >>> "values.screen-top" in {q.id for q in asked}
+        True
+    """
+    if _has_wells(dataset):
+        return _questions_wells(dataset, stream)
+    return _questions_boreholes(dataset, stream)
+
+
+def reference_xml(dataset: Dataset) -> bytes:
+    """A monitoring ``dataset`` as a valid DIGGS 3.0.0 document, values in their units.
+
+    The same dataset always gives the same bytes.
+
+    Examples:
+        >>> import pydiggs
+        >>> xml = reference_xml(build("1.0-beta.4|monitoring|demo", "ABC123"))
+        >>> pydiggs.validate_bytes(xml).ok
+        True
+    """
+    if _has_wells(dataset):
+        return _reference_wells(dataset)
+    return _reference_boreholes(dataset)

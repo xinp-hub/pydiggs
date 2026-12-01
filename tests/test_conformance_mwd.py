@@ -208,7 +208,7 @@ def test_a_null_value_marks_a_missing_reading() -> None:
 
 
 def test_any_declared_unit_passes() -> None:
-    challenge = _challenge_for(EXPORT, "metric")
+    challenge = _challenge_for(EXPORT, "metric0")
     dataset = challenge.dataset()
     assert dataset.table("mwd_data").fields[2].unit == "m"  # the seed is a metric one
     profile = _mwd.profile_tables(dataset)

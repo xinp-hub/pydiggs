@@ -1,0 +1,710 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<Diggs xmlns="http://diggsml.org/schemas/3" xmlns:glr="http://www.opengis.net/gml/3.3/lr" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://diggsml.org/schemas/3 https://diggsml.org/schemas/3.0.0/Diggs.xsd" gml:id="Diggs">
+  <documentInformation>
+    <DocumentInformation>
+      <creationDate indeterminatePosition="unknown"/>
+    </DocumentInformation>
+  </documentInformation>
+  <project>
+    <Project gml:id="project-P-17044B">
+      <gml:name>P-17044B</gml:name>
+      <gml:name>Northgate Embankment &amp; Approach 17044B</gml:name>
+    </Project>
+  </project>
+  <samplingFeature>
+    <Borehole gml:id="B-048">
+      <gml:name>B-048</gml:name>
+      <projectRef xlink:href="#project-P-17044B"/>
+      <referencePoint>
+        <PointLocation gml:id="B-048.referencePoint" srsDimension="3">
+          <gml:pos>477456 205146 34.33</gml:pos>
+        </PointLocation>
+      </referencePoint>
+      <centerLine>
+        <LinearExtent gml:id="B-048.centerLine" srsDimension="3">
+          <gml:posList>477456 205146 34.33</gml:posList>
+        </LinearExtent>
+      </centerLine>
+      <linearReferencing>
+        <LinearSpatialReferenceSystem gml:id="B-048-lrs">
+          <gml:identifier codeSpace="urn:x-pydiggs:id">B-048-lrs</gml:identifier>
+          <glr:linearElement xlink:href="#B-048.centerLine"/>
+          <lrm>
+            <LinearReferencingMethod gml:id="B-048-lrs.lrm">
+              <gml:identifier codeSpace="urn:x-pydiggs:id">B-048-lrs.lrm</gml:identifier>
+              <name>trueMeters</name>
+              <type>absolute</type>
+              <units>m</units>
+            </LinearReferencingMethod>
+          </lrm>
+        </LinearSpatialReferenceSystem>
+      </linearReferencing>
+      <totalMeasuredDepth uom="m">7.50</totalMeasuredDepth>
+      <boreholeType codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/boreholeType.xml">CP</boreholeType>
+    </Borehole>
+  </samplingFeature>
+  <samplingFeature>
+    <Borehole gml:id="B-49A">
+      <gml:name>B-49A</gml:name>
+      <projectRef xlink:href="#project-P-17044B"/>
+      <referencePoint>
+        <PointLocation gml:id="B-49A.referencePoint" srsDimension="3">
+          <gml:pos>477525 205129 34.89</gml:pos>
+        </PointLocation>
+      </referencePoint>
+      <centerLine>
+        <LinearExtent gml:id="B-49A.centerLine" srsDimension="3">
+          <gml:posList>477525 205129 34.89</gml:posList>
+        </LinearExtent>
+      </centerLine>
+      <linearReferencing>
+        <LinearSpatialReferenceSystem gml:id="B-49A-lrs">
+          <gml:identifier codeSpace="urn:x-pydiggs:id">B-49A-lrs</gml:identifier>
+          <glr:linearElement xlink:href="#B-49A.centerLine"/>
+          <lrm>
+            <LinearReferencingMethod gml:id="B-49A-lrs.lrm">
+              <gml:identifier codeSpace="urn:x-pydiggs:id">B-49A-lrs.lrm</gml:identifier>
+              <name>trueMeters</name>
+              <type>absolute</type>
+              <units>m</units>
+            </LinearReferencingMethod>
+          </lrm>
+        </LinearSpatialReferenceSystem>
+      </linearReferencing>
+      <totalMeasuredDepth uom="m">9.00</totalMeasuredDepth>
+      <boreholeType codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/boreholeType.xml">CP</boreholeType>
+    </Borehole>
+  </samplingFeature>
+  <samplingFeature>
+    <Borehole gml:id="BH_50">
+      <gml:name>BH 50</gml:name>
+      <projectRef xlink:href="#project-P-17044B"/>
+      <referencePoint>
+        <PointLocation gml:id="BH_50.referencePoint" srsDimension="3">
+          <gml:pos>477598 205265 26.7</gml:pos>
+        </PointLocation>
+      </referencePoint>
+      <centerLine>
+        <LinearExtent gml:id="BH_50.centerLine" srsDimension="3">
+          <gml:posList>477598 205265 26.7</gml:posList>
+        </LinearExtent>
+      </centerLine>
+      <linearReferencing>
+        <LinearSpatialReferenceSystem gml:id="BH_50-lrs">
+          <gml:identifier codeSpace="urn:x-pydiggs:id">BH_50-lrs</gml:identifier>
+          <glr:linearElement xlink:href="#BH_50.centerLine"/>
+          <lrm>
+            <LinearReferencingMethod gml:id="BH_50-lrs.lrm">
+              <gml:identifier codeSpace="urn:x-pydiggs:id">BH_50-lrs.lrm</gml:identifier>
+              <name>trueMeters</name>
+              <type>absolute</type>
+              <units>m</units>
+            </LinearReferencingMethod>
+          </lrm>
+        </LinearSpatialReferenceSystem>
+      </linearReferencing>
+      <totalMeasuredDepth uom="m">10.50</totalMeasuredDepth>
+      <boreholeType codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/boreholeType.xml">CP</boreholeType>
+    </Borehole>
+  </samplingFeature>
+  <measurement>
+    <Test gml:id="ISPT-1">
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#B-048"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-1.location" srsName="#B-048-lrs" srsDimension="1">
+              <gml:pos>1.5</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">43</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-1.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">77</hammerEfficiency>
+          <totalPenetration uom="mm">450</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-2">
+      <remark>
+        <Remark>
+          <content>Weight of hammer</content>
+        </Remark>
+      </remark>
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#B-048"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-2.location" srsName="#B-048-lrs" srsDimension="1">
+              <gml:pos>3</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">0</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-2.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">77</hammerEfficiency>
+          <totalPenetration uom="mm">450</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-3">
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#B-048"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-3.location" srsName="#B-048-lrs" srsDimension="1">
+              <gml:pos>4.5</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">8</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-3.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">77</hammerEfficiency>
+          <totalPenetration uom="mm">450</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-4">
+      <remark>
+        <Remark>
+          <content>Refusal</content>
+        </Remark>
+      </remark>
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#B-048"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-4.location" srsName="#B-048-lrs" srsDimension="1">
+              <gml:pos>6</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">50</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-4.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">77</hammerEfficiency>
+          <totalPenetration uom="mm">125</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-5">
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#B-49A"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-5.location" srsName="#B-49A-lrs" srsDimension="1">
+              <gml:pos>1.5</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">25</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-5.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">84</hammerEfficiency>
+          <totalPenetration uom="mm">450</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-6">
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#B-49A"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-6.location" srsName="#B-49A-lrs" srsDimension="1">
+              <gml:pos>3</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">30</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-6.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">84</hammerEfficiency>
+          <totalPenetration uom="mm">450</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-7">
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#B-49A"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-7.location" srsName="#B-49A-lrs" srsDimension="1">
+              <gml:pos>4.5</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">21</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-7.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">84</hammerEfficiency>
+          <totalPenetration uom="mm">450</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-8">
+      <remark>
+        <Remark>
+          <content>Weight of hammer</content>
+        </Remark>
+      </remark>
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#B-49A"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-8.location" srsName="#B-49A-lrs" srsDimension="1">
+              <gml:pos>6</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">0</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-8.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">84</hammerEfficiency>
+          <totalPenetration uom="mm">450</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-9">
+      <remark>
+        <Remark>
+          <content>Refusal</content>
+        </Remark>
+      </remark>
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#B-49A"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-9.location" srsName="#B-49A-lrs" srsDimension="1">
+              <gml:pos>7.5</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">50</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-9.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">84</hammerEfficiency>
+          <totalPenetration uom="mm">75</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-10">
+      <remark>
+        <Remark>
+          <content>Weight of hammer</content>
+        </Remark>
+      </remark>
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#BH_50"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-10.location" srsName="#BH_50-lrs" srsDimension="1">
+              <gml:pos>1.5</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">0</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-10.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">63</hammerEfficiency>
+          <totalPenetration uom="mm">450</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-11">
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#BH_50"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-11.location" srsName="#BH_50-lrs" srsDimension="1">
+              <gml:pos>3</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">34</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-11.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">63</hammerEfficiency>
+          <totalPenetration uom="mm">450</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-12">
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#BH_50"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-12.location" srsName="#BH_50-lrs" srsDimension="1">
+              <gml:pos>4.5</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">21</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-12.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">63</hammerEfficiency>
+          <totalPenetration uom="mm">450</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-13">
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#BH_50"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-13.location" srsName="#BH_50-lrs" srsDimension="1">
+              <gml:pos>6</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">6</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-13.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">63</hammerEfficiency>
+          <totalPenetration uom="mm">450</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-14">
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#BH_50"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-14.location" srsName="#BH_50-lrs" srsDimension="1">
+              <gml:pos>7.5</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">12</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-14.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">63</hammerEfficiency>
+          <totalPenetration uom="mm">450</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+  <measurement>
+    <Test gml:id="ISPT-15">
+      <remark>
+        <Remark>
+          <content>Refusal</content>
+        </Remark>
+      </remark>
+      <projectRef xlink:href="#project-P-17044B"/>
+      <samplingFeatureRef xlink:href="#BH_50"/>
+      <outcome>
+        <TestResult>
+          <location>
+            <PointLocation gml:id="ISPT-15.location" srsName="#BH_50-lrs" srsDimension="1">
+              <gml:pos>9</gml:pos>
+            </PointLocation>
+          </location>
+          <results>
+            <ResultSet>
+              <parameters>
+                <PropertyParameters>
+                  <properties>
+                    <Property index="1">
+                      <propertyName>ISPT_NVAL</propertyName>
+                      <typeData>integer</typeData>
+                      <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/properties.xml#n_value">n_value</propertyClass>
+                    </Property>
+                  </properties>
+                </PropertyParameters>
+              </parameters>
+              <dataValues cs="," ts=" ">50</dataValues>
+            </ResultSet>
+          </results>
+        </TestResult>
+      </outcome>
+      <procedure>
+        <DrivenPenetrationTest gml:id="ISPT-15.procedure">
+          <penetrationTestType>SPT</penetrationTestType>
+          <hammerEfficiency uom="%">63</hammerEfficiency>
+          <totalPenetration uom="mm">75</totalPenetration>
+        </DrivenPenetrationTest>
+      </procedure>
+    </Test>
+  </measurement>
+</Diggs>

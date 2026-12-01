@@ -28,8 +28,8 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Final
 
-from pydiggs.conformance import _registry, _scenario
-from pydiggs.conformance._catalogue import ClassInfo, class_info
+from pydiggs.conformance import _facts, _registry, _scenario
+from pydiggs.conformance._catalogue import ClassInfo, as_of, class_info
 from pydiggs.errors import DocumentError, InstanceReadError, ResourceError
 from pydiggs.findings.run import DEFAULT_MAX_BYTES
 
@@ -47,16 +47,19 @@ __all__ = [
 #: The version of the suite: the classes, the scenarios, the facts, the questions and the
 #: tolerances. It changes whenever those could grade a file differently. The validation
 #: stage is pyDIGGS's own validator, whose release the evidence records beside it.
-SUITE_VERSION: Final = "1.0-beta.3"
+SUITE_VERSION: Final = "1.0-beta.4"
 #: Every suite version this release grades. A new challenge is always of
 #: :data:`SUITE_VERSION`; a challenge an earlier suite made is still loaded, graded and
 #: verified, by the rules of the suite that made it.
-GRADED_SUITES: Final = ("1.0-beta.2", "1.0-beta.3")
+GRADED_SUITES: Final = ("1.0-beta.2", "1.0-beta.3", "1.0-beta.4")
 #: The suites whose spt, cpt, lab-index and deep-foundations classes read a cell that
 #: holds its property's declared ``nullValue`` as a value. Later suites read it as empty.
 _NULL_VALUE_IS_A_VALUE: Final = frozenset({"1.0-beta.2"})
 #: The suites that have no import challenge made from another product's export.
 _NO_PAIRWISE: Final = frozenset({"1.0-beta.2"})
+#: The suites whose pairwise import challenges ask nothing of the file as its exporter
+#: wrote it: no ``file.*`` questions and no ``source-file`` stage.
+_NO_FILE_QUESTIONS: Final = frozenset({"1.0-beta.2", "1.0-beta.3"})
 CHALLENGE_FORMAT: Final = "diggs-conformance-challenge"
 #: The manifest members that define a challenge, and so its :attr:`Challenge.id`. A
 #: challenge made from another product's export adds ``source_export`` to them.
@@ -70,6 +73,11 @@ _MAX_TEXT: Final = 200
 _SEED: Final = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _SHA256: Final = re.compile(r"^[0-9a-f]{64}$")
 _SOURCE_KEYS: Final = frozenset({"product", "export_sha256", "evidence_sha256", "suite_version"})
+
+
+def asks_the_file(suite_version: str) -> bool:
+    """Whether a pairwise import challenge of ``suite_version`` asks about its file as written."""
+    return suite_version not in _NO_FILE_QUESTIONS
 
 
 def honours_null_value(suite_version: str) -> bool:
@@ -267,6 +275,15 @@ _GRADED_TOO: Final = {
         "- A time the tables have no reading at has none in the file either.",
         "- The sensor depth is the place the series' `monitorLocation` gives.",
     ),
+    "monitoring-wells": (
+        "- A reading is found by its time, compared as an instant: any offset from UTC that",
+        "  names the same instant is right, and a time with no offset names none.",
+        "- A time the tables have no reading at has none in the file either.",
+        "- Each series is on its well, and each well sits in its borehole. The well's",
+        "  screen (its top and base, along the well) and its depth are carried.",
+        "- The sensor depth is the place of the series' sensor (a `Detector` of its",
+        "  procedure) or the place its `monitorLocation` gives.",
+    ),
     "pressuremeter": (
         "- An unload-reload loop is a `trial` of its test's `PressuremeterTest` (a",
         "  `PressuremeterTestTrial`), found by its number, `trialNo`.",
@@ -274,6 +291,15 @@ _GRADED_TOO: Final = {
         "  tables leave empty was not reached: it is not worked out from anything.",
     ),
 }
+
+
+def _graded_too(scenario: str, suite: str) -> str:
+    """The key of :data:`_GRADED_TOO` for ``scenario`` in ``suite``."""
+    from pydiggs.conformance import _monitoring  # noqa: PLC0415  # the scenario knows its suites
+
+    if scenario == _monitoring.SCENARIO and _monitoring.on_wells(suite):
+        return "monitoring-wells"
+    return scenario
 
 
 def _profile_package(reference: bytes) -> dict[str, bytes]:
@@ -336,6 +362,7 @@ def _readme(
     *,
     suite: str,
     source: SourceExport | None,
+    asked_file: int = 0,
 ) -> bytes:
     lines = [
         f"# DIGGS conformance challenge: {info.id}",
@@ -365,7 +392,7 @@ def _readme(
             "  the table gives. You may export in any unit, as long as the file states it.",
             "- Where the file gives a source value more than once, every one must agree.",
             "- A value the tables leave empty is not in the file as a zero.",
-            *_GRADED_TOO.get(info.scenario, ()),
+            *_GRADED_TOO.get(_graded_too(info.scenario, suite), ()),
             "",
         ]
     elif info.direction == "export":
@@ -400,8 +427,27 @@ def _readme(
                 "",
                 f"`challenge.xml` is a DIGGS file exported by {exporter} (as its evidence",
                 "declares it), copied byte for byte. That export passed the export class of",
-                "this family, so the questions below have the same answers as for the",
-                "suite's own file. `defective.xml` is the suite's own file.",
+            ]
+            if not asks_the_file(suite):
+                lines += [
+                    "this family, so the questions below have the same answers as for the",
+                    "suite's own file. `defective.xml` is the suite's own file.",
+                ]
+            elif asked_file:
+                lines += [
+                    "this family, so the questions below have the same answers as for the",
+                    "suite's own file, except the `file.` questions: they ask what this file",
+                    "itself writes (an identifier, a unit, a value as written) where it differs",
+                    "from the suite's own file. `defective.xml` is the suite's own file.",
+                ]
+            else:
+                lines += [
+                    "this family, so the questions below have the same answers as for the",
+                    "suite's own file. This file does not differ from the suite's own file in",
+                    "what can be asked, so there are no `file.` questions. `defective.xml` is",
+                    "the suite's own file.",
+                ]
+            lines += [
                 "",
                 f"- SHA-256 of the export: `{source.export_sha256}`",
                 f"- SHA-256 of its evidence: `{source.evidence_sha256}`",
@@ -425,6 +471,12 @@ def _readme(
             "- The question about `defective.xml` is reported but does not decide the",
             "  verdict at this level.",
         ]
+        if asked_file:
+            lines += [
+                "- The `file.` questions are answered from `challenge.xml` as it is written:",
+                "  an identifier or a unit exactly as the file gives it, a value in the unit",
+                "  the file gives it in. They are reported but do not decide the verdict.",
+            ]
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
@@ -564,12 +616,29 @@ def _make(
     exported: bytes | None = None,
 ) -> Challenge:
     """The challenge of ``seed`` as ``suite`` makes it; ``exported`` is ``source``'s file."""
+    info = as_of(info, suite)
     stream = _stream(info, seed, suite)
     token = _token(info, seed, suite)
     dataset = _registry.build(info.scenario, stream, token)
+    # A pairwise import challenge of a suite that asks about the file as written gets the
+    # questions only that file answers; the key is never stored, grading works it out
+    # again from challenge.xml.
+    asked_file: tuple[_facts.Question, ...] = ()
+    if exported is not None and asks_the_file(suite):
+        from pydiggs.conformance import _source_file  # noqa: PLC0415  # reads the export
+
+        asked_file = _source_file.questions(
+            dataset, exported, suite=suite, product=(product_name, product_version)
+        )
     files: dict[str, bytes] = {
         "README.md": _readme(
-            info, token, dataset, f"{product_name} {product_version}", suite=suite, source=source
+            info,
+            token,
+            dataset,
+            f"{product_name} {product_version}",
+            suite=suite,
+            source=source,
+            asked_file=len(asked_file),
         )
     }
     if info.direction == "export" and info.scenario in PROFILE_SCENARIOS:
@@ -588,7 +657,7 @@ def _make(
         files["defective.xml"] = _defective(reference, asked[-1].expected)
         files["answers.csv"] = _csv(
             ("question_id", "question", "unit", "answer"),
-            tuple((q.id, q.text, q.unit, "") for q in asked),
+            tuple((q.id, q.text, q.unit, "") for q in (*asked, *asked_file)),
         )
     manifest: dict[str, Any] = {
         "format": CHALLENGE_FORMAT,
@@ -769,8 +838,8 @@ def load(
             raise DocumentError(
                 "suite-version",
                 f"the challenge was made by suite {suite!r} and this release grades suite"
-                f" {' and '.join(GRADED_SUITES)}; make a new challenge, or install the"
-                " pyDIGGS release that has that suite",
+                f" {', '.join(GRADED_SUITES[:-1])} and {GRADED_SUITES[-1]}; make a new challenge,"
+                " or install the pyDIGGS release that has that suite",
             )
         product = manifest["product"]
         seed = manifest["seed"]

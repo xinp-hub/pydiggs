@@ -1,0 +1,11 @@
+question_id,answer
+core.project-name,Summit Embankment & Approach FEE40B
+core.locations,2
+core.total-depth,44.2913386
+values.samples,5
+values.liquid-limit,62
+values.water-content,30.7
+values.non-plastic,B-013-D2
+values.dry-density,1500
+values.fines,49
+robustness.defect,broken-reference

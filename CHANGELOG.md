@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Questions only the exporter's file answers, and `read-as-written` (preview).** An
+  import challenge made from another product's export (`pydiggs conformance new
+  <family>-import --from-export`) now also asks up to five `file.` questions about that
+  file as its exporter wrote it, where it differs from the suite's own file of the same
+  seed: the `gml:id` of a named location, the unit the file states for a location's total
+  depth or for a result column, and a total depth as written, in the file's own unit.
+  Each is a read-back of the file; nothing is converted or worked out, and a number has
+  the tolerance of every other answer. Which facts are asked follows from the suite
+  version, the SHA-256 of the export and the importing product's name and version, so the
+  same challenge always asks the same questions and `verify` reproduces them. No answer is
+  stored: `answers.csv` names the location, never the answer, `challenge.json` gains
+  nothing, and `grade` works the key out again from `challenge.xml`. The answers are
+  graded in a new advisory stage, `source-file`, which never decides the verdict and is
+  `not-run` when fewer than three facts differ ("the export does not differ from the
+  suite's own file in what can be asked"). The round-trip matrix has a new cell value,
+  `read-as-written`: as `read`, and the `source-file` stage passed. `read` keeps its
+  meaning, and a `read` cell's new `note` says whether the stage failed or was not run.
+  `read-as-written` shows the answers came from this file; it does not show which software
+  opened it. See [Test two products
+  together](https://xinp-hub.github.io/pydiggs/latest/conformance/#test-two-products-together).
+
 ### Changed
 
 - **The in-browser conformance page runs on `@pydiggs/client`, and takes pairwise
@@ -19,6 +42,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   import challenge, which the page used to send to the command line, is now made on the
   page from the other product's evidence and export, and graded and verified from its ZIP.
   Nothing is uploaded, as before.
+- **Conformance suite 1.0-beta.4 (preview).** The `monitoring` classes put their
+  instruments on monitoring wells with screens, using the wells the tables profile carries
+  since 1.19.0: each series is on a `Well` that sits in its own borehole, with its screen
+  (a `WellOpening` from its top to its base, along the well) and its depth, and the
+  series' `monitorLocation` names the screen. The export class grades the well's borehole,
+  its screen's top and base and its depth as the file states them, in any length unit, as
+  well as the water depth, water elevation and temperature at each time (a time with no
+  UTC offset is still not read) and the sensor depth; the import class also asks which
+  borehole a well is in and where its screen starts and ends. Pairwise import challenges
+  gain the `file.` questions above. The `in-situ-strength` family's title no longer names
+  pressuremeter tests, which have had their own family since 1.19.0: it is now "Vane,
+  dilatometer and penetrometer tests". As with any new suite version, every seed draws
+  new data.
+- **Evidence schema diggs-conformance 1.0-beta.4 and matrix schema 1.0-beta.2 (preview).**
+  The evidence schema adds the stage `source-file` and the stage status `not-run`; a
+  document without that stage means what a 1.0-beta.3 document means, and `verify` still
+  reads 1.0-beta.1 to 1.0-beta.3. The matrix schema 1.0-beta.2 is a new document beside
+  the released 1.0-beta.1, which is unchanged and stays published: it adds
+  `read-as-written` and a round-trip cell's `note`.
+- **What happens to existing results.** Challenges and evidence of suites 1.0-beta.2 and
+  1.0-beta.3 are still loaded, graded and verified, each by its own rules: a 1.0-beta.3
+  monitoring challenge keeps its piezometers on boreholes, a 1.0-beta.3 pairwise challenge
+  asks no `file.` questions, and a 1.0-beta.3 `in-situ-strength` result keeps the title it
+  was graded under, so its evidence verifies as written. A scorecard and a matrix count
+  the current suite only, so a 1.0-beta.3 result, pairwise or not, counts there again once
+  the product is graded against a 1.0-beta.4 challenge. Evidence written by this release
+  is a 1.0-beta.4 document, whatever suite graded it.
 
 ## [1.19.0] - 2026-11-29
 

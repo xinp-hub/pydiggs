@@ -20,7 +20,7 @@ import math
 from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from functools import cache
 from typing import Final
@@ -148,6 +148,9 @@ class Observed:
     #: (feature key, procedure, property key) -> (depth in metres, SI value, SI unit),
     #: sorted by depth. A value with no unit has the SI unit "".
     readings: dict[tuple[str, str, str], list[tuple[float, float, str]]]
+    #: Feature key -> the names of the feature it sits in (a well in its borehole), for
+    #: the scenarios that look (monitoring, since suite 1.0-beta.4).
+    parents: dict[str, frozenset[str]] = field(default_factory=dict)
 
 
 def _half_last_place(text: str, factor: float) -> float:
@@ -551,7 +554,8 @@ def _fmt(value: float, unit: str = "") -> str:
 def _outcome(fact: Fact, status: str, check: str | None = None, got: str | None = None) -> Outcome:
     expected = None
     if check:
-        expected = fact.text if fact.kind == "project-name" else _fmt(fact.value, fact.si_unit)
+        named = fact.kind in ("project-name", "parent")
+        expected = fact.text if named else _fmt(fact.value, fact.si_unit)
     return Outcome(fact.id, fact.group, status, fact.shown, check, expected, got)
 
 
@@ -587,13 +591,17 @@ def _at_depth(
     return out
 
 
+def _project_name(fact: Fact, seen: Observed) -> Outcome:
+    if fact.text in seen.project_names:
+        return _outcome(fact, "found")
+    got = ", ".join(sorted(seen.project_names)[:5]) or None
+    return _outcome(fact, "differs" if got else "missing", "conformance.project-name", got)
+
+
 def match(fact: Fact, seen: Observed) -> Outcome:
     """Look ``fact`` up in ``seen``."""
     if fact.kind == "project-name":
-        if fact.text in seen.project_names:
-            return _outcome(fact, "found")
-        got = ", ".join(sorted(seen.project_names)[:5]) or None
-        return _outcome(fact, "differs" if got else "missing", "conformance.project-name", got)
+        return _project_name(fact, seen)
     keys = seen.named.get(fact.feature, [])
     if fact.kind == "location":
         if keys:
@@ -602,6 +610,8 @@ def match(fact: Fact, seen: Observed) -> Outcome:
     if fact.kind == "total-depth":
         totals = [seen.totals.get(key) for key in keys]
         return _among(fact, [(total, "m") for total in totals if total is not None])
+    if fact.kind == "parent":
+        return _in(fact, [seen.parents.get(key, frozenset()) for key in keys])
     here: list[tuple[float, str]] = []
     # A fact may name several procedures it can be reported under ("A|B"): a water
     # content belongs on a water content test or on a density test.
@@ -610,6 +620,24 @@ def match(fact: Fact, seen: Observed) -> Outcome:
             found = seen.readings.get((key, procedure, fact.key), [])
             here.extend(_at_depth(found, fact.depth, fact.depth_tol))
     return _judge(fact, here)
+
+
+def _in(fact: Fact, parents: list[frozenset[str]]) -> Outcome:
+    """A feature that sits in the feature named ``fact.text`` (a well in its borehole).
+
+    Every feature of the fact's name must say so: one placed in another feature, or in
+    none, does not pass.
+    """
+    named = [names for names in parents if names]
+    if not named:
+        return _outcome(fact, "missing", "conformance.fact-missing")
+    for names in named:
+        if fact.text not in names:
+            got = ", ".join(sorted(names)[:5])
+            return _outcome(fact, "differs", "conformance.value-differs", got)
+    if len(named) < len(parents):
+        return _outcome(fact, "differs", "conformance.value-differs", "none")
+    return _outcome(fact, "found")
 
 
 def _judge(fact: Fact, here: list[tuple[float, str]]) -> Outcome:

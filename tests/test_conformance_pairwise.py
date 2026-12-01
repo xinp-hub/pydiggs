@@ -504,7 +504,7 @@ def test_an_export_challenge_cannot_name_a_source(exporter: Path, tmp_path: Path
 def test_the_evidence_names_the_export_it_was_read_from(exporter: Path, importer: Path) -> None:
     document = json.loads((importer / "evidence.json").read_text("utf-8"))
     challenge = conformance.load(importer)
-    assert document["schema_version"] == conformance.CONFORMANCE_SCHEMA_VERSION == "1.0-beta.3"
+    assert document["schema_version"] == conformance.CONFORMANCE_SCHEMA_VERSION == "1.0-beta.4"
     assert document["source_export"] == challenge.manifest["source_export"]
     assert document["source_export"] == {
         "product": {"name": "LogA", "version": "2.0"},
@@ -541,13 +541,13 @@ def test_evidence_without_a_source_is_what_it_was(exporter: Path) -> None:
 def test_the_schema_is_in_step_with_the_code(importer: Path) -> None:
     schema = conformance.conformance_schema()
     assert schema["$id"] == conformance.CONFORMANCE_SCHEMA_URL
-    assert schema["properties"]["schema_version"]["const"] == "1.0-beta.3"
+    assert schema["properties"]["schema_version"]["const"] == "1.0-beta.4"
     assert "source_export" not in schema["required"]
     document = json.loads((importer / "evidence.json").read_text("utf-8"))
     assert set(document) == set(schema["properties"])
     source = schema["properties"]["source_export"]
     assert set(source["required"]) == set(source["properties"]) == set(document["source_export"])
-    for earlier in ("1.0-beta.1", "1.0-beta.2"):
+    for earlier in ("1.0-beta.1", "1.0-beta.2", "1.0-beta.3"):
         assert (PACKAGED / f"diggs-conformance-{earlier}.schema.json").is_file()
     validator = jsonschema.Draft202012Validator(schema)
     for bad in (
@@ -629,7 +629,9 @@ def test_the_matrix_says_read_and_cites_the_export(exporter: Path, importer: Pat
     assert not found.unverified
     (trip,) = found.round_trips()
     assert (trip.family, trip.exporter, trip.importer) == ("spt", ("LogA", "2.0"), ("Viewer", "7"))
-    assert trip.status == "read"
+    # The export differs from the suite's own file by a comment only: nothing to ask of
+    # it as written, so the cell is read, and its note says why it is not read-as-written.
+    assert (trip.status, trip.note) == ("read", _matrix.NOTE_NOT_RUN)
     assert trip.export_sha256 == hashlib.sha256((exporter / "export.xml").read_bytes()).hexdigest()
     assert trip.evidence == "b-spt-import/evidence.json"
     # The pairwise result decides the pair, and no class of the importer.
@@ -637,7 +639,7 @@ def test_the_matrix_says_read_and_cites_the_export(exporter: Path, importer: Pat
     assert found.cell(("LogA", "2.0"), "spt-export") == "pass"
     document = json.loads(found.to_json())
     jsonschema.Draft202012Validator(conformance.conformance_schema("matrix")).validate(document)
-    assert document["schema_version"] == conformance.MATRIX_SCHEMA_VERSION == "1.0-beta.1"
+    assert document["schema_version"] == conformance.MATRIX_SCHEMA_VERSION == "1.0-beta.2"
     assert document["round_trips"][0]["export_sha256"] == trip.export_sha256
     assert document["round_trip_note"].startswith("read: ")
     entry = next(e for e in document["evidence"] if e["path"] == "b-spt-import/evidence.json")

@@ -1,0 +1,11 @@
+question_id,answer
+core.project-name,Riverside Pump Station & Approach CCA197
+core.locations,2
+core.total-depth,22.46376
+values.tests,4
+values.t50,5
+values.u0,151.1
+values.readings,18
+values.u2,841.9
+values.not-reached,CPT-58
+robustness.defect,broken-reference

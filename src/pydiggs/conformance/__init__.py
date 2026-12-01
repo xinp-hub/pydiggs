@@ -31,7 +31,9 @@ Two products are tested together with a *pairwise* import challenge:
 ``new("spt-import", ..., from_export=evidence)`` hands the importing product another
 product's graded export instead of the suite's own file. Its evidence names that export
 by digest (:class:`SourceExport`), and :func:`matrix`, given that evidence beside the
-exporter's own, says ``read`` or ``not-read`` for the pair.
+exporter's own, says ``read`` or ``not-read`` for the pair. Since suite 1.0-beta.4 such
+a challenge also asks a few ``file.*`` questions only that export answers (an advisory
+``source-file`` stage), and the matrix says ``read-as-written`` when they were right too.
 
 A result is *self-tested*: it shows that a file passed, not which software wrote it, and
 it is not a certification by the DIGGS committee or the ASCE Geo-Institute. The evidence
@@ -45,7 +47,7 @@ Examples:
     >>> challenge.info.title, len(challenge.token)
     ('Standard penetration and other driven tests: export', 6)
     >>> conformance.SUITE_VERSION, conformance.CONFORMANCE_SCHEMA_VERSION
-    ('1.0-beta.3', '1.0-beta.3')
+    ('1.0-beta.4', '1.0-beta.4')
 """
 
 from __future__ import annotations

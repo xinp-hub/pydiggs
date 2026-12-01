@@ -45,8 +45,12 @@ ALL = {**ADDED_LATER, **RELEASED}
 #: it is a value where the source has none (``conformance.value-invented``).
 SECOND_COLUMN = {"spt": "n_value", "cpt": "sleeve_friction"}
 FIXTURES = Path(__file__).parent / "fixtures" / "conformance" / "suite-1.0-beta.2"
-#: A seed whose challenge leaves a cell of those properties empty, where "demo" does not.
-SEEDS = {"deep-foundations": "other"}
+#: (family, suite) -> a seed whose challenge leaves a cell of those properties empty, where
+#: "demo" does not. Each suite version draws its own data for a seed.
+SEEDS = {
+    ("deep-foundations", "1.0-beta.2"): "other",
+    ("deep-foundations", "1.0-beta.4"): "other1",
+}
 PROPERTIES = "https://diggsml.org/def/codes/DIGGS/0.1/properties.xml"
 
 
@@ -138,7 +142,7 @@ def _case(
     family: str, *, declared: bool, suite: str = conformance.SUITE_VERSION
 ) -> tuple[conformance.Challenge, bytes, int]:
     """A challenge of ``family``, and its reference with every empty cell written as MARK."""
-    seed = SEEDS.get(family, "demo")
+    seed = SEEDS.get((family, suite), "demo")
     info = conformance.class_info(f"{family}-export")
     challenge = _challenge._make(info, "Demo", "1", seed, suite)
     xml = challenge.reference()
@@ -176,14 +180,14 @@ def test_suite_1_0_beta_3_is_the_suite_that_reads_the_mark_everywhere() -> None:
     # is the same (docs/conformance.md). Reading the mark in the classes pyDIGGS 1.17
     # released changed how a file is graded, so it came with a new suite version, and a
     # new suite version draws new data: the token of a seed is no longer 1.0-beta.2's.
-    assert conformance.SUITE_VERSION == "1.0-beta.3"
-    assert conformance.GRADED_SUITES == ("1.0-beta.2", "1.0-beta.3")
+    assert conformance.SUITE_VERSION == "1.0-beta.4"
+    assert conformance.GRADED_SUITES == ("1.0-beta.2", "1.0-beta.3", "1.0-beta.4")
     info = conformance.class_info("spt-export")
     assert _challenge._token(info, "demo") != _challenge._token(info, "demo", "1.0-beta.2")
     for family in RELEASED:
         challenge, xml, _written = _case(family, declared=True)
         result = conformance.grade(challenge, xml)
-        assert result.passed and result.to_dict()["suite_version"] == "1.0-beta.3"
+        assert result.passed and result.to_dict()["suite_version"] == "1.0-beta.4"
 
 
 # --- a challenge of suite 1.0-beta.2 is still graded as that suite graded it ------------
@@ -281,7 +285,7 @@ def test_a_suite_this_release_does_not_grade_is_refused(tmp_path: Path) -> None:
     with pytest.raises(DocumentError) as caught:
         conformance.load(folder)
     assert caught.value.kind == "suite-version"
-    assert "1.0-beta.2 and 1.0-beta.3" in str(caught.value)
+    assert "1.0-beta.2, 1.0-beta.3 and 1.0-beta.4" in str(caught.value)
 
 
 @pytest.mark.parametrize("family", sorted(ALL))

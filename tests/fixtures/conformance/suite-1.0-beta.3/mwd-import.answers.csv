@@ -1,0 +1,12 @@
+question_id,answer
+core.project-name,Harbour Bridge & Approach C65415
+core.locations,3
+core.total-depth,8.36614173
+values.readings,47
+values.penetration-rate,0.281666667
+values.torque,5410
+values.rotation-speed,109
+values.flushing-pressure,870
+values.no-flushing-pressure,3
+values.resumed,4.10104987
+robustness.defect,invalid-unit

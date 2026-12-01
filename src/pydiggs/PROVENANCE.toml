@@ -34,7 +34,12 @@ sha256 = "68b1383e102b616bfa5a20c6777ce99a93915cbe8840becff00dd4725a9363d1"
 [files."conformance/catalogue.toml"]
 source = "local"
 note = "The conformance class catalogue (pydiggs.conformance): pyDIGGS's own data, checked against the bundled DIGGS 3.0.0 layout by tests/test_conformance_suite.py."
-sha256 = "b6f65fd0ba2276b938777eee14a5813d8afff36b88779fe30dd2c706d55f7e53"
+sha256 = "ca4ec5d93b76f7cc0bc091ee5c64c5b4ceeb7d1b9393f29c78c01f547ea70472"
+
+[files."conformance/diggs-conformance-1.0-beta.4.schema.json"]
+source = "local"
+note = "The diggs-conformance 1.0-beta.4 JSON Schema (pydiggs.conformance, preview; adds the source-file stage of a pairwise import result and the stage status not-run): pyDIGGS's own output contract, checked against the output by tests/test_conformance_source_file.py."
+sha256 = "6dc2428856e27f02982a4f73f9214f86ac5ca8e3ca5b8a82f93ce044210086ae"
 
 [files."conformance/diggs-conformance-1.0-beta.3.schema.json"]
 source = "local"
@@ -60,6 +65,11 @@ sha256 = "6cc20ac224991b6dbc6efecbb97b033aea386c479fab19bd3124913fd0fca93c"
 source = "local"
 note = "The diggs-conformance-matrix 1.0-beta.1 JSON Schema (pydiggs conformance matrix, preview): pyDIGGS's own output contract, checked against the output by tests/test_conformance_matrix.py."
 sha256 = "73a208eb69f353d4229381d88a047c4dd57d7e3a03906ca2afd3327fd9168002"
+
+[files."conformance/diggs-conformance-matrix-1.0-beta.2.schema.json"]
+source = "local"
+note = "The diggs-conformance-matrix 1.0-beta.2 JSON Schema (pydiggs conformance matrix, preview; adds read-as-written and a round-trip cell's note): pyDIGGS's own output contract, checked against the output by tests/test_conformance_matrix.py."
+sha256 = "24db112921f2728c5112dedff2b1b2b66db9e9725f38ec49df236d6e271fc68f"
 
 [files."convert/convert-mapping-1.schema.json"]
 source = "local"
