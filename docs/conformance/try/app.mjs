@@ -1,23 +1,28 @@
-// The conformance page: tabs, forms and results. pyDIGGS runs in worker.mjs.
+// The conformance page: tabs, forms and results, on @pydiggs/client.
+//
+// pyDIGGS runs in the client's own Web Worker (PydiggsBrowser), the code the npm package
+// ships, built from this repository's js/ with the docs and served from ./client/. The
+// page has no loader, worker or pins of its own: Pyodide, the pyDIGGS wheel and their
+// hashes are the client's.
 //
 // Every string from a file or from the evidence is written with textContent or as a
 // DOM text node, never as HTML. The page makes no network request of its own (its
 // Content-Security-Policy says connect-src 'none'); files go to the worker by
 // postMessage and results come back the same way.
 
-const TIMEOUT_MS = 300_000; // a request that runs longer stops the worker
-const STAGES = { runtime: "Loading Python (Pyodide)…", packages: "Loading lxml…", pydiggs: "Installing pyDIGGS…" };
+import { conversionOutput, PYDIGGS_VERSION, PYODIDE_VERSION, PydiggsBrowser } from "./client/browser.js";
+
+const TIMEOUT_MS = 300_000; // a request that runs longer stops the worker; the next one starts another
+const STAGES = {
+  runtime: "Loading Python (Pyodide)…",
+  packages: "Loading lxml…",
+  pydiggs: "Installing pyDIGGS…",
+  "warm-up": "Preparing pyDIGGS…",
+};
 const SHOWN_ITEMS = 50; // per stage; report.html and evidence.json have them all
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const field = (root, name) => $(`[data-field="${name}"]`, root);
-
-// --- The worker -------------------------------------------------------------------
-
-let worker;
-let ready;
-let nextId = 1;
-const pending = new Map();
 
 function say(message, state) {
   const engine = $("#engine");
@@ -31,73 +36,19 @@ function problem(message) {
   box.hidden = !message;
 }
 
-function startWorker() {
-  worker = new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" });
-  ready = new Promise((resolve, reject) => {
-    worker.addEventListener("message", (event) => {
-      const message = event.data ?? {};
-      if (message.type === "progress") {
-        say(STAGES[message.stage] ?? "Loading…", "loading");
-      } else if (message.type === "ready") {
-        const v = message.versions;
-        $("#versions").textContent = `Running in this tab: pyDIGGS ${v.pydiggs}, Pyodide ${v.pyodide}, lxml ${v.lxml}.`;
-        resolve(v);
-      } else if (message.type === "failed") {
-        reject(new Error(message.message));
-      } else if (typeof message.id === "number" && pending.has(message.id)) {
-        const { resolve: done, fail, timer } = pending.get(message.id);
-        pending.delete(message.id);
-        clearTimeout(timer);
-        if (message.type === "result") done(message.body);
-        else fail(new Error(message.message));
-      }
-    });
-    worker.addEventListener("error", (event) => reject(new Error(event.message || "the worker could not start")));
-  });
+// pyDIGGS's own refusal, with what it names (a parameter, the file): text only.
+function describe(error) {
+  const named = error?.problem?.errors ?? [];
+  const detail = named.map((item) => `${item.parameter}: ${item.problem}`).join("; ");
+  const message = String(error?.message ?? error);
+  return detail ? `${message} (${detail})` : message;
 }
 
-function restartWorker(reason) {
-  worker.terminate();
-  for (const { fail, timer } of pending.values()) {
-    clearTimeout(timer);
-    fail(new Error(reason));
-  }
-  pending.clear();
-  startWorker();
-  ready.then(
-    () => say("pyDIGGS was restarted and is ready.", "ready"),
-    (error) => say(`pyDIGGS could not be loaded: ${error.message}`, "failed"),
-  );
-}
-
-async function call(type, fields = {}, transfer = []) {
-  await ready;
-  const id = nextId++;
-  return new Promise((resolve, fail) => {
-    const timer = setTimeout(
-      () => restartWorker(`pyDIGGS took longer than ${TIMEOUT_MS / 1000} s and was stopped`),
-      TIMEOUT_MS,
-    );
-    pending.set(id, { resolve, fail, timer });
-    worker.postMessage({ id, type, ...fields }, transfer);
-  });
-}
+let engine;
 
 // --- Files in and out -------------------------------------------------------------
 
-async function chosen(input) {
-  const file = input.files?.[0];
-  return file ? { name: file.name, data: await file.arrayBuffer() } : null;
-}
-
-const copy = (bytes) => bytes.slice().buffer; // a fresh ArrayBuffer to transfer
-
-function fromBase64(text) {
-  const raw = atob(text);
-  const out = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
-  return out;
-}
+const chosen = (input) => input.files?.[0] ?? null;
 
 function save(name, data, type) {
   const url = URL.createObjectURL(new Blob([data], { type }));
@@ -154,20 +105,15 @@ async function run(working, task) {
     say(await task(), "ready");
   } catch (error) {
     say("pyDIGGS is ready.", "ready");
-    problem(error.message);
+    problem(describe(error));
   } finally {
     setBusy(false);
   }
 }
 
-function reply(body) {
-  if (!body.ok) throw new Error(body.error);
-  return body;
-}
-
 // --- 1. Make ----------------------------------------------------------------------
 
-let made = null; // the challenge made on this page: { manifest, zip, folder, ... }
+let made = null; // the challenge made on this page: { classId, seed, folder, zip, pairwise }
 
 async function onMake(event) {
   event.preventDefault();
@@ -185,25 +131,31 @@ async function onMake(event) {
     form.seed.focus();
     return;
   }
+  const pairEvidence = chosen(form.pairEvidence);
+  const pairExport = chosen(form.pairExport);
+  if (Boolean(pairEvidence) !== Boolean(pairExport)) {
+    problem("For a pairwise challenge, choose both the other product's evidence.json and the file it graded.");
+    (pairEvidence ? form.pairExport : form.pairEvidence).focus();
+    return;
+  }
   await run("Making the challenge…", async () => {
-    const body = reply(await call("make", { classId: form.class.value, product, version, seed }));
-    made = {
-      classId: body.class_id,
-      direction: body.direction,
-      seed: body.seed,
-      folder: body.folder,
-      manifest: new TextEncoder().encode(body.manifest),
-      zip: fromBase64(body.zip),
-    };
+    const request = { classId: form.class.value, product, version };
+    if (seed) request.seed = seed;
+    if (pairEvidence) request.fromExport = { evidence: pairEvidence, export: pairExport };
+    const body = await engine.conformanceNew(request);
+    const pairwise = Boolean(request.fromExport);
+    made = { classId: body.class_id, seed: body.seed, folder: body.folder, zip: await conversionOutput(body), pairwise };
     const result = $("#make-result");
-    field(result, "class").textContent = `${body.class_id}: ${body.title}`;
+    field(result, "class").textContent = `${body.class_id}: ${body.title}${pairwise ? " (pairwise)" : ""}`;
     field(result, "seed").textContent = body.seed;
     field(result, "token").textContent = body.token;
     field(result, "folder").textContent = `${body.folder}/ (${body.files.length} files)`;
     field(result, "next").textContent =
       body.direction === "export"
         ? "Unzip it, load the tables into your software, export one DIGGS 3.0.0 file, then grade it in step 2."
-        : "Unzip it, open challenge.xml in your software, fill the answer column of answers.csv, then grade it in step 2.";
+        : pairwise
+          ? "Unzip it, open challenge.xml (the other product's export) in your software, fill the answer column of answers.csv, then grade it in step 2 with this ZIP."
+          : "Unzip it, open challenge.xml in your software, fill the answer column of answers.csv, then grade it in step 2.";
     $("#make-readme").textContent = body.readme;
     $("#make-reference").hidden = body.direction !== "export";
     for (const hint of document.querySelectorAll("[data-made-hint]")) {
@@ -211,25 +163,27 @@ async function onMake(event) {
     }
     result.hidden = false;
     $("#make-result-title").focus();
-    return `Challenge ${body.class_id} made, seed ${body.seed}. Download it as a ZIP.`;
+    return `Challenge ${body.class_id} made, seed ${body.seed}${pairwise ? ", pairwise" : ""}. Download it as a ZIP.`;
   });
 }
 
 async function onReference() {
   if (!made) return;
   await run("Writing pyDIGGS's own export…", async () => {
-    const body = reply(await call("reference", { challenge: copy(made.manifest) }));
-    save(body.name, fromBase64(body.data), "application/xml");
-    return `Downloaded ${body.name}.`;
+    const body = await engine.conformanceReference(made.zip);
+    save(body.output_name, await conversionOutput(body), "application/xml");
+    return `Downloaded ${body.output_name}.`;
   });
 }
 
 // --- 2. Grade ---------------------------------------------------------------------
 
-async function challengeFrom(input) {
-  const file = await chosen(input);
-  if (file) return file.data;
-  if (made) return copy(made.manifest);
+// The file chosen, else the ZIP of the challenge made on this page (a pairwise
+// challenge is taken as its ZIP only, and the ZIP serves every other challenge too).
+function challengeFrom(input) {
+  const file = chosen(input);
+  if (file) return file;
+  if (made) return made.zip;
   throw new Error("Choose the challenge: its challenge.json or the challenge ZIP.");
 }
 
@@ -267,15 +221,9 @@ async function onGrade(event) {
   event.preventDefault();
   const form = event.currentTarget;
   await run("Grading…", async () => {
-    const submission = await chosen(form.submission);
+    const submission = chosen(form.submission);
     if (!submission) throw new Error("Choose your DIGGS export, or the filled answers.csv.");
-    const challenge = await challengeFrom(form.challenge);
-    const body = reply(
-      await call("grade", { challenge, submission: submission.data, name: submission.name }, [
-        challenge,
-        submission.data,
-      ]),
-    );
+    const body = await engine.conformanceGrade(challengeFrom(form.challenge), submission, { name: submission.name });
     const evidence = body.evidence;
     graded = { evidence: body.evidence_json, report: body.report_html, classId: evidence.class.id };
     const result = $("#grade-result");
@@ -313,18 +261,11 @@ async function onVerify(event) {
   event.preventDefault();
   const form = event.currentTarget;
   await run("Grading again…", async () => {
-    const evidence = await chosen(form.evidence);
-    const submission = await chosen(form.submission);
+    const evidence = chosen(form.evidence);
+    const submission = chosen(form.submission);
     if (!evidence) throw new Error("Choose the evidence.json to check.");
     if (!submission) throw new Error("Choose the graded file.");
-    const challenge = await challengeFrom(form.challenge);
-    const body = reply(
-      await call(
-        "verify",
-        { evidence: evidence.data, challenge, submission: submission.data, name: submission.name },
-        [evidence.data, challenge, submission.data],
-      ),
-    );
+    const body = await engine.conformanceVerify(evidence, challengeFrom(form.challenge), submission, { name: submission.name });
     const result = $("#verify-result");
     result.dataset.reproduced = String(body.reproduced);
     $("#verify-result-title").textContent = body.reproduced
@@ -369,6 +310,9 @@ function fillClasses(listing) {
 }
 
 async function start() {
+  // What the client pins, said before anything loads.
+  for (const span of document.querySelectorAll("[data-pydiggs-version]")) span.textContent = PYDIGGS_VERSION;
+  for (const span of document.querySelectorAll("[data-pyodide-version]")) span.textContent = PYODIDE_VERSION;
   setUpTabs();
   $("#make-form").addEventListener("submit", onMake);
   $("#grade-form").addEventListener("submit", onGrade);
@@ -383,15 +327,19 @@ async function start() {
   $("#grade-report").addEventListener("click", () => {
     if (graded) save("report.html", graded.report, "text/html");
   });
-  startWorker();
   try {
-    await ready;
-    const listing = reply(await call("catalogue"));
+    engine = new PydiggsBrowser({
+      timeoutMs: TIMEOUT_MS,
+      onProgress: (stage) => say(STAGES[stage] ?? "Loading…", "loading"),
+    });
+    const v = await engine.ready;
+    $("#versions").textContent = `Running in this tab: pyDIGGS ${v.pydiggs}, Pyodide ${v.pyodide}, lxml ${v.lxml}.`;
+    const listing = await engine.conformanceClasses();
     fillClasses(listing);
     setBusy(false);
     say(`pyDIGGS ${listing.pydiggs} is ready in this tab. Suite ${listing.suite_version}.`, "ready");
   } catch (error) {
-    say(`pyDIGGS could not be loaded: ${error.message}`, "failed");
+    say(`pyDIGGS could not be loaded: ${describe(error)}`, "failed");
   }
 }
 

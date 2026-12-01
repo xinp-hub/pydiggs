@@ -61,6 +61,8 @@ h3 { font-size: 1.05rem; margin-bottom: 0.25rem; }
 .field { margin: 0.9rem 0; }
 .field label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
 .hint { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.92rem; }
+.pairwise { border: 1px solid var(--line); border-radius: 4px; padding: 0.25rem 1rem; margin: 1rem 0; max-width: 36rem; }
+.pairwise legend { font-weight: 600; padding: 0 0.25rem; }
 input[type="text"], select {
   font: inherit; color: var(--fg); background: var(--bg); width: 100%; max-width: 28rem;
   padding: 0.45rem 0.55rem; border: 1px solid var(--muted); border-radius: 4px; min-height: 44px;

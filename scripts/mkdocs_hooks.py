@@ -28,11 +28,22 @@ from the live site after a release.
 
 Each is copied byte for byte from the package at build time, so the published file can
 never drift from the one in the wheel (``tests/test_docs_schema.py``).
+
+The in-browser conformance page (``docs/conformance/try/``) runs on ``@pydiggs/client``:
+the browser entry of the client built from this checkout's ``js/`` (``npm run build``, into
+``js/dist/``), with every file it imports, is copied to ``conformance/try/client/``. The
+page then runs the code the npm package ships, served from the site's own origin. Set
+``CONFORMANCE_CLIENT_REQUIRE=1`` (the publishing docs build does) to fail the build when
+the client was not built; otherwise the site is built without it, and the page says it
+could not load pyDIGGS.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import json
+import logging
+import os
 import re
 import shutil
 import sys
@@ -325,8 +336,93 @@ def llms_documents(config: Any) -> tuple[str, str]:
     return "\n".join(index) + "\n", "\n".join(full).rstrip() + "\n"
 
 
+# --- The conformance page's client ------------------------------------------------------
+
+#: Where ``npm run build`` in ``js/`` writes the client.
+CLIENT_DIST = ROOT / "js" / "dist"
+#: The client's public browser entry, the only module the page imports.
+CLIENT_ENTRY = "browser.js"
+#: Where the page finds it, under the site root: ``docs/conformance/try/client/``.
+CLIENT_SITE = Path("conformance") / "try" / "client"
+#: The pyDIGGS wheel the client pins; its sha256 is in the built worker.
+CLIENT_WHEEL = ROOT / "js" / "pydiggs-wheel.json"
+#: A module specifier in built code: ``from "./x.js"``, ``import("./x.js")``,
+#: ``new URL("./browser-worker.js", import.meta.url)``, or a bare one such as ``"pyodide"``.
+_SPECIFIER = re.compile(
+    r"""(?:\bfrom\s*|\bimport\s*\(?\s*|new\s+URL\(\s*)["']([^"']+)["']""",
+)
+_SIBLING = re.compile(r"\./([A-Za-z0-9_.-]+\.js)")
+_LOG = logging.getLogger("mkdocs.hooks.conformance_client")
+
+
+def client_files(dist: Path = CLIENT_DIST) -> list[str]:
+    """Return the built client's files the browser entry needs, by name, sorted.
+
+    Follows every relative import (static, dynamic, and the worker's
+    ``new URL("./browser-worker.js", import.meta.url)``) from ``browser.js``.
+
+    Raises:
+        FileNotFoundError: the entry, or a file it imports, is not in ``dist``.
+        ValueError: a file imports something the site cannot serve: a bare package name,
+            a Node built-in, a URL or a path outside ``dist``.
+    """
+    needed: set[str] = set()
+    queue = [CLIENT_ENTRY]
+    while queue:
+        name = queue.pop()
+        if name in needed:
+            continue
+        path = dist / name
+        if not path.is_file():
+            msg = f"the built client has no {name} in {dist}: run `npm run build` in js/"
+            raise FileNotFoundError(msg)
+        needed.add(name)
+        for specifier in _SPECIFIER.findall(path.read_text(encoding="utf-8")):
+            sibling = _SIBLING.fullmatch(specifier)
+            if sibling is None:
+                msg = f"{name} imports {specifier!r}, which the docs site cannot serve"
+                raise ValueError(msg)
+            queue.append(sibling.group(1))
+    return sorted(needed)
+
+
+def copy_client(site_dir: Path, *, dist: Path = CLIENT_DIST, require: bool = False) -> list[str]:
+    """Copy the built client into ``<site_dir>/conformance/try/client/``; return its files.
+
+    Nothing is copied when the client was not built, unless ``require`` is set.
+
+    Raises:
+        FileNotFoundError: ``require`` is set and the client was not built.
+        ValueError: the build is not of this checkout's pins (the pinned wheel's sha256 is
+            in none of its files), or it imports what the site cannot serve.
+    """
+    if not (dist / CLIENT_ENTRY).is_file():
+        if require:
+            msg = f"CONFORMANCE_CLIENT_REQUIRE=1 and the client was not built ({dist})"
+            raise FileNotFoundError(msg)
+        _LOG.info(
+            "js/dist has no %s: the conformance page is built without its client", CLIENT_ENTRY
+        )
+        return []
+    names = client_files(dist)
+    if CLIENT_WHEEL.is_file():
+        sha256 = str(json.loads(CLIENT_WHEEL.read_text(encoding="utf-8"))["sha256"])
+        if not any(sha256 in (dist / name).read_text(encoding="utf-8") for name in names):
+            msg = f"{dist} is not a build of this checkout's js/ (no wheel sha256 {sha256})"
+            raise ValueError(msg)
+    target = site_dir / CLIENT_SITE
+    shutil.rmtree(target, ignore_errors=True)
+    target.mkdir(parents=True)
+    for name in names:
+        shutil.copyfile(dist / name, target / name)
+    return names
+
+
 def on_post_build(config: Any) -> None:
-    """Copy every document in ``DOCUMENTS`` into ``<site_dir>/schemas/``; write llms.txt."""
+    """Copy every document in ``DOCUMENTS`` into ``<site_dir>/schemas/``; write llms.txt.
+
+    Also copies the conformance page's client (``copy_client``).
+    """
     for source, published in DOCUMENTS.items():
         target = Path(config["site_dir"]) / published
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -335,3 +431,7 @@ def on_post_build(config: Any) -> None:
     for name, text in (("llms.txt", index), ("llms-full.txt", full)):
         with (Path(config["site_dir"]) / name).open("w", encoding="utf-8", newline="\n") as out:
             out.write(text)
+    copy_client(
+        Path(config["site_dir"]),
+        require=os.environ.get("CONFORMANCE_CLIENT_REQUIRE") == "1",
+    )
