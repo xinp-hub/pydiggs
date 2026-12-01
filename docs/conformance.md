@@ -623,27 +623,29 @@ with the DIGGS project's XSLT validator on the public corpus is on
 [The conformance page](conformance/try/index.html) offers `new`, `grade` and `verify` on a
 web page, for a reviewer or vendor who would rather not install Python. pyDIGGS runs in the
 tab on [Pyodide](browser.md), in a Web Worker: the files you choose are read there and never
-uploaded, and once pyDIGGS has loaded the page makes no request at all. It loads Pyodide
-from jsDelivr and the pyDIGGS wheel from PyPI, each pinned by version and checked against
-its hash, so the page runs a released pyDIGGS, which it names, and may lag a release
+uploaded, and once pyDIGGS has loaded the page makes no request at all.
+
+The page runs on [`@pydiggs/client`](javascript.md): it calls the five methods below
+([In JavaScript](#in-javascript)) on a `PydiggsBrowser`, from the client built from the
+same commit as this documentation and served with it, so it runs the code the npm package
+ships and has no loader, worker or pins of its own. The client loads Pyodide from jsDelivr
+and the pyDIGGS wheel from PyPI, each pinned by version and checked against its hash, so
+the page runs the released pyDIGGS the client pins, which it names, and may lag a release
 behind this documentation.
 
 It is the same suite: a challenge made on the page is the folder `pydiggs conformance new`
 writes (as a ZIP), its evidence is the document `grade` writes for the same files, and
-each side verifies the other's. A result is self-tested there too.
+each side verifies the other's. A result is self-tested there too. The page offers the
+classes of the pyDIGGS it runs (in 1.19, all 18: `spt`, `cpt`, `dissipation`,
+`in-situ-strength`, `pressuremeter`, `mwd`, `lab-index`, `deep-foundations` and
+`monitoring`, export and import), its challenges and evidence are of suite 1.0-beta.3, and
+it still grades and verifies a challenge of suite 1.0-beta.2 ([versions](#versions)).
 
-The page names the pyDIGGS release it runs. That is pyDIGGS 1.18: it offers the 14
-classes of that release (`spt`, `cpt`, `dissipation`, `in-situ-strength`, `mwd`,
-`lab-index` and `deep-foundations`, export and import), its challenges and evidence are of
-suite 1.0-beta.3, and it still grades and verifies a challenge of suite 1.0-beta.2
-([versions](#versions)). The `monitoring` and `pressuremeter` classes are newer than that
-release: until the page runs a release that has them, make and grade their challenges on
-the command line.
-
-A [pairwise challenge](#test-two-products-together) is command-line only. The page does
-not make one (`new --from-export`), and it refuses to grade or verify one: such a
-challenge is graded with the other product's export as `challenge.xml` in its folder,
-which the page does not take.
+A [pairwise challenge](#test-two-products-together) is made on the page too: in step 1,
+choose an import class and give the other product's passing evidence and the DIGGS file it
+graded, as `new --from-export` takes them. Grade and verify it with the challenge ZIP (the
+one made on the page is used when you choose none): its folder holds the other product's
+export as `challenge.xml`, so its `challenge.json` alone is refused.
 
 ## In JavaScript
 

@@ -371,6 +371,11 @@ save(new Blob([graded.evidence_json], { type: "application/json" }), "evidence.j
 - The suite is a preview (`1.0-beta`): the methods' names, options and result members
   may change in any minor release of this package, each change in the changelog. The
   evidence is whatever the pinned pyDIGGS writes.
+- **A working page:** pyDIGGS's
+  [in-browser conformance page](https://xinp-hub.github.io/pydiggs/latest/conformance/try/)
+  is built on these methods and `PydiggsBrowser` alone, pairwise challenges included. The
+  docs site serves this package built from the same commit, and its source is
+  `docs/conformance/try/app.mjs` in the repository.
 
 ## Hybrid
 

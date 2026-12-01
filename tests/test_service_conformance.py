@@ -10,7 +10,6 @@ from __future__ import annotations
 import ast
 import base64
 import hashlib
-import importlib.util
 import io
 import json
 import logging
@@ -30,7 +29,6 @@ from pydiggs._service import Code, ConformanceNewRequest, ConformanceRequest, Ou
 from pydiggs.errors import ResourceError
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGE = ROOT / "docs" / "conformance" / "try" / "conformance_page.py"
 
 EXPORTS = [c.id for c in conformance.classes() if c.direction == "export"]
 IMPORTS = [c.id for c in conformance.classes() if c.direction == "import"]
@@ -151,27 +149,6 @@ def test_new_draws_a_fresh_seed_when_none_is_given():
     first, second = _new("cpt-export", seed=None), _new("cpt-export", seed=None)
     assert first["seed"] != second["seed"]
     assert first["folder"] == f"cpt-export-{first['seed']}"
-
-
-@pytest.mark.skipif(not PAGE.is_file(), reason="docs/ is not in the sdist")
-def test_new_and_classes_answer_as_the_in_browser_page_does():
-    # The page keeps its own copy of this code while it pins a released wheel.
-    spec = importlib.util.spec_from_file_location("conformance_page", PAGE)
-    assert spec is not None and spec.loader is not None
-    page = importlib.util.module_from_spec(spec)
-    writes, sys.dont_write_bytecode = sys.dont_write_bytecode, True
-    try:
-        spec.loader.exec_module(page)
-    finally:
-        sys.dont_write_bytecode = writes
-    listed = json.loads(page.catalogue())
-    assert {k: v for k, v in listed.items() if k != "ok"} == _service.conformance_classes()
-    theirs = json.loads(page.make("mwd-import", "MyLog", "4.2.1", "svc"))
-    ours = _new("mwd-import")
-    assert ours["output_base64"] == theirs["zip"]
-    shared = set(ours) & set(theirs)
-    assert shared == set(ours) - {"output_base64", "output_sha256"}
-    assert {k: ours[k] for k in shared} == {k: theirs[k] for k in shared}
 
 
 @pytest.mark.parametrize(

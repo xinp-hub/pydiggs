@@ -2,13 +2,18 @@ import { readFileSync } from "node:fs";
 
 import { type Download, expect, type Page, test } from "@playwright/test";
 
-// The in-browser conformance page (docs/conformance/try/): make a challenge, grade
-// pyDIGGS's own export of it, verify the evidence, and catch a tampered one, all in the
-// tab. The page says nothing leaves the browser; this test holds it to that: once
+// The in-browser conformance page (docs/conformance/try/), on the @pydiggs/client built
+// from this checkout: make a challenge, grade pyDIGGS's own export of it, verify the
+// evidence, catch a tampered one, and make, grade and verify a pairwise challenge from
+// that export, all in the tab. The page says nothing leaves the browser; this test holds it to that: once
 // pyDIGGS is loaded, making, grading and verifying send no request at all, and no
 // request of the whole visit carries a body or anything from the files.
 
-const PYDIGGS_WHEEL = "pydiggs-1.18.0-py3-none-any.whl";
+// The pyDIGGS the client pins (js/pydiggs-wheel.json), which the page runs.
+const PINNED = JSON.parse(readFileSync(new URL("../../pydiggs-wheel.json", import.meta.url), "utf8")) as {
+  version: string;
+  filename: string;
+};
 const MARKUP = '<img src=x onerror="alert(document.domain)">';
 
 interface Seen {
@@ -46,19 +51,21 @@ test("make, grade and verify in the tab, with nothing sent anywhere", async ({ p
 
   await page.goto("/");
   await expect(page.locator("#engine")).toHaveAttribute("data-state", "ready");
-  await expect(page.locator("#engine")).toContainText("pyDIGGS 1.18.0 is ready");
+  await expect(page.locator("#engine")).toContainText(`pyDIGGS ${PINNED.version} is ready`);
+  await expect(page.locator("#versions")).toContainText(`Running in this tab: pyDIGGS ${PINNED.version},`);
   await expect(page.locator("#engine")).toContainText("Suite 1.0-beta.3");
-  // The classes come from the pinned pyDIGGS: the 14 of that release. Classes added
-  // since (monitoring, pressuremeter) are on the page once it pins a release that has them.
-  await expect(page.locator("#make-class option")).toHaveCount(14);
-  for (const family of ["mwd", "dissipation", "in-situ-strength"]) {
+  // The classes come from the pinned pyDIGGS: the 18 of 1.19.
+  await expect(page.locator("#make-class option")).toHaveCount(18);
+  for (const family of ["mwd", "dissipation", "in-situ-strength", "monitoring", "pressuremeter"]) {
     await expect(page.locator(`#make-class option[value="${family}-export"]`)).toHaveCount(1);
     await expect(page.locator(`#make-class option[value="${family}-import"]`)).toHaveCount(1);
   }
   // The recorder sees the worker's own requests, so an upload from the worker would be
   // seen too.
-  expect(seen.some((r) => r.url.endsWith(`/${PYDIGGS_WHEEL}`))).toBe(true);
+  expect(seen.some((r) => r.url.endsWith(`/${PINNED.filename}`))).toBe(true);
   expect(seen.some((r) => r.url.endsWith("/pyodide.mjs"))).toBe(true);
+  // The engine is the client's, served by the site: the page has no worker of its own.
+  expect(seen.some((r) => new URL(r.url).pathname === "/client/browser-worker.js")).toBe(true);
 
   // What the page promises, in words.
   await expect(page.locator(".notice")).toContainText("never uploaded");
@@ -111,13 +118,13 @@ test("make, grade and verify in the tab, with nothing sent anywhere", async ({ p
 
   // 3. Verify it, with the challenge as the ZIP this time; then a tampered copy.
   await page.getByRole("tab", { name: "3. Verify evidence" }).click();
-  await page.getByLabel("Evidence: evidence.json").setInputFiles(testInfo.outputPath("evidence.json"));
+  await page.getByLabel("Evidence: evidence.json", { exact: true }).setInputFiles(testInfo.outputPath("evidence.json"));
   await page.locator("#verify-challenge").setInputFiles(testInfo.outputPath("challenge.zip"));
   await page.getByLabel("The graded file").setInputFiles(testInfo.outputPath("export.xml"));
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.locator("#verify-result-title")).toHaveText("Reproduced: spt-export pass");
   const tampered = { ...evidence, verdict: "fail" };
-  await page.getByLabel("Evidence: evidence.json").setInputFiles({
+  await page.getByLabel("Evidence: evidence.json", { exact: true }).setInputFiles({
     name: "evidence.json",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(tampered)),
@@ -166,6 +173,38 @@ test("make, grade and verify in the tab, with nothing sent anywhere", async ({ p
   await page.getByRole("button", { name: "Grade", exact: true }).click();
   await expect(page.locator("#grade-result-title")).toHaveText("spt-import: FAIL");
   await expect(page.locator("#grade-items")).toContainText("conformance.answer-missing");
+
+  // A pairwise challenge: an import challenge made from the export graded above, with
+  // its evidence. It is graded and verified from its ZIP, the one made on the page.
+  await page.getByRole("tab", { name: "1. Make a challenge" }).click();
+  await page.getByLabel("Class").selectOption("spt-import");
+  await page.getByLabel("Other product's evidence: evidence.json").setInputFiles(testInfo.outputPath("evidence.json"));
+  await page.getByLabel("The DIGGS file that evidence graded").setInputFiles(testInfo.outputPath("export.xml"));
+  await page.getByRole("button", { name: "Make the challenge" }).click();
+  await expect(page.locator("#engine")).toContainText("Challenge spt-import made, seed e2e, pairwise");
+  await expect(page.locator("#make-result")).toContainText("(pairwise)");
+  const pair = await saved(page, () => page.getByRole("button", { name: "Download the challenge (ZIP)" }).click(), testInfo.outputPath("pair.zip"));
+  expect(pair.data.includes(Buffer.from("challenge.xml"))).toBe(true);
+  await page.getByRole("tab", { name: "2. Grade" }).click();
+  await page.locator("#grade-challenge").setInputFiles([]);
+  await page.getByLabel("Your DIGGS export, or the filled answers.csv").setInputFiles({
+    name: "answers.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("question_id,answer\r\n"),
+  });
+  await page.getByRole("button", { name: "Grade", exact: true }).click();
+  await expect(page.locator("#grade-result-title")).toHaveText("spt-import: FAIL");
+  await saved(page, () => page.getByRole("button", { name: "Download evidence.json" }).click(), testInfo.outputPath("pair-evidence.json"));
+  await page.getByRole("tab", { name: "3. Verify evidence" }).click();
+  await page.getByLabel("Evidence: evidence.json", { exact: true }).setInputFiles(testInfo.outputPath("pair-evidence.json"));
+  await page.locator("#verify-challenge").setInputFiles(testInfo.outputPath("pair.zip"));
+  await page.getByLabel("The graded file").setInputFiles({
+    name: "answers.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("question_id,answer\r\n"),
+  });
+  await page.getByRole("button", { name: "Verify" }).click();
+  await expect(page.locator("#verify-result-title")).toHaveText("Reproduced: spt-import fail");
 
   // Nothing left the tab: no request at all once files were in play, and none in the
   // whole visit that carried a body, the product name or the file's digest.

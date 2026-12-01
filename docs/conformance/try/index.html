@@ -3,9 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- The page itself loads only its own files and connects nowhere. The worker
-       (worker.mjs) fetches Pyodide and the pinned pyDIGGS wheel, before any file is
-       chosen; see the note on the page. -->
+  <!-- The page itself loads only its own files and connects nowhere. It runs on
+       @pydiggs/client, built from this repository's js/ with the docs and served from
+       client/ beside this page. The client's worker (client/browser-worker.js) fetches
+       Pyodide and the pinned pyDIGGS wheel, before any file is chosen; see the note on
+       the page. -->
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
@@ -29,8 +31,8 @@
         <code>verify</code>, run by pyDIGGS inside this tab (on Pyodide, Python compiled to
         WebAssembly). The files you choose are read here and are never uploaded: there is
         no server behind this page. To start, the page downloads Pyodide from jsDelivr and
-        pyDIGGS <span data-pydiggs-version>1.18.0</span> from PyPI, each checked against a
-        pinned hash; after that it makes no request at all.
+        pyDIGGS <span data-pydiggs-version>(the pinned release)</span> from PyPI, each
+        checked against a pinned hash; after that it makes no request at all.
       </p>
       <p>
         A result is <strong>self-tested</strong>. It shows that a file passed a published
@@ -39,8 +41,8 @@
         evidence says so in its own words.
       </p>
       <p>Prefer the command line? <a href="../#test-your-export-in-three-steps">The same suite as <code>pydiggs conformance</code></a>; a challenge made here grades there, and back.
-        A pairwise challenge (<code>new --from-export</code>, made from another product's
-        export) is made and graded on the command line only.</p>
+        Building a web app? This page runs on <a href="../../javascript/"><code>@pydiggs/client</code></a>,
+        the npm package, with its five conformance methods.</p>
     </section>
 
     <p id="engine" class="engine" role="status" aria-live="polite" data-state="loading">
@@ -79,6 +81,22 @@
             <input id="make-seed" name="seed" type="text" maxlength="64" pattern="[A-Za-z0-9._\-]{1,64}" autocomplete="off" aria-describedby="make-seed-hint">
             <p class="hint" id="make-seed-hint">Leave empty for a fresh challenge. Give a seed to make the same challenge again.</p>
           </div>
+          <fieldset class="pairwise" aria-describedby="make-pair-hint">
+            <legend>Pairwise (optional, import classes only)</legend>
+            <p class="hint" id="make-pair-hint">To test reading another product's DIGGS,
+              give that product's passing evidence of the matching export class and the
+              file it graded. The challenge then holds that file as
+              <code>challenge.xml</code>, and steps 2 and 3 take the challenge ZIP. Leave
+              both empty for an ordinary challenge.</p>
+            <div class="field">
+              <label for="make-pair-evidence">Other product's evidence: <code>evidence.json</code></label>
+              <input id="make-pair-evidence" name="pairEvidence" type="file" accept=".json,application/json">
+            </div>
+            <div class="field">
+              <label for="make-pair-export">The DIGGS file that evidence graded</label>
+              <input id="make-pair-export" name="pairExport" type="file" accept=".xml,.diggs,application/xml">
+            </div>
+          </fieldset>
           <button type="submit" class="primary" disabled>Make the challenge</button>
         </form>
 
@@ -108,8 +126,9 @@
             import class, choose the filled <code>answers.csv</code>.</p>
           <div class="field">
             <label for="grade-challenge">Challenge: <code>challenge.json</code> or the challenge ZIP</label>
-            <input id="grade-challenge" name="challenge" type="file" accept=".json,.zip,application/json,application/zip" aria-describedby="grade-challenge-hint">
+            <input id="grade-challenge" name="challenge" type="file" accept=".json,.zip,application/json,application/zip" aria-describedby="grade-challenge-hint grade-challenge-pair">
             <p class="hint" id="grade-challenge-hint" data-made-hint>Needed unless you made the challenge on this page, in step 1.</p>
+            <p class="hint" id="grade-challenge-pair">A pairwise challenge is taken as its ZIP only.</p>
           </div>
           <div class="field">
             <label for="grade-submission">Your DIGGS export, or the filled answers.csv</label>
@@ -150,8 +169,9 @@
           </div>
           <div class="field">
             <label for="verify-challenge">Challenge: <code>challenge.json</code> or the challenge ZIP</label>
-            <input id="verify-challenge" name="challenge" type="file" accept=".json,.zip,application/json,application/zip" aria-describedby="verify-challenge-hint">
+            <input id="verify-challenge" name="challenge" type="file" accept=".json,.zip,application/json,application/zip" aria-describedby="verify-challenge-hint verify-challenge-pair">
             <p class="hint" id="verify-challenge-hint" data-made-hint>Needed unless you made the challenge on this page, in step 1.</p>
+            <p class="hint" id="verify-challenge-pair">A pairwise challenge is taken as its ZIP only.</p>
           </div>
           <div class="field">
             <label for="verify-submission">The graded file</label>
@@ -171,7 +191,7 @@
     <p id="problem" class="problem" role="alert" hidden></p>
 
     <footer class="versions">
-      <p id="versions">Pinned: Pyodide 314.0.7, pyDIGGS 1.18.0.</p>
+      <p id="versions">Pinned by <code>@pydiggs/client</code>: Pyodide <span data-pyodide-version>(loading)</span>, pyDIGGS <span data-pydiggs-version>(loading)</span>.</p>
     </footer>
   </main>
 </body>

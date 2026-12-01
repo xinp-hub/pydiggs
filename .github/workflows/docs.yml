@@ -67,6 +67,13 @@ jobs:
         with:
           enable-cache: false
           python-version: "3.12"
+      # The conformance page (docs/conformance/try/) runs on @pydiggs/client, built here from
+      # each checkout's own js/ and copied into the site by scripts/mkdocs_hooks.py. No npm
+      # cache either, for the same reason; npm ci installs js/package-lock.json exactly,
+      # with no install scripts.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: "24"
       - name: Find the newest release tag
         id: tag
         working-directory: dev
@@ -138,7 +145,11 @@ jobs:
           DOCS_SITE_URL: ${{ steps.pages.outputs.base_url }}/dev/
           # A page that embeds a tutorial whose video was not rendered fails the build.
           TUTORIALS_REQUIRE: "1"
+          # So does a conformance page without the client it runs on.
+          CONFORMANCE_CLIENT_REQUIRE: "1"
         run: |
+          set -euo pipefail
+          (cd js && npm ci --ignore-scripts && npm run build)
           uv sync --group docs --group dev
           uv run --group docs mkdocs build --strict --site-dir "$RUNNER_TEMP/site/dev"
       # A tag from before this workflow may not build. That must not take the site down:
@@ -152,7 +163,14 @@ jobs:
           DOCS_SITE_URL: ${{ steps.pages.outputs.base_url }}/latest/
           TAG: ${{ steps.tag.outputs.tag }}
           VERSION: ${{ steps.tag.outputs.version }}
+          CONFORMANCE_CLIENT_REQUIRE: "1"
+        # The tag's own client, for its conformance page. A tag from before the page ran on
+        # the client ignores it; one that needs it fails its build without it (below).
         run: |
+          if [ -f js/package.json ]; then
+            (cd js && npm ci --ignore-scripts && npm run build) ||
+              echo "::warning title=The client of the release was not built::$TAG has no @pydiggs/client build for its conformance page."
+          fi
           if uv sync --group docs --group dev &&
             uv run --group docs mkdocs build --strict --site-dir "$RUNNER_TEMP/site/latest"; then
             echo "built=$VERSION" >> "$GITHUB_OUTPUT"
