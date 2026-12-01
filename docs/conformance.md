@@ -23,6 +23,8 @@ anyone you give the files to.
 - **API reference:** [Conformance suite](reference.md#conformance-suite).
 - **In your browser:** [the same three steps on a web page](conformance/try/index.html),
   run by pyDIGGS inside the tab, with nothing uploaded ([below](#in-your-browser)).
+- **In JavaScript:** the same operations in a web app or a Node script, with no Python
+  installed, through [`@pydiggs/client`](javascript.md) ([below](#in-javascript)).
 
 ## Test your export in three steps
 
@@ -642,6 +644,33 @@ A [pairwise challenge](#test-two-products-together) is command-line only. The pa
 not make one (`new --from-export`), and it refuses to grade or verify one: such a
 challenge is graded with the other product's export as `challenge.xml` in its folder,
 which the page does not take.
+
+## In JavaScript
+
+[`@pydiggs/client`](javascript.md) 0.14.0 and later run the suite on the engines that run
+pyDIGGS itself (`PydiggsBrowser` in a tab, `PydiggsNode` in a server or a script, and a
+`PydiggsPool` of them), as preview methods: `conformanceClasses`, `conformanceNew`,
+`conformanceReference`, `conformanceGrade` and `conformanceVerify`. They call the same
+service layer as everything else the client does, so a challenge is the ZIP of the folder
+`new` writes and the evidence is the document `grade` writes for the same files; CI
+checks that the answers equal CPython's byte for byte. A pairwise challenge works there,
+given as its ZIP, which holds the other product's export as `challenge.xml`.
+
+```ts
+import { conversionOutput, PydiggsNode } from "@pydiggs/client/node";
+
+const pydiggs = new PydiggsNode();
+const challenge = await pydiggs.conformanceNew({ classId: "spt-export", product: "MyLog", version: "4.2.1" });
+const zip = await conversionOutput(challenge);
+const graded = await pydiggs.conformanceGrade(zip, exportedBytes, { name: "my-export.xml" });
+console.log(graded.passed, graded.evidence.tier); // a result is self-tested
+```
+
+There is no HTTP route for the suite: files are graded on the caller's own machine, as
+with the command line. `matrix`, `accept` and `scorecard` work on folders of evidence and
+stay on the command line. The methods, their options and their results may change in a
+minor release of the client while the suite is `1.0-beta`; see the
+[client's README](https://github.com/xinp-hub/pydiggs/tree/master/js#conformance-preview).
 
 ## Scorecard
 

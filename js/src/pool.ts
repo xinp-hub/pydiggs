@@ -5,6 +5,13 @@
 // Each engine holds its own Pyodide (about 90 MiB loaded, and some 14 times the document
 // while it works: js/README.md, Sizing), so keep N small, above all in a browser tab.
 
+import type {
+  ConformanceCatalogue,
+  ConformanceChallenge,
+  ConformanceFile,
+  ConformanceGradeResult,
+  ConformanceVerification,
+} from "./conformance.ts";
 import { PydiggsError } from "./errors.ts";
 import type { DiggsDiffDocument } from "./generated/diff.ts";
 import type { DiggsFindingsDocument } from "./generated/findings.ts";
@@ -12,6 +19,9 @@ import type { DiggsModelDocument } from "./generated/model.ts";
 import type { RuntimeVersions } from "./protocol.ts";
 import type {
   Capabilities,
+  ConformanceNewRequest,
+  ConformanceOptions,
+  ConformanceSubmissionOptions,
   ConversionResult,
   DocumentBytes,
   RuleInfo,
@@ -53,6 +63,21 @@ export interface PoolEngine {
   checkTables?(input: DocumentBytes, options?: WorkerTablesOptions): Promise<DiggsFindingsDocument>;
   tablesRoundTrip?(input: DocumentBytes, options?: WorkerTablesOptions): Promise<TablesRoundTripResult>;
   tablesFromDiggs?(input: DocumentBytes, options?: WorkerTablesOptions): Promise<TablesFromDiggsResult>;
+  /** The conformance suite (preview); optional for the same reason. */
+  conformanceClasses?(options?: WorkerCallOptions): Promise<ConformanceCatalogue>;
+  conformanceNew?(request: ConformanceNewRequest, options?: ConformanceOptions): Promise<ConformanceChallenge>;
+  conformanceReference?(challenge: DocumentBytes, options?: ConformanceOptions): Promise<ConformanceFile>;
+  conformanceGrade?(
+    challenge: DocumentBytes,
+    submission: DocumentBytes,
+    options?: ConformanceSubmissionOptions,
+  ): Promise<ConformanceGradeResult>;
+  conformanceVerify?(
+    evidence: DocumentBytes,
+    challenge: DocumentBytes,
+    submission: DocumentBytes,
+    options?: ConformanceSubmissionOptions,
+  ): Promise<ConformanceVerification>;
   terminate(): void;
 }
 
@@ -175,6 +200,40 @@ export class PydiggsPool<E extends PoolEngine = PoolEngine> {
     return this.#tables("tablesFromDiggs", (engine) => engine.tablesFromDiggs?.(input, options));
   }
 
+  /** The conformance suite's classes, from the least busy engine (preview). */
+  conformanceClasses(options?: WorkerCallOptions): Promise<ConformanceCatalogue> {
+    return this.#tables("conformanceClasses", (engine) => engine.conformanceClasses?.(options));
+  }
+
+  /** Makes a conformance challenge on the least busy engine (preview). */
+  conformanceNew(request: ConformanceNewRequest, options?: ConformanceOptions): Promise<ConformanceChallenge> {
+    return this.#tables("conformanceNew", (engine) => engine.conformanceNew?.(request, options));
+  }
+
+  /** pyDIGGS's own known-good file for a challenge, from the least busy engine (preview). */
+  conformanceReference(challenge: DocumentBytes, options?: ConformanceOptions): Promise<ConformanceFile> {
+    return this.#tables("conformanceReference", (engine) => engine.conformanceReference?.(challenge, options));
+  }
+
+  /** Grades a submission on the least busy engine (preview). */
+  conformanceGrade(
+    challenge: DocumentBytes,
+    submission: DocumentBytes,
+    options?: ConformanceSubmissionOptions,
+  ): Promise<ConformanceGradeResult> {
+    return this.#tables("conformanceGrade", (engine) => engine.conformanceGrade?.(challenge, submission, options));
+  }
+
+  /** Grades a submission again and compares with its evidence, on the least busy engine (preview). */
+  conformanceVerify(
+    evidence: DocumentBytes,
+    challenge: DocumentBytes,
+    submission: DocumentBytes,
+    options?: ConformanceSubmissionOptions,
+  ): Promise<ConformanceVerification> {
+    return this.#tables("conformanceVerify", (engine) => engine.conformanceVerify?.(evidence, challenge, submission, options));
+  }
+
   /** What pydiggs can do, from the least busy engine. */
   capabilities(options?: WorkerCallOptions): Promise<Capabilities> {
     return this.#pick().capabilities(options);
@@ -185,7 +244,7 @@ export class PydiggsPool<E extends PoolEngine = PoolEngine> {
     for (const engine of this.engines) engine.terminate();
   }
 
-  // An engine of your own may lack the tables methods, as it may lack diff.
+  // An engine of your own may lack the tables or conformance methods, as it may lack diff.
   #tables<T>(method: string, run: (engine: E) => Promise<T> | undefined): Promise<T> {
     const answer = run(this.#pick());
     return answer ?? Promise.reject(new PydiggsError(`this pool's engines have no ${method}`));

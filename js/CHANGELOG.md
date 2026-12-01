@@ -8,6 +8,36 @@ matching pyDIGGS version number.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-30
+
+### Added
+
+- **The conformance suite, on the engines that run pyDIGGS (preview).** Five methods on
+  `PydiggsBrowser`, `PydiggsNode` and `PydiggsPool` run pyDIGGS's
+  [conformance suite](https://xinp-hub.github.io/pydiggs/conformance/), so a web app or a
+  Node script can test how a product reads and writes DIGGS 3 with no Python installed:
+  `conformanceClasses()` (the classes, the suite's version and its statement of what a
+  result shows), `conformanceNew()` (a challenge, its folder as a ZIP; with `fromExport`,
+  a pairwise import challenge made from another product's graded export),
+  `conformanceReference()` (pyDIGGS's own known-good file for a challenge),
+  `conformanceGrade()` (a product's DIGGS file, or the filled `answers.csv` of an import
+  class, graded: `passed`, the evidence and its exact `evidence.json` text, and the
+  report page) and `conformanceVerify()` (a submission graded again and compared with
+  its evidence). `conversionOutput()` reads the challenge ZIP and the reference file.
+  The answers are pyDIGGS's own documents, byte for byte what its service layer writes
+  under CPython (proved in CI on the pinned Pyodide, a pairwise challenge included). A
+  pairwise challenge is taken as its ZIP only. Results are self-tested and carry the
+  suite's statement; the client adds no mark. pyDIGGS has no HTTP route for the suite,
+  so `PydiggsHttpClient` and `PydiggsHybrid` have no conformance methods. They need
+  pyDIGGS 1.19 or later. As a preview, their names, options and result members may
+  change in any minor release while the suite is `1.0-beta`.
+
+### Changed
+
+- Runs pyDIGGS 1.19.0 (`PYDIGGS_VERSION`), its wheel pinned by sha256 from PyPI's
+  record: the tables profile carries wells, point samples, specimens, stations and
+  trench walls (preview), and the conformance suite has 18 classes.
+
 ## [0.13.0] - 2026-11-26
 
 ### Added

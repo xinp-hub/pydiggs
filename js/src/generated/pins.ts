@@ -10,7 +10,7 @@ export const PYDIGGS_VERSION: string = "1.19.0";
  * The published wheel of PYDIGGS_VERSION and its sha256, from PyPI; null until
  * js/pydiggs-wheel.json names that version (then micropip installs it by version).
  */
-export const PYDIGGS_WHEEL: { url: string; sha256: string } | null = null;
+export const PYDIGGS_WHEEL: { url: string; sha256: string } | null = { url: "https://files.pythonhosted.org/packages/52/d9/da5577ca05c1cfef753f2cd807f7fcd8a635f125d054b920dcaad802e9b5/pydiggs-1.19.0-py3-none-any.whl", sha256: "4c6ee020f1d222c5db7edb6e005720772840600ac25f5d8fa03bc4038aefabce" };
 /** Largest document the worker accepts, in bytes, unless configured lower. */
 export const DEFAULT_MAX_BYTES: number = 25 * 1024 * 1024;
 /** The diggs-findings schema these types were generated from. */

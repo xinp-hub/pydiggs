@@ -41,6 +41,11 @@ AGS4_CHECK = ("c2_user_group.ags", "c2_dictionary.ags")
 # that package written back as DIGGS. It is read from tests/fixtures/official/3.0, not
 # copied here.
 TABLES_FIXTURE = "Borehole-CPT_Example_Annotated.xml"
+# The conformance suite (pyDIGGS 1.19): a challenge made with a fixed seed, so its bytes
+# are the same every time, graded and verified with pyDIGGS's own reference file; then a
+# pairwise import challenge made from that export, graded with its blank answers.csv.
+CONFORMANCE = {"class_id": "spt-export", "product": "Smoke", "version": "1", "seed": "pyodide"}
+CONFORMANCE_PAIRWISE = "spt-import"
 # The browser example's limit (brief D8).
 MAX_BYTES = 25 * 1024 * 1024
 # Never imported on the core path: rich (Pyodide installs pydiggs with deps=False),
@@ -122,7 +127,77 @@ def run(fixture_dir: str, official_dir: str | None = None) -> dict[str, str]:
     if official_dir is None:
         official_dir = str(Path(fixture_dir).resolve().parents[1] / "fixtures" / "official" / "3.0")
     out.update(tables_cases(official_dir))
+    out.update(conformance_cases())
     return out
+
+
+def conformance_cases() -> dict[str, str]:
+    """The conformance suite through the service layer (pyDIGGS 1.19), as the npm worker runs it.
+
+    ``conformance:classes`` is the catalogue as JSON; ``conformance:new`` the challenge
+    made from :data:`CONFORMANCE` (its folder as a ZIP, in base64); ``conformance:reference``
+    pyDIGGS's own file for it; ``conformance:grade`` that file graded (``reference.xml``)
+    and ``conformance:verify`` it verified against its evidence. ``conformance:new-pairwise``
+    is the :data:`CONFORMANCE_PAIRWISE` challenge made from that evidence and export,
+    ``conformance:answers-pairwise`` the blank ``answers.csv`` in its ZIP, and
+    ``conformance:grade-pairwise`` / ``conformance:verify-pairwise`` that file graded
+    (a failing result, not an error) and verified, with the challenge given as the ZIP.
+    """
+    import base64
+    import io
+    import zipfile
+
+    from pydiggs import _service as svc  # lazily: see the module docstring
+
+    def text(outcome: svc.Outcome) -> str:
+        assert outcome.ok and outcome.document is not None, outcome
+        return outcome.document.decode("utf-8")
+
+    def output(document: str) -> bytes:
+        return base64.b64decode(json.loads(document)["output_base64"])
+
+    made = text(svc.conformance_new(svc.ConformanceNewRequest(**CONFORMANCE, max_bytes=MAX_BYTES)))
+    challenge = output(made)
+    reference = text(svc.conformance_reference(svc.ConformanceRequest(challenge=challenge)))
+    exported = output(reference)
+    asked = svc.ConformanceRequest(
+        challenge=challenge, submission=exported, name="reference.xml", max_bytes=MAX_BYTES
+    )
+    graded = text(svc.conformance_grade(asked))
+    evidence = json.loads(graded)["evidence_json"].encode("utf-8")
+    assert json.loads(graded)["passed"], "pyDIGGS's own file must pass its challenge"
+    verified = text(svc.conformance_verify(dataclasses.replace(asked, evidence=evidence)))
+    pairwise = text(
+        svc.conformance_new(
+            svc.ConformanceNewRequest(
+                **{**CONFORMANCE, "class_id": CONFORMANCE_PAIRWISE},
+                evidence=evidence,
+                export=exported,
+                max_bytes=MAX_BYTES,
+            )
+        )
+    )
+    archive = output(pairwise)
+    with zipfile.ZipFile(io.BytesIO(archive)) as opened:
+        (blank,) = [m for m in opened.namelist() if m.endswith("/answers.csv")]
+        answers = opened.read(blank)
+    asked = svc.ConformanceRequest(
+        challenge=archive, submission=answers, name="answers.csv", max_bytes=MAX_BYTES
+    )
+    graded_pairwise = text(svc.conformance_grade(asked))
+    proof = json.loads(graded_pairwise)["evidence_json"].encode("utf-8")
+    verified_pairwise = text(svc.conformance_verify(dataclasses.replace(asked, evidence=proof)))
+    return {
+        "conformance:classes": json.dumps(svc.conformance_classes()),
+        "conformance:new": made,
+        "conformance:reference": reference,
+        "conformance:grade": graded,
+        "conformance:verify": verified,
+        "conformance:new-pairwise": pairwise,
+        "conformance:answers-pairwise": answers.decode("utf-8"),
+        "conformance:grade-pairwise": graded_pairwise,
+        "conformance:verify-pairwise": verified_pairwise,
+    }
 
 
 def tables_cases(official_dir: str) -> dict[str, str]:

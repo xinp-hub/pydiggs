@@ -97,7 +97,37 @@ def _validate_limits(p):
             errors.append(("time_budget", f"must be a positive number of seconds, at most {_svc.MAX_SECONDS}"))
     return limits, errors
 
-def run(kind, data, name, max_bytes, parameters, dictionary=None, new_data=None, new_name=None):
+# The suite's operations (pyDIGGS 1.19): data is the challenge (for conformance-new, the
+# other product's export), new_data the submission and name its file name.
+def _conformance(kind, p, data, name, max_bytes, new_data, evidence):
+    if kind == "conformance-classes":
+        return "D" + json.dumps(_svc.conformance_classes())
+    limits = {}
+    budget = p.get("time_budget")
+    if budget is not None:
+        if type(budget) in (int, float) and 0 < budget <= _svc.MAX_SECONDS:
+            limits["time_budget"] = budget
+        else:
+            return _problem("invalid-parameter", "invalid parameters",
+                            [("time_budget", f"must be a positive number of seconds, at most {_svc.MAX_SECONDS}")])
+    proof = evidence.to_bytes() if evidence is not None else None
+    if kind == "conformance-new":
+        export = data.to_bytes() if data is not None else None
+        if (proof is None) != (export is None):
+            return _problem("invalid-parameter", "invalid parameters",
+                            [("from_export", "needs both the evidence and the export")])
+        return _outcome(_svc.conformance_new(_svc.ConformanceNewRequest(
+            class_id=p.get("class_id"), product=p.get("product"), version=p.get("version"),
+            seed=p.get("seed"), evidence=proof, export=export, max_bytes=max_bytes, **limits)))
+    request = _svc.ConformanceRequest(
+        challenge=data.to_bytes(), submission=new_data.to_bytes() if new_data is not None else None,
+        evidence=proof, name=name or None, max_bytes=max_bytes, **limits)
+    task = {"conformance-reference": _svc.conformance_reference,
+            "conformance-grade": _svc.conformance_grade,
+            "conformance-verify": _svc.conformance_verify}[kind]
+    return _outcome(task(request))
+
+def run(kind, data, name, max_bytes, parameters, dictionary=None, new_data=None, new_name=None, evidence=None):
     if _svc is None:
         return _problem("internal", "this pydiggs is too old for @pydiggs/client (needs 1.7.0 or later)")
     p = json.loads(parameters) if parameters else {}
@@ -152,6 +182,10 @@ def run(kind, data, name, max_bytes, parameters, dictionary=None, new_data=None,
             return _outcome(_svc.tables_from_diggs(_svc.TablesFromDiggsRequest(
                 content=data.to_bytes(), name=name or None, max_bytes=max_bytes,
                 **{k: p[k] for k in ("max_result_bytes",) if k in p})))
+        if kind.startswith("conformance-"):
+            if not hasattr(_svc, "conformance_verify"):
+                return _too_old("conformance", "1.19.0")
+            return _conformance(kind, p, data, name, max_bytes, new_data, evidence)
         if kind == "capabilities":
             if not hasattr(_svc, "capabilities"):
                 return _too_old("capabilities")
@@ -327,7 +361,20 @@ async function load(init: InitMessage, options: WorkerCoreOptions): Promise<Load
   return loaded;
 }
 
-const NEEDS_DOCUMENT = new Set(["validate", "read", "convert", "ags4-check", "diff", "tables", "tables-from-diggs"]);
+const NEEDS_DOCUMENT = new Set([
+  "validate",
+  "read",
+  "convert",
+  "ags4-check",
+  "diff",
+  "tables",
+  "tables-from-diggs",
+  "conformance-reference",
+  "conformance-grade",
+  "conformance-verify",
+]);
+// Kinds with a second file (`newData`): the new file of a comparison, a submission.
+const NEEDS_SECOND = new Set(["diff", "conformance-grade", "conformance-verify"]);
 const KINDS = new Set([
   "validate",
   "read",
@@ -340,16 +387,32 @@ const KINDS = new Set([
   "capabilities",
   "tables",
   "tables-from-diggs",
+  "conformance-classes",
+  "conformance-new",
+  "conformance-reference",
+  "conformance-grade",
+  "conformance-verify",
 ]);
 // Kinds whose unnamed input pyDIGGS names itself: input.ags for AGS4, tables.zip for a
-// package, input.xml for the DIGGS file a package is made from.
-const OWN_DEFAULT_NAME = new Set(["convert", "ags4-check", "tables", "tables-from-diggs"]);
+// package, input.xml for the DIGGS file a package is made from, "submission" for a
+// conformance submission.
+const OWN_DEFAULT_NAME = new Set([
+  "convert",
+  "ags4-check",
+  "tables",
+  "tables-from-diggs",
+  "conformance-new",
+  "conformance-reference",
+  "conformance-grade",
+  "conformance-verify",
+]);
 
 function answer(loaded: Loaded, request: RequestMessage): ReplyMessage {
   const { id, type } = request;
-  // Each file of a comparison is held to the limit on its own, as on pyDIGGS's server.
+  // Each file of a comparison (or a challenge and its submission) is held to the limit on
+  // its own, as on pyDIGGS's server. pyDIGGS holds evidence to its own, smaller limit.
   const sizes = [request.data, request.newData].filter((data) => data !== undefined).map((data) => data.byteLength);
-  if (NEEDS_DOCUMENT.has(type) && Math.max(...sizes) > loaded.maxBytes) {
+  if (sizes.length > 0 && Math.max(...sizes) > loaded.maxBytes) {
     const problem: ServiceProblem = { code: "input-too-large", detail: `larger than ${loaded.maxBytes} bytes` };
     return { id, type: "error", message: `the document is larger than ${loaded.maxBytes} bytes`, problem };
   }
@@ -361,9 +424,10 @@ function answer(loaded: Loaded, request: RequestMessage): ReplyMessage {
   const parameters = request.parameters ? JSON.stringify(request.parameters) : "";
   const newBytes = request.newData instanceof ArrayBuffer ? new Uint8Array(request.newData) : undefined;
   const newName = typeof request.newName === "string" && request.newName !== "" ? request.newName : "input.xml";
+  const evidence = request.evidence instanceof ArrayBuffer ? new Uint8Array(request.evidence) : undefined;
   // A stop meant for an earlier request that finished first must not stop this one.
   if (loaded.interrupt) Atomics.store(loaded.interrupt, 0, 0);
-  const result = loaded.run(type, bytes, name, loaded.maxBytes, parameters, dictionary, newBytes, newName) as string;
+  const result = loaded.run(type, bytes, name, loaded.maxBytes, parameters, dictionary, newBytes, newName, evidence) as string;
   if (result.startsWith("D")) return { id, type: "result", document: JSON.parse(result.slice(1)) };
   const problem = JSON.parse(result.slice(1)) as ServiceProblem;
   return { id, type: "error", message: problem.detail || problem.code, problem };
@@ -392,7 +456,8 @@ export function createWorkerCore(options: WorkerCoreOptions): (message: unknown)
     const request = message as RequestMessage;
     if (typeof request.id !== "number") return;
     if (NEEDS_DOCUMENT.has(type) && !(request.data instanceof ArrayBuffer)) return;
-    if (type === "diff" && !(request.newData instanceof ArrayBuffer)) return;
+    if (NEEDS_SECOND.has(type) && !(request.newData instanceof ArrayBuffer)) return;
+    if (type === "conformance-verify" && !(request.evidence instanceof ArrayBuffer)) return;
     const ready = loading;
     queue = queue.then(async () => {
       try {

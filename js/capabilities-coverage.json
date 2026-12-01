@@ -12,14 +12,13 @@
     "tables.to-diggs": { "methods": ["tablesToDiggs"], "hybrid": true },
     "tables.from-diggs": { "methods": ["tablesFromDiggs"], "hybrid": true },
     "tables.check": { "methods": ["checkTables"], "hybrid": true },
-    "tables.round-trip": { "methods": ["tablesRoundTrip"], "hybrid": true }
+    "tables.round-trip": { "methods": ["tablesRoundTrip"], "hybrid": true },
+    "conformance.classes": { "methods": ["conformanceClasses"], "hybrid": false, "engines": "pyodide" },
+    "conformance.new": { "methods": ["conformanceNew"], "hybrid": false, "engines": "pyodide" },
+    "conformance.grade": { "methods": ["conformanceGrade"], "hybrid": false, "engines": "pyodide" },
+    "conformance.verify": { "methods": ["conformanceVerify"], "hybrid": false, "engines": "pyodide" }
   },
-  "planned": {
-    "conformance.classes": { "methods": ["conformanceClasses"], "engines": "pyodide", "why": "The suite's operations are in pyDIGGS's service layer from the release after 1.18.1; the client's methods follow in the client release that pins it. On the engines that run pyDIGGS only: a result is graded on the caller's own machine, so pyDIGGS has no HTTP route for it." },
-    "conformance.new": { "methods": ["conformanceNew"], "engines": "pyodide", "why": "The suite's operations are in pyDIGGS's service layer from the release after 1.18.1; the client's methods follow in the client release that pins it. On the engines that run pyDIGGS only: a result is graded on the caller's own machine, so pyDIGGS has no HTTP route for it." },
-    "conformance.grade": { "methods": ["conformanceGrade"], "engines": "pyodide", "why": "The suite's operations are in pyDIGGS's service layer from the release after 1.18.1; the client's methods follow in the client release that pins it. On the engines that run pyDIGGS only: a result is graded on the caller's own machine, so pyDIGGS has no HTTP route for it." },
-    "conformance.verify": { "methods": ["conformanceVerify"], "engines": "pyodide", "why": "The suite's operations are in pyDIGGS's service layer from the release after 1.18.1; the client's methods follow in the client release that pins it. On the engines that run pyDIGGS only: a result is graded on the caller's own machine, so pyDIGGS has no HTTP route for it." }
-  },
+  "planned": {},
   "not_offered": {
     "detect": "No HTTP route; validate and read detect the DIGGS version themselves and report it.",
     "ags4.read": "Returns Python AGS4 tables; in JavaScript, convert an AGS4 file to DIGGS and read that.",

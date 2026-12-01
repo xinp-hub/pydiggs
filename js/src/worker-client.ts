@@ -2,6 +2,13 @@
 // and PydiggsNode (a worker thread). It sends the configuration, tracks loading, queues
 // requests by id, and turns replies into resolved or rejected promises.
 
+import type {
+  ConformanceCatalogue,
+  ConformanceChallenge,
+  ConformanceFile,
+  ConformanceGradeResult,
+  ConformanceVerification,
+} from "./conformance.ts";
 import { PydiggsError } from "./errors.ts";
 import type { DiggsDiffDocument } from "./generated/diff.ts";
 import type { DiggsFindingsDocument } from "./generated/findings.ts";
@@ -200,6 +207,42 @@ export interface WorkerTablesOptions extends WorkerCallOptions {
   maxResultBytes?: number;
 }
 
+export interface ConformanceOptions extends WorkerCallOptions {
+  /**
+   * Seconds for reading, and again for validating, each file graded: more than 0, at
+   * most 86 400 (anything else is refused as `invalid-parameter`). A pairwise challenge
+   * spends it twice, since the other product's export is graded again when it is
+   * loaded. Default: the suite's, 120. The engine's `timeoutMs` is separate.
+   */
+  timeBudgetSeconds?: number;
+}
+
+export interface ConformanceSubmissionOptions extends ConformanceOptions {
+  /**
+   * The submission's file name, which the evidence records. Default: the `File`'s own
+   * name, else pyDIGGS's, `submission`.
+   */
+  name?: string;
+}
+
+/** What `conformanceNew` makes a challenge of (preview). */
+export interface ConformanceNewRequest {
+  /** The class, as `conformanceClasses()` lists it: `spt-export`, say. */
+  classId: string;
+  /** Your product's name, which the challenge and its evidence record. */
+  product: string;
+  /** Your product's version. */
+  version: string;
+  /** 1 to 64 letters, digits, `.`, `_` or `-`. Default: a random one. */
+  seed?: string;
+  /**
+   * For a pairwise import challenge: another product's passing evidence of an export
+   * class, and the DIGGS file that evidence graded. The challenge's ZIP then holds that
+   * file as `challenge.xml`.
+   */
+  fromExport?: { evidence: DocumentBytes; export: DocumentBytes };
+}
+
 export interface WorkerRulesOptions extends WorkerCallOptions {
   /** Only the rules of this step. */
   step?: RuleStep;
@@ -232,6 +275,16 @@ export class PydiggsWorkerError extends PydiggsError {
 }
 
 export type { ServiceProblem } from "./protocol.ts";
+export type {
+  ConformanceCatalogue,
+  ConformanceChallenge,
+  ConformanceClass,
+  ConformanceDirection,
+  ConformanceEvidence,
+  ConformanceFile,
+  ConformanceGradeResult,
+  ConformanceVerification,
+} from "./conformance.ts";
 
 interface Pending {
   resolve: (document: unknown) => void;
@@ -505,6 +558,79 @@ export class WorkerClient {
     return (await this.#document("tables-from-diggs", input, options, this.#resultLimit(options))) as TablesFromDiggsResult;
   }
 
+  /**
+   * The classes a conformance challenge can be made for, the suite's version and its
+   * statement of what a result shows, and what is not testable yet (preview). Needs
+   * pyDIGGS 1.19 or later.
+   */
+  conformanceClasses(options: WorkerCallOptions = {}): Promise<ConformanceCatalogue> {
+    return this.#send("conformance-classes", undefined, undefined, {}, options.signal) as Promise<ConformanceCatalogue>;
+  }
+
+  /**
+   * Makes a conformance challenge, as `pydiggs conformance new` does (preview):
+   * `conversionOutput(result)` gives its folder as a ZIP. With `fromExport` it is a
+   * pairwise import challenge, made from another product's graded export. A class,
+   * product, version or seed pyDIGGS cannot use is an error with `problem.code`
+   * "invalid-parameter". Needs pyDIGGS 1.19 or later.
+   */
+  async conformanceNew(request: ConformanceNewRequest, options: ConformanceOptions = {}): Promise<ConformanceChallenge> {
+    options.signal?.throwIfAborted();
+    if (this.#failure) throw this.#failure;
+    const parameters: RequestParameters = { ...this.#conformanceBudget(options) };
+    if (request.classId !== undefined) parameters.class_id = request.classId;
+    if (request.product !== undefined) parameters.product = request.product;
+    if (request.version !== undefined) parameters.version = request.version;
+    if (request.seed !== undefined) parameters.seed = request.seed;
+    let data: ArrayBuffer | undefined;
+    let evidence: ArrayBuffer | undefined;
+    if (request.fromExport !== undefined) {
+      this.#checkSize(request.fromExport.export);
+      [evidence, data] = await Promise.all([copyBytes(request.fromExport.evidence), copyBytes(request.fromExport.export)]);
+    }
+    return this.#send("conformance-new", undefined, data, parameters, options.signal, undefined, undefined, evidence) as Promise<ConformanceChallenge>;
+  }
+
+  /**
+   * pyDIGGS's own known-good DIGGS file for a challenge, a way to try the flow
+   * (preview). `challenge` is its `challenge.json` or its ZIP; a pairwise challenge is
+   * taken as the ZIP only. `conversionOutput(result)` gives the file. Needs pyDIGGS 1.19
+   * or later.
+   */
+  async conformanceReference(challenge: DocumentBytes, options: ConformanceOptions = {}): Promise<ConformanceFile> {
+    return (await this.#conformance("conformance-reference", challenge, undefined, undefined, options)) as ConformanceFile;
+  }
+
+  /**
+   * Grades a submission against a challenge, as `pydiggs conformance grade` does
+   * (preview). The class decides what the submission is: the DIGGS file your product
+   * exported, or the filled `answers.csv` of an import class. A file that fails, or is
+   * not DIGGS at all, is a result with `passed: false`, not an error. `challenge` is its
+   * `challenge.json` or its ZIP; a pairwise challenge is taken as the ZIP only. Needs
+   * pyDIGGS 1.19 or later.
+   */
+  async conformanceGrade(
+    challenge: DocumentBytes,
+    submission: DocumentBytes,
+    options: ConformanceSubmissionOptions = {},
+  ): Promise<ConformanceGradeResult> {
+    return (await this.#conformance("conformance-grade", challenge, submission, undefined, options)) as ConformanceGradeResult;
+  }
+
+  /**
+   * Grades a submission again and compares the result with its evidence, as
+   * `pydiggs conformance verify` does (preview): `reproduced` says whether grading again
+   * gives the evidence. Needs pyDIGGS 1.19 or later.
+   */
+  async conformanceVerify(
+    evidence: DocumentBytes,
+    challenge: DocumentBytes,
+    submission: DocumentBytes,
+    options: ConformanceSubmissionOptions = {},
+  ): Promise<ConformanceVerification> {
+    return (await this.#conformance("conformance-verify", challenge, submission, evidence, options)) as ConformanceVerification;
+  }
+
   /** What this pydiggs can do, as `/v1/capabilities` gives it. */
   capabilities(options: WorkerCallOptions = {}): Promise<Capabilities> {
     return this.#send("capabilities", undefined, undefined, {}, options.signal) as Promise<Capabilities>;
@@ -540,6 +666,41 @@ export class WorkerClient {
   terminate(): void {
     this.#fail("the pydiggs worker was terminated");
     void this.#worker.terminate();
+  }
+
+  // The challenge and the submission are held to the size limit each, as the two files
+  // of a comparison are; pyDIGGS holds the evidence to its own, smaller limit.
+  async #conformance(
+    type: RequestKind,
+    challenge: DocumentBytes,
+    submission: DocumentBytes | undefined,
+    evidence: DocumentBytes | undefined,
+    options: ConformanceSubmissionOptions,
+  ): Promise<unknown> {
+    options.signal?.throwIfAborted();
+    if (this.#failure) throw this.#failure;
+    const parameters = this.#conformanceBudget(options);
+    for (const input of [challenge, submission]) if (input !== undefined) this.#checkSize(input);
+    const [data, other, proof] = await Promise.all([
+      copyBytes(challenge),
+      submission === undefined ? undefined : copyBytes(submission),
+      evidence === undefined ? undefined : copyBytes(evidence),
+    ]);
+    const name = submission === undefined ? undefined : givenName(submission, options.name);
+    const second = other === undefined ? undefined : { name: "", data: other };
+    return this.#send(type, name, data, parameters, options.signal, undefined, second, proof);
+  }
+
+  // Checked here, in pyDIGGS's words, as validate's time budget is.
+  #conformanceBudget(options: ConformanceOptions): RequestParameters {
+    const budget = options.timeBudgetSeconds;
+    if (budget === undefined) return {};
+    if (typeof budget === "number" && budget > 0 && budget <= MAX_TIME_BUDGET_SECONDS) return { time_budget: budget };
+    throw this.#makeError("invalid parameters", {
+      code: "invalid-parameter",
+      detail: "invalid parameters",
+      errors: [{ parameter: "time_budget", problem: `must be a positive number of seconds, at most ${MAX_TIME_BUDGET_SECONDS}` }],
+    });
   }
 
   async #tables(operation: "to-diggs" | "check" | "round-trip", input: DocumentBytes, options: WorkerTablesOptions): Promise<unknown> {
@@ -597,6 +758,7 @@ export class WorkerClient {
     signal: AbortSignal | undefined,
     dictionary?: ArrayBuffer,
     other?: { name: string; data: ArrayBuffer },
+    evidence?: ArrayBuffer,
   ): Promise<unknown> {
     try {
       signal?.throwIfAborted();
@@ -610,9 +772,10 @@ export class WorkerClient {
     if (data !== undefined) message.data = data;
     if (dictionary !== undefined) message.dictionary = dictionary;
     if (other !== undefined) {
-      message.newName = other.name;
+      if (other.name !== "") message.newName = other.name;
       message.newData = other.data;
     }
+    if (evidence !== undefined) message.evidence = evidence;
     if (Object.keys(parameters).length > 0) message.parameters = parameters;
     return new Promise<unknown>((resolve, reject) => {
       const onAbort = (): void => {
@@ -630,7 +793,7 @@ export class WorkerClient {
         },
       });
       signal?.addEventListener("abort", onAbort, { once: true });
-      this.#worker.postMessage(message, [data, dictionary, other?.data].filter((buffer) => buffer !== undefined));
+      this.#worker.postMessage(message, [data, dictionary, other?.data, evidence].filter((buffer) => buffer !== undefined));
     });
   }
 
@@ -815,6 +978,50 @@ export class SupervisedWorker {
    */
   tablesFromDiggs(input: DocumentBytes, options: WorkerTablesOptions = {}): Promise<TablesFromDiggsResult> {
     return this.#run(options.signal, (client) => client.tablesFromDiggs(input, options));
+  }
+
+  /**
+   * The classes a conformance challenge can be made for, and the suite's statement of
+   * what a result shows (preview).
+   */
+  conformanceClasses(options: WorkerCallOptions = {}): Promise<ConformanceCatalogue> {
+    return this.#run(options.signal, (client) => client.conformanceClasses(options));
+  }
+
+  /**
+   * Makes a conformance challenge (preview): `conversionOutput(result)` gives its folder
+   * as a ZIP. With `fromExport`, a pairwise import challenge.
+   */
+  conformanceNew(request: ConformanceNewRequest, options: ConformanceOptions = {}): Promise<ConformanceChallenge> {
+    return this.#run(options.signal, (client) => client.conformanceNew(request, options));
+  }
+
+  /** pyDIGGS's own known-good DIGGS file for a challenge (preview). */
+  conformanceReference(challenge: DocumentBytes, options: ConformanceOptions = {}): Promise<ConformanceFile> {
+    return this.#run(options.signal, (client) => client.conformanceReference(challenge, options));
+  }
+
+  /**
+   * Grades a submission against a challenge (preview). A file that fails is a result
+   * with `passed: false`, not an error. The challenge and the submission run as one
+   * request, under one time limit.
+   */
+  conformanceGrade(
+    challenge: DocumentBytes,
+    submission: DocumentBytes,
+    options: ConformanceSubmissionOptions = {},
+  ): Promise<ConformanceGradeResult> {
+    return this.#run(options.signal, (client) => client.conformanceGrade(challenge, submission, options));
+  }
+
+  /** Grades a submission again and compares the result with its evidence (preview). */
+  conformanceVerify(
+    evidence: DocumentBytes,
+    challenge: DocumentBytes,
+    submission: DocumentBytes,
+    options: ConformanceSubmissionOptions = {},
+  ): Promise<ConformanceVerification> {
+    return this.#run(options.signal, (client) => client.conformanceVerify(evidence, challenge, submission, options));
   }
 
   /** What this pydiggs can do: its operations, their options and extras. */
