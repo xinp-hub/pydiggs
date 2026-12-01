@@ -570,9 +570,10 @@ The check is on whichever wheel gets installed. Given without `pydiggsWheelUrl`,
 default release from PyPI must match your sha256 as well as this package's own pin, so
 it loads only if you named that release's sha256. And when there is no wheel whose
 bytes the worker can check, loading fails instead of installing unchecked: that is a
-build of this package with no pinned wheel (`PYDIGGS_WHEEL` is `null` in the source
-between a pyDIGGS release and the client release that pins it), which installs
-pyDIGGS by version through micropip.
+build of this package with no pinned wheel (`PYDIGGS_WHEEL` is `null` only in a build
+from source without `js/pydiggs-wheel.json`), which installs pyDIGGS by version through
+micropip. A build always runs the release it pins, never a newer one that may not be on
+PyPI yet.
 
 **A Pyodide release other than the pinned one.** The worker checks Pyodide's loader
 (`pyodide.mjs`) against `PYODIDE_SRI`, the hash of release `PYODIDE_VERSION`, so a copy

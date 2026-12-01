@@ -4,8 +4,8 @@ import { test } from "node:test";
 import { PYDIGGS_WHEEL, PYODIDE_VERSION } from "../src/generated/pins.ts";
 import { CACHE_NAME, cachePydiggs, type ServiceWorkerScopeLike } from "../src/sw.ts";
 
-// A pyDIGGS release PR bumps PYDIGGS_VERSION before that release is on PyPI, so no
-// wheel is pinned (PYDIGGS_WHEEL is null) until scripts/follow-pydiggs.mjs pins it.
+// PYDIGGS_WHEEL is null only in a build with no js/pydiggs-wheel.json; the client
+// otherwise runs the pinned release, also while a pyDIGGS release PR is open.
 const UNPINNED = "no pyDIGGS wheel is pinned yet (scripts/follow-pydiggs.mjs pins it once the release is on PyPI)";
 
 // A service worker scope with an in-memory Cache API and a network that counts requests.
