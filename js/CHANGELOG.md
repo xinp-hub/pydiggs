@@ -8,6 +8,13 @@ matching pyDIGGS version number.
 
 ## [Unreleased]
 
+### Changed
+
+- **A build always runs the pyDIGGS release it pins.** `PYDIGGS_VERSION` is now the
+  release `js/pydiggs-wheel.json` pins, with its sha256 in `PYDIGGS_WHEEL`. While a
+  pyDIGGS release is under way and not yet on PyPI, a build from source stays on the
+  pinned release instead of asking micropip for the coming one with no wheel to check.
+
 ## [0.14.0] - 2026-11-30
 
 ### Added

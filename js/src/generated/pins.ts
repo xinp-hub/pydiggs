@@ -4,11 +4,11 @@
 export const PYODIDE_VERSION: string = "314.0.7";
 /** Subresource Integrity hash of that release's pyodide.mjs loader. */
 export const PYODIDE_SRI: string = "sha384-Lp79fMwxa4n2BLtugpUAoQMlbxIdg8iCUiP1r3h7nJLkQjwlXT1JzZTeHVL+f4Dg";
-/** The pydiggs release the worker installs from PyPI unless given a wheel URL. */
+/** The pydiggs release the worker installs from PyPI unless given a wheel URL: the pinned one. */
 export const PYDIGGS_VERSION: string = "1.19.0";
 /**
- * The published wheel of PYDIGGS_VERSION and its sha256, from PyPI; null until
- * js/pydiggs-wheel.json names that version (then micropip installs it by version).
+ * The published wheel of PYDIGGS_VERSION and its sha256, from js/pydiggs-wheel.json;
+ * null only in a build with no pin file (then micropip installs it by version).
  */
 export const PYDIGGS_WHEEL: { url: string; sha256: string } | null = { url: "https://files.pythonhosted.org/packages/52/d9/da5577ca05c1cfef753f2cd807f7fcd8a635f125d054b920dcaad802e9b5/pydiggs-1.19.0-py3-none-any.whl", sha256: "4c6ee020f1d222c5db7edb6e005720772840600ac25f5d8fa03bc4038aefabce" };
 /** Largest document the worker accepts, in bytes, unless configured lower. */

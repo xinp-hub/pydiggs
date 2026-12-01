@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-01
+
 ### Added
 
 - **Questions only the exporter's file answers, and `read-as-written` (preview).** An
@@ -25,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `not-run` when fewer than three facts differ ("the export does not differ from the
   suite's own file in what can be asked"). The round-trip matrix has a new cell value,
   `read-as-written`: as `read`, and the `source-file` stage passed. `read` keeps its
-  meaning, and a `read` cell's new `note` says whether the stage failed or was not run.
+  meaning, and a `read` cell of a 1.0-beta.4 result says in its new `note` whether the stage failed or was not run.
   `read-as-written` shows the answers came from this file; it does not show which software
   opened it. See [Test two products
   together](https://xinp-hub.github.io/pydiggs/latest/conformance/#test-two-products-together).
@@ -1958,7 +1960,8 @@ Stable release of the DIGGS 3.0 and packaging work first shipped as 1.0.0a1.
 ### Changed
 - License Apache-2.0; optional log output CLI control; docs updates.
 
-[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.19.0...HEAD
+[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.20.0...HEAD
+[1.20.0]: https://github.com/xinp-hub/pydiggs/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/xinp-hub/pydiggs/compare/v1.18.1...v1.19.0
 [1.18.1]: https://github.com/xinp-hub/pydiggs/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/xinp-hub/pydiggs/compare/v1.17.0...v1.18.0

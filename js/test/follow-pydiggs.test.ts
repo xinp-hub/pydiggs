@@ -10,9 +10,17 @@ const script = fileURLToPath(new URL("../scripts/follow-pydiggs.mjs", import.met
 const fakePypi = new URL("./fixtures/fake-pypi.mjs", import.meta.url).href;
 const pin = JSON.parse(readFileSync(new URL("../pydiggs-wheel.json", import.meta.url), "utf8"));
 const coverage = JSON.parse(readFileSync(new URL("../capabilities-coverage.json", import.meta.url), "utf8"));
-// A pyDIGGS release PR bumps PYDIGGS_VERSION before that release is on PyPI; until this
-// script pins it, the pin names the previous release and the steady-state tests do not apply.
-const BETWEEN = pin.version === PYDIGGS_VERSION ? false : `pydiggs-wheel.json pins ${pin.version}, the worker targets ${PYDIGGS_VERSION}`;
+// The release the example worker targets, which the script follows.
+const worker = readFileSync(new URL("../../examples/browser-worker/worker.mjs", import.meta.url), "utf8");
+const TARGET = /^const PYDIGGS_VERSION = "([0-9A-Za-z.+-]+)";/m.exec(worker)![1];
+// A pyDIGGS release PR bumps the worker's PYDIGGS_VERSION before that release is on PyPI;
+// until this script pins it, the pin names the previous release and the steady-state
+// tests do not apply.
+const BETWEEN = pin.version === TARGET ? false : `pydiggs-wheel.json pins ${pin.version}, the worker targets ${TARGET}`;
+
+test("the client runs the pinned release, also while the worker targets a newer one", () => {
+  assert.equal(PYDIGGS_VERSION, pin.version);
+});
 
 function run(args: string[], answers: Record<string, unknown>) {
   const result = spawnSync(process.execPath, ["--import", fakePypi, script, ...args], {
@@ -60,13 +68,13 @@ test("pinning the release already pinned changes nothing", { skip: BETWEEN }, ()
 
 test("a wheel that is not on files.pythonhosted.org, or is yanked, is refused", () => {
   const elsewhere = run([], {
-    [`https://pypi.org/pypi/pydiggs/${PYDIGGS_VERSION}/json`]: release(PYDIGGS_VERSION, {
-      url: `https://evil.test/pydiggs-${PYDIGGS_VERSION}-py3-none-any.whl`,
+    [`https://pypi.org/pypi/pydiggs/${TARGET}/json`]: release(TARGET, {
+      url: `https://evil.test/pydiggs-${TARGET}-py3-none-any.whl`,
     }),
   });
   assert.notEqual(elsewhere.status, 0);
   assert.match(elsewhere.err, /unexpected wheel URL/);
-  const yanked = run([], { [`https://pypi.org/pypi/pydiggs/${PYDIGGS_VERSION}/json`]: release(PYDIGGS_VERSION, { yanked: true }) });
+  const yanked = run([], { [`https://pypi.org/pypi/pydiggs/${TARGET}/json`]: release(TARGET, { yanked: true }) });
   assert.notEqual(yanked.status, 0);
   assert.match(yanked.err, /yanked/);
   assert.deepEqual(JSON.parse(readFileSync(new URL("../pydiggs-wheel.json", import.meta.url), "utf8")), pin, "nothing was written");
