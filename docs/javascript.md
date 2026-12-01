@@ -173,6 +173,13 @@ worker that fails to load all fall back to your own server, with no Python anywh
 Use the [Python server](http-api.md) or the [container](container.md) where you want
 pyDIGGS's process pool, its own limits and logging, or documents above 256 MiB.
 
+## Testing DIGGS support
+
+`PydiggsBrowser`, `PydiggsNode` and `PydiggsPool` also run the
+[conformance suite](conformance.md#in-javascript) (preview): make a challenge, grade what
+your product wrote, and verify evidence, with nothing uploaded and no Python installed.
+`PydiggsHttpClient` and `PydiggsHybrid` do not: pyDIGGS has no HTTP route for it.
+
 ## Types only
 
 ```ts

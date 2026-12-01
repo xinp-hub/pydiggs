@@ -20,6 +20,10 @@
 //   - the tables profile: an official DIGGS 3.0 example becomes the package CPython's
 //     service layer makes, and that package becomes the DIGGS file pyDIGGS's Python API
 //     writes, each output checked against its sha256; a file that is not a ZIP is refused;
+//   - the conformance suite: a challenge made, its reference file, that file graded and
+//     verified, then a pairwise challenge made from that export and graded and verified
+//     from its ZIP, each answer equal to CPython's service layer; a pairwise challenge.json
+//     sent without its ZIP is refused;
 //   - writing SIGINT to the interrupt buffer stops a long validation with "cancelled",
 //     and the same worker answers the next request.
 // Only the Web Worker shell (js/src/browser-worker.ts: the integrity-checked fetch of
@@ -165,6 +169,36 @@ service.push([
   `service-tables-to-diggs:${TABLES_ZIP}`,
   send({ type: "tables", name: TABLES_ZIP, data: arrayBuffer(goldenPackage), parameters: { operation: "to-diggs" } }),
 ]);
+// pyDIGGS 1.19: the conformance suite. Each file sent is the one CPython's service layer
+// made (cases.conformance_cases), so each answer must be CPython's, byte for byte.
+const golden = (key) => JSON.parse(goldens[key]);
+const output = (key) => arrayBuffer(Buffer.from(golden(key).output_base64, "base64"));
+const evidenceOf = (key) => arrayBuffer(Buffer.from(golden(key).evidence_json, "utf8"));
+const answersCsv = () => arrayBuffer(Buffer.from(goldens["conformance:answers-pairwise"], "utf8"));
+const CONFORMANCE = { class_id: "spt-export", product: "Smoke", version: "1", seed: "pyodide" };
+service.push(["conformance:classes", send({ type: "conformance-classes" })]);
+service.push(["conformance:new", send({ type: "conformance-new", parameters: CONFORMANCE })]);
+service.push(["conformance:reference", send({ type: "conformance-reference", data: output("conformance:new") })]);
+const reference = () => ({ name: "reference.xml", data: output("conformance:new"), newData: output("conformance:reference") });
+service.push(["conformance:grade", send({ type: "conformance-grade", ...reference() })]);
+service.push(["conformance:verify", send({ type: "conformance-verify", ...reference(), evidence: evidenceOf("conformance:grade") })]);
+service.push([
+  "conformance:new-pairwise",
+  send({
+    type: "conformance-new",
+    parameters: { ...CONFORMANCE, class_id: "spt-import" },
+    data: output("conformance:reference"),
+    evidence: evidenceOf("conformance:grade"),
+  }),
+]);
+const pairwise = () => ({ name: "answers.csv", data: output("conformance:new-pairwise"), newData: answersCsv() });
+service.push(["conformance:grade-pairwise", send({ type: "conformance-grade", ...pairwise() })]);
+service.push([
+  "conformance:verify-pairwise",
+  send({ type: "conformance-verify", ...pairwise(), evidence: evidenceOf("conformance:grade-pairwise") }),
+]);
+const bareManifest = arrayBuffer(Buffer.from(golden("conformance:new-pairwise").manifest, "utf8"));
+const pairwiseWithoutZip = send({ type: "conformance-grade", data: bareManifest, newData: answersCsv() });
 const notZip = send({ type: "tables", data: arrayBuffer(Buffer.from("not a zip")), parameters: { operation: "check" } });
 const capabilitiesId = send({ type: "capabilities" });
 const notAgs4 = send({ type: "convert", name: "x.ags", data: fixture(FIXTURES[0]), parameters: { to: "diggs" } });
@@ -260,6 +294,15 @@ const refusedZip = answers.get(notZip);
 assert.equal(refusedZip.type, "error");
 assert.deepEqual([refusedZip.problem.code, refusedZip.problem.kind], ["invalid-document", "not-zip"]);
 console.log("ok  a tables package that is not a ZIP: invalid-document, not-zip");
+// The conformance suite: the files decode against their sha256, and the reference passes.
+const challengeZip = await conversionOutput(answers.get(service.find(([golden]) => golden === "conformance:new")[1]).document);
+assert.equal(challengeZip.byteLength, Buffer.from(golden("conformance:new").output_base64, "base64").byteLength);
+assert.equal(answers.get(service.find(([golden]) => golden === "conformance:grade")[1]).document.passed, true);
+console.log(`ok  conformance: a ${challengeZip.byteLength}-byte challenge ZIP; pyDIGGS's reference file passes, and verifies`);
+const refusedPairwise = answers.get(pairwiseWithoutZip);
+assert.equal(refusedPairwise.type, "error");
+assert.deepEqual([refusedPairwise.problem.code, refusedPairwise.problem.kind], ["invalid-document", "source-export"]);
+console.log("ok  a pairwise challenge.json without its ZIP: invalid-document, source-export");
 // Capabilities: the core operations (extras differ between CPython and Pyodide).
 const capabilities = answers.get(capabilitiesId);
 assert.equal(capabilities.type, "result", capabilities.message);

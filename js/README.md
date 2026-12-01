@@ -314,6 +314,64 @@ const zip = await conversionOutput(back);                // the package ZIP, rea
 - **Every string in a result comes from the files:** write it with `textContent`.
 - The profile is a preview: its tables and columns may change in a minor pyDIGGS release.
 
+## Conformance (preview)
+
+pyDIGGS's [conformance suite](https://xinp-hub.github.io/pydiggs/conformance/) tests how
+a piece of software reads and writes DIGGS 3: make a challenge, give it to your product,
+and grade what comes back. Five methods run it on the engines that run pyDIGGS itself
+(`PydiggsBrowser`, `PydiggsNode` and `PydiggsPool`), so a web app or a Node script can
+test DIGGS support with no Python installed. Files are given as bytes (a `Blob` or
+`File`, an `ArrayBuffer` or a typed array):
+
+| Method | Sends | Resolves with |
+|---|---|---|
+| `conformanceClasses()` | nothing | `ConformanceCatalogue`: the classes, the suite's version, its `statement` of what a result shows, and what is not testable yet |
+| `conformanceNew({ classId, product, version, seed?, fromExport? })` | for a pairwise challenge, another product's evidence and export | `ConformanceChallenge`: the challenge's folder as a ZIP (base64), with its manifest and README |
+| `conformanceReference(challenge)` | the challenge | `ConformanceFile`: pyDIGGS's own known-good DIGGS file for it, to try the flow |
+| `conformanceGrade(challenge, submission)` | the challenge and your product's DIGGS file, or the filled `answers.csv` of an import class | `ConformanceGradeResult`: `passed`, the `evidence`, the exact `evidence_json` to save, and `report_html` |
+| `conformanceVerify(evidence, challenge, submission)` | the evidence, the challenge and the submission | `ConformanceVerification`: whether grading again gives the evidence (`reproduced`), and what differs |
+
+```ts
+import { conversionOutput, PydiggsBrowser } from "@pydiggs/client/browser";
+
+const pydiggs = new PydiggsBrowser();
+const challenge = await pydiggs.conformanceNew({ classId: "spt-export", product: "MyLog", version: "4.2.1" });
+const zip = await conversionOutput(challenge);           // the challenge folder, sha256-checked
+// ... your product reads the challenge's tables and writes a DIGGS file ...
+const graded = await pydiggs.conformanceGrade(zip, exportFile, { name: exportFile.name });
+status.textContent = graded.passed ? "passed" : "failed";
+save(new Blob([graded.evidence_json], { type: "application/json" }), "evidence.json");
+```
+
+- **Nothing is uploaded.** The files are graded on the caller's own machine, by the
+  pyDIGGS the engine runs. pyDIGGS has no HTTP route for the suite, so
+  `PydiggsHttpClient` and `PydiggsHybrid` have no conformance methods.
+- **A result is self-tested.** The evidence says so (`tier`), and the catalogue's
+  `statement` says what a result does and does not show: show it with any result, and
+  add no mark or wording of your own.
+- **The challenge** is its `challenge.json` or its ZIP, as `conformanceNew` gives it. A
+  pairwise challenge (made with `fromExport`) holds the other product's file, so it is
+  taken as the ZIP only; its `challenge.json` alone is refused with `problem.kind`
+  `source-export`. pyDIGGS reads the ZIP in memory: at most 200 files, a
+  `challenge.json` of at most 64 KiB, evidence of at most 8 MiB.
+- **A file that fails** is a result with `passed: false`, not an error. A challenge
+  pyDIGGS cannot use is an error with `problem.code` `invalid-document` and a `kind`
+  (`not-a-challenge`, `suite-version`, `source-export`, `not-evidence` or
+  `not-answers`); a class, product, version or seed it cannot use is
+  `invalid-parameter`.
+- **`timeBudgetSeconds`** (default 120) is for reading, and again for validating, each
+  file graded; a pairwise challenge spends it twice. `name` is the submission's file
+  name, which the evidence records (default: the `File`'s own name, else `submission`).
+  Each file is held to the engine's `maxBytes`.
+- **`report_html` is a page to save and open**, not markup to put into yours; every
+  other string comes from the files: write it with `textContent`.
+- They need pyDIGGS 1.19 or later; an engine running an older pyDIGGS refuses them with
+  `code: "internal"` ("too old for conformance"). The `PoolEngine` methods are optional,
+  as `diff` is.
+- The suite is a preview (`1.0-beta`): the methods' names, options and result members
+  may change in any minor release of this package, each change in the changelog. The
+  evidence is whatever the pinned pyDIGGS writes.
+
 ## Hybrid
 
 `PydiggsHybrid` puts the browser and the HTTP client behind one `validate` and one
