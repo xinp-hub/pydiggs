@@ -225,7 +225,9 @@ def asked(dataset: Dataset, exported: bytes, ids: Iterable[str]) -> tuple[Questi
 
     A challenge records which facts it asks (:func:`drawn` chose them when it was made),
     so a later release that reads files differently asks the same ones and never draws
-    again. None when ``exported`` no longer gives one of them: the stage is then not run.
+    again. None when ``exported`` no longer gives one of them, or when the suite's own
+    file answers one of them as ``exported`` does (only such a fact can be drawn, so the
+    record was not drawn): the stage is then not run.
 
     Examples:
         >>> from pydiggs.conformance import _challenge, _catalogue
@@ -240,9 +242,12 @@ def asked(dataset: Dataset, exported: bytes, ids: Iterable[str]) -> tuple[Questi
     wanted = list(ids)
     if not wanted:
         return ()
-    model = _read(exported)
-    found = candidates(model, _names(dataset)) if model is not None else {}
-    if any(cid not in found for cid in wanted):
+    names = _names(dataset)
+    model, ours_model = _read(exported), _read(_registry.reference_xml(dataset))
+    if model is None or ours_model is None:
+        return None
+    found, ours = candidates(model, names), candidates(ours_model, names)
+    if any(cid not in found or not _differs(found[cid], ours.get(cid)) for cid in wanted):
         return None
     return tuple(replace(found[cid], id=f"file.{n}") for n, cid in enumerate(wanted, start=1))
 

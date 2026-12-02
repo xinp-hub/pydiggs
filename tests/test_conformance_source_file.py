@@ -401,6 +401,15 @@ def _rewrite_manifest(folder: Path, manifest: dict[str, object]) -> None:
     (folder / "challenge.json").write_bytes(text.encode("utf-8"))
 
 
+def _id_without_record(challenge: conformance.Challenge) -> str:
+    """The identity as pyDIGGS 1.20.0 worked it out, before ``source_file`` existed."""
+    manifest = challenge.manifest
+    identity = {key: manifest[key] for key in _challenge.IDENTITY_KEYS}
+    identity["source_export"] = manifest["source_export"]
+    text = json.dumps(identity, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def test_the_challenge_records_which_facts_it_asks() -> None:
     export = _export()
     pair = _pair(export, _rewritten(export.reference(), "a-", "mm"))
@@ -444,7 +453,8 @@ def test_a_recorded_choice_is_asked_without_drawing_again(
     _rewrite_manifest(folder, manifest)
     reordered = conformance.load(folder)
     assert reordered.source_file == tuple(reversed(pair.source_file or ()))
-    assert reordered.id == pair.id  # which facts are asked is not part of the identity
+    # Which facts are asked, and in what order, is part of the identity.
+    assert reordered.id != pair.id
 
 
 def test_a_challenge_made_before_the_record_draws_again(tmp_path: Path) -> None:
@@ -458,7 +468,7 @@ def test_a_challenge_made_before_the_record_draws_again(tmp_path: Path) -> None:
     assert loaded.source_file == pair.source_file
     # Rebuilt as that release wrote it, so its challenge.sha256 is unchanged.
     assert loaded.files["challenge.json"] == (folder / "challenge.json").read_bytes()
-    assert loaded.id == pair.id
+    assert loaded.id == _id_without_record(pair)
     answers = json.dumps({**_seed_answers(pair), **_file_answers(pair)}).encode()
     (folder / "answers.json").write_bytes(answers)
     evidence = conformance.grade(folder, folder / "answers.json").to_dict()
@@ -505,6 +515,46 @@ def test_a_recorded_fact_the_file_does_not_give_is_not_run(tmp_path: Path) -> No
     folder = pair.write(tmp_path / "pair")
     manifest = _manifest(folder)
     manifest["source_file"] = ["gml-id/x", "gml-id/y", "gml-id/z"]
+    _rewrite_manifest(folder, manifest)
+    loaded = conformance.load(folder)
+    assert "file." not in loaded.files["answers.csv"].decode()
+    stage = _grade(loaded, _seed_answers(loaded)).stage("source-file")
+    assert (stage.status, stage.passed, stage.total) == ("not-run", 0, 0)
+
+
+@pytest.mark.parametrize("edit", ["emptied", "reordered"])
+def test_an_edited_record_is_another_challenge(tmp_path: Path, edit: str) -> None:
+    export = _export()
+    pair = _pair(export, _rewritten(export.reference(), "a-", "mm"))
+    assert pair.id != _id_without_record(pair)
+    folder = pair.write(tmp_path / "pair")
+    answers = json.dumps({**_seed_answers(pair), **_file_answers(pair)}).encode()
+    (folder / "answers.json").write_bytes(answers)
+    evidence = conformance.grade(folder, folder / "answers.json").to_dict()
+    manifest = _manifest(folder)
+    record = list(pair.source_file or ())
+    manifest["source_file"] = [] if edit == "emptied" else list(reversed(record))
+    _rewrite_manifest(folder, manifest)
+    edited = conformance.load(folder)
+    assert edited.id != pair.id
+    # Evidence graded with the record as made does not verify against the edited one.
+    assert not conformance.verify(evidence, folder, folder / "answers.json").ok
+
+
+def test_a_recorded_fact_the_suites_own_file_answers_alike_is_not_run(tmp_path: Path) -> None:
+    export = _export()
+    xml = _rewritten(export.reference(), "a-")  # its own ids, the suite's own units
+    pair = _pair(export, xml)
+    names = _source_file._names(pair.dataset())
+    theirs = _source_file.candidates(pydiggs.read_bytes(xml), names)
+    ours = _source_file.candidates(pydiggs.read_bytes(export.reference()), names)
+    alike = [cid for cid, q in theirs.items() if not _source_file._differs(q, ours.get(cid))]
+    assert alike, "the rewritten export keeps some facts as the suite's own file has them"
+    record = list(pair.source_file or ())
+    assert len(record) >= 3
+    folder = pair.write(tmp_path / "pair")
+    manifest = _manifest(folder)
+    manifest["source_file"] = [alike[0], *record[1:]]
     _rewrite_manifest(folder, manifest)
     loaded = conformance.load(folder)
     assert "file." not in loaded.files["answers.csv"].decode()

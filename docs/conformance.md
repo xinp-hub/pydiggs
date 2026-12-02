@@ -406,8 +406,9 @@ A's export and B's product name and version: the same challenge always asks the 
 questions, so `verify` reproduces them. `challenge.json` records which facts were drawn,
 as `source_file`: ids such as `depth-unit/BH-1`, which name a location and what is asked
 about it, never the answer. So a later pyDIGGS release that reads files differently
-still asks the same questions; one that cannot find a recorded fact in the file reports
-the stage `not-run` rather than ask another. A challenge made by pyDIGGS 1.20.0, which
+still asks the same questions; one that cannot find a recorded fact in the file, or
+finds the suite's own file answering it alike, reports the stage `not-run` rather than
+ask another. A challenge made by pyDIGGS 1.20.0, which
 has no such record, has its facts drawn again. With fewer than three such facts (an export
 written by pyDIGGS's own converter, say) nothing is asked and the stage is `not-run`:
 "the export does not differ from the suite's own file in what can be asked".
@@ -461,11 +462,14 @@ to the result:
   `source_export` names. Nothing short of that is detected by `verify` alone: a
   hand-written challenge whose file really is a correct export of its seed, and which
   names an exporter that never ran the suite, loads and verifies. It decides no cell.
-- **Which `file.` questions are asked** (`source_file`) is not part of the challenge's
-  identity: whoever writes `challenge.json` can choose among the facts of the file, as
-  they can already draw others by naming another product version. A recorded fact must
-  be one the file gives, and the record holds none, or three to five distinct facts, or
-  the challenge is refused. The stage is advisory and decides no verdict.
+- **Which `file.` questions are asked** (`source_file`) is part of the challenge's
+  identity, in its order. Emptying the record, or choosing other facts, makes another
+  challenge: evidence graded with the record as made is reported (`challenge` differs),
+  as for `source_export`, unless the identity is worked out again too. A recorded fact
+  must be one the file gives and the suite's own file answers differently, or the stage
+  is `not-run`; the record holds none, or three to five distinct facts, or the challenge
+  is refused. A challenge made by 1.20.0 records nothing, so its identity is unchanged.
+  The stage is advisory and decides no verdict.
 
 To let someone verify the result, give them the whole challenge folder, with
 `challenge.xml`.
@@ -639,8 +643,8 @@ submission, every stage, and the verdict. It holds no time and no machine detail
 
 The challenge has two names. `challenge.id` is its identity: a SHA-256 of what defines it
 (suite version, class, DIGGS version, seed, token and product, as canonical JSON; and the
-`source_export` of a [pairwise challenge](#test-two-products-together)), the
-same in every pyDIGGS release. `challenge.sha256` is the digest of `challenge.json` as
+`source_export` and `source_file` of a [pairwise challenge](#test-two-products-together)),
+the same in every pyDIGGS release. `challenge.sha256` is the digest of `challenge.json` as
 written, which lists the digests of the challenge's files; some of those files are
 written by pyDIGGS itself (the DIGGS file of an import challenge, the tables of an export
 challenge), so another release may write them, and that digest, differently.
