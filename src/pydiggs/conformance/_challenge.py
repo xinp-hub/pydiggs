@@ -158,7 +158,9 @@ class Challenge:
     derived from the seed and appears in the project's name, so a submission can be tied
     to its challenge by reading it. ``suite_version`` is the suite that made the
     challenge and grades it. ``source_export`` is None, except for an import challenge
-    made from another product's export (:class:`SourceExport`).
+    made from another product's export (:class:`SourceExport`). ``source_file`` names the
+    facts of that export its ``file.`` questions ask, in order (none when the stage is not
+    run); it is None when the challenge asks no ``file.`` questions.
     """
 
     info: ClassInfo
@@ -169,6 +171,7 @@ class Challenge:
     files: Mapping[str, bytes]
     suite_version: str = SUITE_VERSION
     source_export: SourceExport | None = None
+    source_file: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.files, MappingProxyType):
@@ -614,22 +617,37 @@ def _make(
     *,
     source: SourceExport | None = None,
     exported: bytes | None = None,
+    source_file: tuple[str, ...] | None = None,
+    record_source_file: bool = True,
 ) -> Challenge:
-    """The challenge of ``seed`` as ``suite`` makes it; ``exported`` is ``source``'s file."""
+    """The challenge of ``seed`` as ``suite`` makes it; ``exported`` is ``source``'s file.
+
+    ``source_file`` is the record of a loaded challenge: the facts its ``file.`` questions
+    ask. Without it they are drawn, and recorded in the manifest unless
+    ``record_source_file`` is false (a challenge made before the record existed).
+    """
     info = as_of(info, suite)
     stream = _stream(info, seed, suite)
     token = _token(info, seed, suite)
     dataset = _registry.build(info.scenario, stream, token)
     # A pairwise import challenge of a suite that asks about the file as written gets the
-    # questions only that file answers; the key is never stored, grading works it out
-    # again from challenge.xml.
+    # questions only that file answers. The manifest records which facts they ask, never
+    # their answers: grading works those out again from challenge.xml.
     asked_file: tuple[_facts.Question, ...] = ()
     if exported is not None and asks_the_file(suite):
-        from pydiggs.conformance import _source_file  # noqa: PLC0415  # reads the export
+        from pydiggs.conformance import _source_file as file_stage  # noqa: PLC0415
 
-        asked_file = _source_file.questions(
-            dataset, exported, suite=suite, product=(product_name, product_version)
-        )
+        if source_file is None:
+            drawn = file_stage.drawn(
+                dataset, exported, suite=suite, product=(product_name, product_version)
+            )
+            source_file = tuple(cid for cid, _question in drawn)
+            asked_file = tuple(question for _cid, question in drawn)
+        else:
+            record_source_file = True
+            asked_file = file_stage.asked(dataset, exported, source_file) or ()
+    else:
+        source_file = None
     files: dict[str, bytes] = {
         "README.md": _readme(
             info,
@@ -670,13 +688,17 @@ def _make(
     }
     if source is not None:
         manifest["source_export"] = source.to_dict()
+    if source_file is not None and record_source_file:
+        manifest["source_file"] = list(source_file)
     manifest["files"] = {
         name: hashlib.sha256(data).hexdigest() for name, data in sorted(files.items())
     }
     files[MANIFEST_NAME] = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode(
         "utf-8"
     )
-    return Challenge(info, seed, token, product_name, product_version, files, suite, source)
+    return Challenge(
+        info, seed, token, product_name, product_version, files, suite, source, source_file
+    )
 
 
 def read_plain_file(path: Path, max_bytes: int, what: str) -> bytes:
@@ -789,6 +811,22 @@ def _source_file(
     return data
 
 
+def _loaded_source_file(manifest: dict[str, Any], suite: str) -> tuple[str, ...] | None:
+    """The ``source_file`` record of a manifest, checked; None when it has none.
+
+    Raises:
+        ValueError: The record is malformed, or in a challenge that asks no ``file.``
+            questions.
+    """
+    if "source_file" not in manifest:
+        return None
+    if "source_export" not in manifest or not asks_the_file(suite):
+        raise ValueError("source_file is only in a pairwise import challenge of suite 1.0-beta.4+")
+    from pydiggs.conformance import _source_file as file_stage  # noqa: PLC0415
+
+    return file_stage.recorded(manifest["source_file"])
+
+
 def load(
     source: str | os.PathLike[str] | Challenge,
     *,
@@ -850,6 +888,7 @@ def load(
             raise DocumentError("not-a-challenge", f"the seed in {path} is not a seed")
         record: SourceExport | None = None
         exported: bytes | None = None
+        asked_file = _loaded_source_file(manifest, suite)
         if "source_export" in manifest:
             record = _loaded_source(manifest, info, path)
             exported = _source_file(
@@ -863,6 +902,8 @@ def load(
             suite,
             source=record,
             exported=exported,
+            source_file=asked_file,
+            record_source_file=False,
         )
         if manifest.get("token") != rebuilt.token:
             raise DocumentError(

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **A pairwise challenge records which `file.` questions it asks (preview).**
+  `challenge.json` of an import challenge made from another product's export now lists
+  the facts its `file.` questions ask as `source_file` (ids such as `depth-unit/BH-1`,
+  never their answers; an empty list when the `source-file` stage is not run), and
+  `grade` and `verify` ask exactly those. A later pyDIGGS release that reads files
+  differently therefore asks the same questions, and a recorded fact it cannot find in
+  the file makes the stage `not-run` instead of drawing another. A challenge made by
+  1.20.0 has no record and is drawn again, as before; its `challenge.sha256` and
+  `challenge.id` are unchanged. A malformed `source_file`, or one in a challenge that
+  asks no `file.` questions, is refused.
+
 ## [1.20.0] - 2026-12-01
 
 ### Added

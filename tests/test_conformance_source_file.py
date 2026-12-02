@@ -27,6 +27,7 @@ from pydiggs import conformance
 from pydiggs.conformance import _challenge, _matrix, _registry, _source_file
 from pydiggs.conformance._facts import Question
 from pydiggs.conformance._grade import _judge
+from pydiggs.errors import DocumentError
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGED = ROOT / "src" / "pydiggs" / "conformance"
@@ -244,7 +245,13 @@ def test_nothing_of_the_key_is_stored() -> None:
     plain = _challenge._make(
         pair.info, "Viewer", "7", pair.seed, pair.suite_version, source=pair.source_export
     )
-    assert set(json.loads(manifest)) == set(json.loads(plain.files["challenge.json"]))
+    # The manifest adds only the record of which facts are asked: ids, never answers.
+    keys = set(json.loads(plain.files["challenge.json"])) | {"source_file"}
+    assert set(json.loads(manifest)) == keys
+    for cid in json.loads(manifest)["source_file"]:
+        assert cid in _source_file.candidates(
+            pydiggs.read_bytes(pair.files["challenge.xml"]), _source_file._names(pair.dataset())
+        )
 
 
 @settings(max_examples=6, deadline=None, suppress_health_check=[HealthCheck.too_slow])
@@ -380,3 +387,126 @@ def test_a_plain_import_challenge_has_no_source_file_stage() -> None:
     result = _grade(plain, _seed_answers(plain))
     assert [s.id for s in result.stages] == ["core", "values", "robustness"]
     assert "file." not in plain.files["answers.csv"].decode()
+
+
+# --- the record of which facts are asked -----------------------------------------------
+
+
+def _manifest(folder: Path) -> dict[str, object]:
+    return dict(json.loads((folder / "challenge.json").read_bytes()))
+
+
+def _rewrite_manifest(folder: Path, manifest: dict[str, object]) -> None:
+    text = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+    (folder / "challenge.json").write_bytes(text.encode("utf-8"))
+
+
+def test_the_challenge_records_which_facts_it_asks() -> None:
+    export = _export()
+    pair = _pair(export, _rewritten(export.reference(), "a-", "mm"))
+    drawn = _source_file.drawn(
+        pair.dataset(),
+        pair.files["challenge.xml"],
+        suite=pair.suite_version,
+        product=(pair.product_name, pair.product_version),
+    )
+    assert pair.source_file == tuple(cid for cid, _q in drawn)
+    assert pair.manifest["source_file"] == list(pair.source_file)
+    # Nothing to ask is recorded too, so a later release cannot start asking.
+    same = _pair(export, export.reference())
+    assert (same.source_file, same.manifest["source_file"]) == ((), [])
+    plain = conformance.new("spt-import", product="Viewer", version="7", seed="demo")
+    assert plain.source_file is None and "source_file" not in plain.manifest
+
+
+def test_a_recorded_choice_is_asked_without_drawing_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    export = _export()
+    pair = _pair(export, _rewritten(export.reference(), "a-", "mm"))
+    folder = pair.write(tmp_path / "pair")
+    right = {**_seed_answers(pair), **_file_answers(pair)}
+
+    def no_draw(*_args: object, **_kwargs: object) -> list[tuple[str, Question]]:
+        raise AssertionError("a challenge that records its facts is not drawn again")
+
+    # A release that reads the file differently would draw differently; the record wins.
+    monkeypatch.setattr(_source_file, "drawn", no_draw)
+    loaded = conformance.load(folder)
+    assert loaded.source_file == pair.source_file
+    assert loaded.files["challenge.json"] == pair.files["challenge.json"]
+    assert loaded.files["answers.csv"] == pair.files["answers.csv"]
+    stage = _grade(loaded, right).stage("source-file")
+    assert (stage.status, stage.passed) == ("pass", len(pair.source_file or ()))
+    # The record decides the order too: file.1 is whatever it names first.
+    manifest = _manifest(folder)
+    manifest["source_file"] = list(reversed(pair.source_file or ()))
+    _rewrite_manifest(folder, manifest)
+    reordered = conformance.load(folder)
+    assert reordered.source_file == tuple(reversed(pair.source_file or ()))
+    assert reordered.id == pair.id  # which facts are asked is not part of the identity
+
+
+def test_a_challenge_made_before_the_record_draws_again(tmp_path: Path) -> None:
+    export = _export()
+    pair = _pair(export, _rewritten(export.reference(), "a-", "mm"))
+    folder = pair.write(tmp_path / "pair")
+    manifest = _manifest(folder)
+    del manifest["source_file"]  # as pyDIGGS 1.20.0 wrote it
+    _rewrite_manifest(folder, manifest)
+    loaded = conformance.load(folder)
+    assert loaded.source_file == pair.source_file
+    # Rebuilt as that release wrote it, so its challenge.sha256 is unchanged.
+    assert loaded.files["challenge.json"] == (folder / "challenge.json").read_bytes()
+    assert loaded.id == pair.id
+    answers = json.dumps({**_seed_answers(pair), **_file_answers(pair)}).encode()
+    (folder / "answers.json").write_bytes(answers)
+    evidence = conformance.grade(folder, folder / "answers.json").to_dict()
+    assert evidence["stages"][-1]["status"] == "pass"
+    assert conformance.verify(evidence, folder, folder / "answers.json").ok
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        "file.1",
+        [1, 2, 3],
+        ["gml-id/a", "gml-id/a", "gml-id/b"],
+        ["gml-id/a", "gml-id/b"],
+        [f"gml-id/{n}" for n in range(6)],
+        ["", "gml-id/a", "gml-id/b"],
+    ],
+)
+def test_a_malformed_record_is_refused(tmp_path: Path, record: object) -> None:
+    export = _export()
+    folder = _pair(export, _rewritten(export.reference(), "a-", "mm")).write(tmp_path / "p")
+    manifest = _manifest(folder)
+    manifest["source_file"] = record
+    _rewrite_manifest(folder, manifest)
+    with pytest.raises(DocumentError, match="source_file") as caught:
+        conformance.load(folder)
+    assert caught.value.kind == "not-a-challenge"
+
+
+def test_a_record_in_a_challenge_that_asks_no_file_questions_is_refused(tmp_path: Path) -> None:
+    folder = conformance.new("spt-import", product="V", version="7", seed="demo").write(
+        tmp_path / "plain"
+    )
+    manifest = _manifest(folder)
+    manifest["source_file"] = []
+    _rewrite_manifest(folder, manifest)
+    with pytest.raises(DocumentError, match="source_file"):
+        conformance.load(folder)
+
+
+def test_a_recorded_fact_the_file_does_not_give_is_not_run(tmp_path: Path) -> None:
+    export = _export()
+    pair = _pair(export, _rewritten(export.reference(), "a-", "mm"))
+    folder = pair.write(tmp_path / "pair")
+    manifest = _manifest(folder)
+    manifest["source_file"] = ["gml-id/x", "gml-id/y", "gml-id/z"]
+    _rewrite_manifest(folder, manifest)
+    loaded = conformance.load(folder)
+    assert "file." not in loaded.files["answers.csv"].decode()
+    stage = _grade(loaded, _seed_answers(loaded)).stage("source-file")
+    assert (stage.status, stage.passed, stage.total) == ("not-run", 0, 0)

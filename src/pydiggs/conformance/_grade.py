@@ -452,13 +452,20 @@ def _grade_import(challenge: Challenge, data: bytes) -> tuple[Stage, ...]:
         return stages
     from pydiggs.conformance import _source_file  # noqa: PLC0415  # reads the export
 
-    # The key is worked out again from challenge.xml, which loading checked by its digest.
-    of_file = _source_file.questions(
-        dataset,
-        challenge.files[IMPORT_FILE],
-        suite=challenge.suite_version,
-        product=(challenge.product_name, challenge.product_version),
-    )
+    # The facts are the ones the challenge records (or drew, when made by a release that
+    # did not record them); their key is worked out again from challenge.xml, which
+    # loading checked by its digest.
+    if challenge.source_file is None:
+        of_file = _source_file.questions(
+            dataset,
+            challenge.files[IMPORT_FILE],
+            suite=challenge.suite_version,
+            product=(challenge.product_name, challenge.product_version),
+        )
+    else:
+        of_file = (
+            _source_file.asked(dataset, challenge.files[IMPORT_FILE], challenge.source_file) or ()
+        )
     if not of_file:
         return (*stages, Stage(_source_file.STAGE, False, "not-run", 0, 0))
     judged_file = [_judge(q, given.get(q.id)) for q in of_file]
