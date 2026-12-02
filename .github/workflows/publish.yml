@@ -297,7 +297,9 @@ jobs:
   # token: github.token only. Tag pushes only, so the signing identity is always
   # publish.yml@refs/tags/vX.Y.Z.
   # Recovering a failed image push: use "Re-run failed jobs". A full re-run finds the
-  # release on PyPI (already_published=true) and skips this job.
+  # release on PyPI (already_published=true) and skips this job. A re-run builds the
+  # image again with a new digest (its labels carry the build time), scans and attests
+  # that one, and moves X.Y.Z to it; the earlier digest keeps its attestation.
   container:
     name: container image (GHCR)
     needs: [guard, build, pypi]
@@ -427,10 +429,23 @@ jobs:
           VERSION: ${{ needs.guard.outputs.version }}
         run: |
           set -euo pipefail
+          # Tagging copies blobs through GHCR's storage, and a reset connection there
+          # failed the 1.20.0 job after the image had been pushed, attested and scanned.
+          # A re-run builds a new digest, so retry here: the same command, same digest.
+          retry() {
+            local attempt
+            for attempt in 1 2 3 4; do
+              "$@" && return 0
+              [ "$attempt" -lt 4 ] || break
+              echo "::warning::attempt $attempt failed: $*; retrying in $((attempt * 15)) s" >&2
+              sleep $((attempt * 15))
+            done
+            return 1
+          }
           while IFS= read -r tag; do
             [ -n "$tag" ] || continue
-            docker buildx imagetools create --tag "$tag" "$IMAGE@$DIGEST"
-            got="$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest.Digest}}')"
+            retry docker buildx imagetools create --tag "$tag" "$IMAGE@$DIGEST"
+            got="$(retry docker buildx imagetools inspect "$tag" --format '{{json .Manifest.Digest}}')"
             [ "$got" = "\"$DIGEST\"" ] || { echo "$tag is $got, expected $DIGEST" >&2; exit 1; }
           done <<< "$TAGS"
           {
