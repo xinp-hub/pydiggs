@@ -9,6 +9,7 @@ matrix shows a passed stage as ``read-as-written``.
 from __future__ import annotations
 
 import csv
+import dataclasses
 import hashlib
 import html
 import io
@@ -560,3 +561,22 @@ def test_a_recorded_fact_the_suites_own_file_answers_alike_is_not_run(tmp_path: 
     assert "file." not in loaded.files["answers.csv"].decode()
     stage = _grade(loaded, _seed_answers(loaded)).stage("source-file")
     assert (stage.status, stage.passed, stage.total) == ("not-run", 0, 0)
+
+
+def test_grading_asks_the_record_the_identity_names() -> None:
+    export = _export()
+    pair = _pair(export, _rewritten(export.reference(), "a-", "mm"))
+    right = {**_seed_answers(pair), **_file_answers(pair)}
+    before = _grade(pair, right).stage("source-file")
+    assert before.status == "pass"
+    # Replacing the field leaves challenge.json, and so the identity, as they were: the
+    # record in challenge.json is what is asked.
+    for field in ((), None, tuple(reversed(pair.source_file or ()))):
+        changed = dataclasses.replace(pair, source_file=field)
+        assert changed.id == pair.id
+        stage = _grade(changed, right).stage("source-file")
+        assert (stage.status, stage.passed, stage.total) == (
+            before.status,
+            before.passed,
+            before.total,
+        )

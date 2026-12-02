@@ -452,10 +452,12 @@ def _grade_import(challenge: Challenge, data: bytes) -> tuple[Stage, ...]:
         return stages
     from pydiggs.conformance import _source_file  # noqa: PLC0415  # reads the export
 
-    # The facts are the ones the challenge records (or drew, when made by a release that
-    # did not record them); their key is worked out again from challenge.xml, which
-    # loading checked by its digest.
-    if challenge.source_file is None:
+    # The facts are the ones challenge.json records, the record its identity names, never
+    # Challenge.source_file, which a caller can replace without changing the manifest. A
+    # challenge made by a release that did not record them draws them again. Their key is
+    # worked out again from challenge.xml, which loading checked by its digest.
+    record = challenge.manifest.get("source_file")
+    if record is None:
         of_file = _source_file.questions(
             dataset,
             challenge.files[IMPORT_FILE],
@@ -464,7 +466,8 @@ def _grade_import(challenge: Challenge, data: bytes) -> tuple[Stage, ...]:
         )
     else:
         of_file = (
-            _source_file.asked(dataset, challenge.files[IMPORT_FILE], challenge.source_file) or ()
+            _source_file.asked(dataset, challenge.files[IMPORT_FILE], _source_file.recorded(record))
+            or ()
         )
     if not of_file:
         return (*stages, Stage(_source_file.STAGE, False, "not-run", 0, 0))
