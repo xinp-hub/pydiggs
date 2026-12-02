@@ -54,7 +54,7 @@ test("make, grade and verify in the tab, with nothing sent anywhere", async ({ p
   await expect(page.locator("#engine")).toContainText(`pyDIGGS ${PINNED.version} is ready`);
   await expect(page.locator("#versions")).toContainText(`Running in this tab: pyDIGGS ${PINNED.version},`);
   await expect(page.locator("#engine")).toContainText("Suite 1.0-beta.4");
-  // The classes come from the pinned pyDIGGS: the 18 of 1.20.
+  // The classes come from the pinned pyDIGGS: the 18 of 1.21.
   await expect(page.locator("#make-class option")).toHaveCount(18);
   for (const family of ["mwd", "dissipation", "in-situ-strength", "monitoring", "pressuremeter"]) {
     await expect(page.locator(`#make-class option[value="${family}-export"]`)).toHaveCount(1);

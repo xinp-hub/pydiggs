@@ -8,6 +8,19 @@ matching pyDIGGS version number.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-02
+
+### Changed
+
+- Runs pyDIGGS 1.21.0 (`PYDIGGS_VERSION`), its wheel pinned by sha256 from PyPI's
+  record. A pairwise import challenge (`conformanceNew` with `fromExport`) now records in
+  its `challenge.json` which facts its `file.` questions ask, as `source_file`, and
+  grading and verifying ask exactly those. The record is part of the challenge's
+  identity, so such a challenge made by 0.16.0 has another id than the same challenge
+  made by 0.15.0; a challenge made by 0.15.0 still loads, grades and verifies with its
+  own id. The suite is still 1.0-beta.4. Everything else the client calls works as in
+  0.15.0, and the client gains no method.
+
 ## [0.15.0] - 2026-12-01
 
 ### Changed
