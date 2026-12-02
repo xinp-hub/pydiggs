@@ -1,10 +1,13 @@
-"""Create a Buttondown *draft* announcing a pyDIGGS release, from CHANGELOG.md.
+"""Create the Buttondown email announcing a pyDIGGS release, from CHANGELOG.md.
 
-The draft is never sent from CI: a maintainer reads it in Buttondown and sends it.
-Only feature releases (X.Y.0) are drafted unless ``--force`` is given; pre-releases
+Without ``--send-after`` the email is a draft that a maintainer reads and sends. With
+``--send-after HOURS`` it is scheduled to go out that many hours from now, so the
+maintainer can still edit or unschedule it in Buttondown until then; nothing is ever
+sent at once. When Buttondown refuses to schedule it, a draft is created instead.
+Only feature releases (X.Y.0) are announced unless ``--force`` is given; pre-releases
 never are.
 
-    python3 .github/scripts/newsletter_draft.py v1.6.0 [--force] [--dry-run]
+    python3 .github/scripts/newsletter_draft.py v1.6.0 [--send-after 12] [--force] [--dry-run]
 
 ``BUTTONDOWN_API_KEY`` must be set unless ``--dry-run`` is given. Standard library only.
 """
@@ -16,12 +19,18 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
 from pathlib import Path
 
 API = "https://api.buttondown.com/v1/emails"
 REPO = "https://github.com/xinp-hub/pydiggs"
 DOCS = "https://xinp-hub.github.io/pydiggs/"
+#: The shortest and longest wait before a scheduled email goes out, in hours: long
+#: enough to stop it, short enough that the news is still news.
+SEND_AFTER_HOURS = (1, 168)
 _VERSION = re.compile(r"v?(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)(?P<pre>\S*)")
 
 
@@ -91,8 +100,11 @@ def absolute_links(notes: str, version: str) -> str:
     )
 
 
-def build_email(version: str, notes: str) -> dict[str, str]:
-    """Return the Buttondown request body for a draft announcing ``version``."""
+def build_email(version: str, notes: str, send_at: datetime | None = None) -> dict[str, str]:
+    """Return the Buttondown request body announcing ``version``.
+
+    A draft, or, given ``send_at`` (an aware datetime), an email scheduled for then.
+    """
     body = (
         f"pyDIGGS {version} is on PyPI. Upgrade with "
         f"`pip install --upgrade pydiggs=={version}`.\n\n"
@@ -102,12 +114,22 @@ def build_email(version: str, notes: str) -> dict[str, str]:
         f"Documentation: {DOCS}  \n"
         f"Questions or problems: {REPO}/issues\n"
     )
-    # An explicit status keeps this a draft whatever the account's API version defaults.
-    return {"subject": f"pyDIGGS {version} released", "body": body, "status": "draft"}
+    # An explicit status keeps this a draft, or scheduled, whatever the account's API
+    # version defaults; never "about_to_send", which would send it at once.
+    email = {"subject": f"pyDIGGS {version} released", "body": body, "status": "draft"}
+    if send_at is not None:
+        when = send_at.astimezone(UTC).replace(second=0, microsecond=0)
+        email |= {"status": "scheduled", "publish_date": when.isoformat().replace("+00:00", "Z")}
+    return email
 
 
-def create_draft(email: dict[str, str], api_key: str) -> str:
-    """POST ``email`` to Buttondown and return the new draft's id."""
+def create_email(email: dict[str, str], api_key: str) -> str:
+    """POST ``email`` to Buttondown and return the new email's id.
+
+    Raises:
+        RuntimeError: Buttondown created it with another status than asked for.
+        urllib.error.HTTPError: Buttondown refused it.
+    """
     request = urllib.request.Request(
         API,
         data=json.dumps(email).encode(),
@@ -120,8 +142,11 @@ def create_draft(email: dict[str, str], api_key: str) -> str:
     )
     with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
         created = json.load(response)
-    if created.get("status") != "draft":
-        msg = f"Buttondown created a {created.get('status')!r} email, not a draft"
+    if created.get("status") != email["status"]:
+        msg = (
+            f"Buttondown created a {created.get('status')!r} email, not "
+            f"{email['status']!r}: check it in Buttondown now (id {created.get('id', '?')})"
+        )
         raise RuntimeError(msg)
     return str(created.get("id", ""))
 
@@ -130,7 +155,13 @@ def main(argv: list[str] | None = None) -> int:
     """Run the command line; return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("tag", help="release tag, e.g. v1.6.0")
-    parser.add_argument("--force", action="store_true", help="draft a patch release too")
+    parser.add_argument("--force", action="store_true", help="announce a patch release too")
+    parser.add_argument(
+        "--send-after",
+        type=float,
+        metavar="HOURS",
+        help="schedule the email this many hours from now (at least 1) instead of a draft",
+    )
     parser.add_argument("--dry-run", action="store_true", help="print, do not create")
     parser.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
     args = parser.parse_args(argv)
@@ -143,8 +174,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{version} is a patch release; no newsletter draft (use --force)")
         return 0
 
+    low, high = SEND_AFTER_HOURS
+    if args.send_after is not None and not low <= args.send_after <= high:
+        parser.error(f"--send-after must be {low} to {high} hours")
     notes = release_notes(args.changelog.read_text(encoding="utf-8"), version)
-    email = build_email(version, notes)
+    send_at = None
+    if args.send_after is not None:
+        send_at = datetime.now(UTC) + timedelta(hours=args.send_after)
+    email = build_email(version, notes, send_at)
     if args.dry_run:
         print(json.dumps(email, indent=2))
         return 0
@@ -153,7 +190,25 @@ def main(argv: list[str] | None = None) -> int:
     if not api_key:
         print("BUTTONDOWN_API_KEY is not set", file=sys.stderr)
         return 2
-    draft_id = create_draft(email, api_key)
+    if send_at is not None:
+        try:
+            email_id = create_email(email, api_key)
+        except urllib.error.HTTPError as exc:
+            if exc.code >= HTTPStatus.INTERNAL_SERVER_ERROR:
+                raise
+            print(
+                f"::warning::Buttondown refused to schedule the email ({exc.code}); "
+                "creating a draft instead, to send by hand"
+            )
+        else:
+            print(
+                f"::notice::Scheduled Buttondown email {email_id} for pyDIGGS {version} to "
+                f"go out at {email['publish_date']}; edit or unschedule it in Buttondown "
+                "before then."
+            )
+            return 0
+        email = build_email(version, notes)
+    draft_id = create_email(email, api_key)
     print(f"Created Buttondown draft {draft_id} for pyDIGGS {version}; review and send it.")
     return 0
 

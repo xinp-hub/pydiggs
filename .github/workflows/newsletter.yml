@@ -1,5 +1,8 @@
-# Newsletter — after a successful release, create a Buttondown DRAFT announcing it.
-# Nothing is sent from CI: a maintainer reviews the draft in Buttondown and sends it.
+# Newsletter — after a successful feature release, schedule a Buttondown email
+# announcing it, to go out 12 hours later. Until then a maintainer can edit or
+# unschedule it in Buttondown; nothing is sent at once. If Buttondown refuses to
+# schedule it, a draft is created instead, to send by hand. A manual run creates a
+# draft unless it is given hours to wait.
 #
 # workflow_run, not release: published, because the release is created with
 # github.token, and events caused by that token do not start other workflows.
@@ -9,7 +12,7 @@
 # Setup: create the `newsletter` environment (Settings → Environments), restrict it to
 # the default branch, and add the BUTTONDOWN_API_KEY secret to it. Until the secret
 # exists the job only logs a notice.
-name: Newsletter draft
+name: Newsletter
 
 on:
   workflow_run:
@@ -21,9 +24,13 @@ on:
         description: Release tag to announce, e.g. v1.6.0
         required: true
       force:
-        description: Draft a patch release too
+        description: Announce a patch release too
         type: boolean
         default: false
+      send_after:
+        description: Hours until it is sent (1-168); empty creates a draft
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -33,7 +40,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  draft:
+  announce:
     # Only a successful Release run started by pushing a v* tag (not a dry run).
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -57,15 +64,22 @@ jobs:
           sparse-checkout: CHANGELOG.md
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - name: Create the draft
+      - name: Schedule the email, or create a draft
         env:
           BUTTONDOWN_API_KEY: ${{ secrets.BUTTONDOWN_API_KEY }}
           TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
           FORCE: ${{ inputs.force && '--force' || '' }}
+          # After a release: 12 hours. A manual run: what it was given, or a draft.
+          SEND_AFTER: ${{ github.event_name == 'workflow_run' && '12' || inputs.send_after }}
         run: |
           set -euo pipefail
           if [ -z "$BUTTONDOWN_API_KEY" ]; then
-            echo "::notice::BUTTONDOWN_API_KEY is not set in the newsletter environment; no draft created"
+            echo "::notice::BUTTONDOWN_API_KEY is not set in the newsletter environment; nothing created"
             exit 0
           fi
-          python3 .github/scripts/newsletter_draft.py "$TAG" $FORCE --changelog release/CHANGELOG.md
+          schedule=()
+          if [ -n "$SEND_AFTER" ]; then
+            schedule=(--send-after "$SEND_AFTER")
+          fi
+          python3 .github/scripts/newsletter_draft.py "$TAG" $FORCE "${schedule[@]}" \
+            --changelog release/CHANGELOG.md
