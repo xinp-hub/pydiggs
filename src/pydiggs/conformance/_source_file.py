@@ -17,8 +17,11 @@ Which facts are asked follows from the suite version, the SHA-256 of the export 
 importing product's name and version, drawn with the suite's own :class:`Rng`: the same
 challenge always asks the same questions, so grading reproduces. Only a fact whose
 answer differs from the suite's own file is asked, at most five; with fewer than three
-the stage is ``not-run``. No answer is stored: grading works the questions out again from
-``challenge.xml``, which loading has checked by its digest.
+the stage is ``not-run``. The manifest records which facts were drawn, by candidate id
+(``source_file``), so a later release that reads files differently asks the same ones; a
+challenge made before that record existed (pyDIGGS 1.20.0) is drawn again. No answer is
+stored: grading works the answers out again from ``challenge.xml``, which loading has
+checked by its digest.
 
 The stage is advisory: it never changes the verdict. It shows the answers came from this
 file; it does not show which software opened it.
@@ -41,7 +44,17 @@ from pydiggs.conformance._scenario import Dataset
 from pydiggs.errors import PydiggsError
 from pydiggs.model import Feature, Model
 
-__all__ = ["FEWEST", "MOST", "NOT_RUN", "STAGE", "candidates", "drawn", "questions"]
+__all__ = [
+    "FEWEST",
+    "MOST",
+    "NOT_RUN",
+    "STAGE",
+    "asked",
+    "candidates",
+    "drawn",
+    "questions",
+    "recorded",
+]
 
 #: The stage id.
 STAGE: Final = "source-file"
@@ -191,6 +204,47 @@ def drawn(
     while pool and len(chosen) < MOST:
         chosen.append(pool.pop(rng.integer(0, len(pool) - 1)))
     return [(cid, replace(theirs[cid], id=f"file.{n}")) for n, cid in enumerate(chosen, start=1)]
+
+
+def recorded(ids: object) -> tuple[str, ...]:
+    """The candidate ids a challenge manifest records as ``source_file``, checked.
+
+    Raises:
+        ValueError: ``ids`` is not a list of distinct candidate ids, none or
+            :data:`FEWEST` to :data:`MOST` of them.
+    """
+    if not isinstance(ids, list) or not all(isinstance(cid, str) and cid for cid in ids):
+        raise ValueError("source_file must be a list of question ids")
+    if len(set(ids)) != len(ids) or not (len(ids) == 0 or FEWEST <= len(ids) <= MOST):
+        raise ValueError(f"source_file must hold no ids, or {FEWEST} to {MOST} distinct ones")
+    return tuple(ids)
+
+
+def asked(dataset: Dataset, exported: bytes, ids: Iterable[str]) -> tuple[Question, ...] | None:
+    """The facts ``ids`` name, asked of ``exported`` as ``file.1``, ``file.2``… in that order.
+
+    A challenge records which facts it asks (:func:`drawn` chose them when it was made),
+    so a later release that reads files differently asks the same ones and never draws
+    again. None when ``exported`` no longer gives one of them: the stage is then not run.
+
+    Examples:
+        >>> from pydiggs.conformance import _challenge, _catalogue
+        >>> mine = _challenge._make(
+        ...     _catalogue.class_info("spt-export"), "D", "1", "d", "1.0-beta.4"
+        ... )
+        >>> asked(mine.dataset(), mine.reference(), [])
+        ()
+        >>> asked(mine.dataset(), mine.reference(), ["gml-id/no such location"]) is None
+        True
+    """
+    wanted = list(ids)
+    if not wanted:
+        return ()
+    model = _read(exported)
+    found = candidates(model, _names(dataset)) if model is not None else {}
+    if any(cid not in found for cid in wanted):
+        return None
+    return tuple(replace(found[cid], id=f"file.{n}") for n, cid in enumerate(wanted, start=1))
 
 
 def questions(
