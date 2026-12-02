@@ -62,7 +62,8 @@ _NO_PAIRWISE: Final = frozenset({"1.0-beta.2"})
 _NO_FILE_QUESTIONS: Final = frozenset({"1.0-beta.2", "1.0-beta.3"})
 CHALLENGE_FORMAT: Final = "diggs-conformance-challenge"
 #: The manifest members that define a challenge, and so its :attr:`Challenge.id`. A
-#: challenge made from another product's export adds ``source_export`` to them.
+#: challenge made from another product's export adds ``source_export`` to them, and
+#: ``source_file`` when its manifest records one.
 IDENTITY_KEYS: Final = ("suite_version", "class", "diggs_version", "seed", "token", "product")
 MANIFEST_NAME: Final = "challenge.json"
 #: The DIGGS file of an import challenge.
@@ -200,7 +201,8 @@ class Challenge:
         spaces): the suite version, the class, the DIGGS version, the seed, the token and
         the product. It does not depend on how the files are written. A challenge made
         from another product's export adds its ``source_export`` member, so the identity
-        also names that export, by its digests.
+        also names that export, by its digests, and its ``source_file`` member when the
+        manifest records one, so it also names the facts its ``file.`` questions ask.
 
         Examples:
             >>> from pydiggs import conformance
@@ -213,6 +215,8 @@ class Challenge:
         identity = {key: manifest[key] for key in IDENTITY_KEYS}
         if "source_export" in manifest:
             identity["source_export"] = manifest["source_export"]
+        if "source_file" in manifest:
+            identity["source_file"] = manifest["source_file"]
         text = json.dumps(identity, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -623,8 +627,9 @@ def _make(
     """The challenge of ``seed`` as ``suite`` makes it; ``exported`` is ``source``'s file.
 
     ``source_file`` is the record of a loaded challenge: the facts its ``file.`` questions
-    ask. Without it they are drawn, and recorded in the manifest unless
-    ``record_source_file`` is false (a challenge made before the record existed).
+    ask, always written back to the manifest. Without it they are drawn, and recorded in
+    the manifest unless ``record_source_file`` is false (a challenge made before the
+    record existed); the flag only applies to a draw.
     """
     info = as_of(info, suite)
     stream = _stream(info, seed, suite)

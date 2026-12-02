@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-02
+
+### Added
+
+- `Challenge.source_file` (preview): the ids of the facts a pairwise import challenge's
+  `file.` questions ask, in the order they are asked; empty when none were drawn, the
+  facts drawn again for a challenge made by 1.20.0, and `None` for a challenge that never
+  asks them (anything but a pairwise import challenge of suite 1.0-beta.4 or later).
+
 ### Changed
 
 - **A pairwise challenge records which `file.` questions it asks (preview).**
@@ -15,10 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   never their answers; an empty list when the `source-file` stage is not run), and
   `grade` and `verify` ask exactly those. A later pyDIGGS release that reads files
   differently therefore asks the same questions, and a recorded fact it cannot find in
-  the file makes the stage `not-run` instead of drawing another. A challenge made by
-  1.20.0 has no record and is drawn again, as before; its `challenge.sha256` and
-  `challenge.id` are unchanged. A malformed `source_file`, or one in a challenge that
-  asks no `file.` questions, is refused.
+  the file, or that the suite's own file answers alike, makes the stage `not-run`
+  instead of drawing another. The record is part of `challenge.id`, so a challenge whose
+  record was emptied or changed is another challenge, and evidence graded before the
+  edit does not verify. A challenge made by 1.20.0 has no record and is drawn again, as
+  before; its `challenge.sha256` and `challenge.id` are unchanged. A malformed
+  `source_file`, or one in a challenge that asks no `file.` questions, is refused.
 
 ## [1.20.0] - 2026-12-01
 
@@ -1973,7 +1984,8 @@ Stable release of the DIGGS 3.0 and packaging work first shipped as 1.0.0a1.
 ### Changed
 - License Apache-2.0; optional log output CLI control; docs updates.
 
-[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.20.0...HEAD
+[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.21.0...HEAD
+[1.21.0]: https://github.com/xinp-hub/pydiggs/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/xinp-hub/pydiggs/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/xinp-hub/pydiggs/compare/v1.18.1...v1.19.0
 [1.18.1]: https://github.com/xinp-hub/pydiggs/compare/v1.18.0...v1.18.1
