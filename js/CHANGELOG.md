@@ -8,8 +8,21 @@ matching pyDIGGS version number.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-01
+
 ### Changed
 
+- Runs pyDIGGS 1.20.0 (`PYDIGGS_VERSION`), its wheel pinned by sha256 from PyPI's
+  record, so the conformance methods (preview) make challenges of suite 1.0-beta.4 and
+  still grade and verify those of 1.0-beta.2 and 1.0-beta.3. In 1.0-beta.4 the
+  `monitoring` classes put their instruments on monitoring wells with screens, the
+  `in-situ-strength` family is titled "Vane, dilatometer and penetrometer tests", and a
+  pairwise import challenge (`conformanceNew` with `fromExport`) also asks up to five
+  `file.` questions about the other product's export, graded in an advisory
+  `source-file` stage that may be `not-run`. Evidence is now a `diggs-conformance
+  1.0-beta.4` document, whatever suite graded it; `ConformanceEvidence` keeps its members.
+  As with any new suite version, every seed draws new data. Everything else the client
+  calls works as in 0.14.0, and the client gains no method.
 - **A build always runs the pyDIGGS release it pins.** `PYDIGGS_VERSION` is now the
   release `js/pydiggs-wheel.json` pins, with its sha256 in `PYDIGGS_WHEEL`. While a
   pyDIGGS release is under way and not yet on PyPI, a build from source stays on the
