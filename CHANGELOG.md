@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **A challenge of a suite its class had not joined is refused (preview).** The
+  `pressuremeter` and `monitoring` classes joined suite 1.0-beta.3, and the `grouting`
+  classes joined suite 1.0-beta.4. pyDIGGS never made a challenge of an earlier suite for
+  them, but a `challenge.json` written by hand that named one (suite 1.0-beta.2 with
+  `monitoring-export`, or 1.0-beta.3 with `grouting-import`) was loaded and graded.
+  `load`, `grade` and `verify` now refuse it, in Python, on the command line and on the
+  in-browser page once it runs a release with this change, with a message that names
+  the suite the class joined (`DocumentError`, `kind` `suite-version`, as for a suite
+  this release does not grade). Evidence that an earlier release wrote for such a hand-made challenge no
+  longer verifies: make a new challenge and grade against it. Every challenge pyDIGGS
+  itself made, of any class and any of the three suites it grades, loads, grades and
+  verifies as before, and the suite stays 1.0-beta.4.
+
 ## [1.22.0] - 2026-12-03
 
 ### Added

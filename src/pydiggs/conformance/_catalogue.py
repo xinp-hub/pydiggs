@@ -6,6 +6,7 @@ import tomllib
 from dataclasses import dataclass, replace
 from functools import cache
 from importlib import resources
+from typing import Final
 
 from pydiggs.errors import ResourceError
 
@@ -13,6 +14,16 @@ __all__ = ["DIRECTIONS", "ClassInfo", "Family", "class_info", "classes", "famili
 
 #: The two directions a product is tested in.
 DIRECTIONS = ("export", "import")
+#: Family -> the suite version its classes joined. A family gets a line here when its
+#: classes are added to a suite that earlier releases already made challenges of: no
+#: release made a challenge of an earlier suite for it, so a challenge that names one is
+#: refused (``_challenge.load``). A family without a line has been in every suite this
+#: release grades. tests/test_conformance_joined.py checks that no family is left out.
+JOINED: Final[dict[str, str]] = {
+    "pressuremeter": "1.0-beta.3",
+    "monitoring": "1.0-beta.3",
+    "grouting": "1.0-beta.4",
+}
 
 
 @dataclass(frozen=True, slots=True)
