@@ -4,6 +4,9 @@ Without ``--send-after`` the email is a draft that a maintainer reads and sends.
 ``--send-after HOURS`` it is scheduled to go out that many hours from now, so the
 maintainer can still edit or unschedule it in Buttondown until then; nothing is ever
 sent at once. When Buttondown refuses to schedule it, a draft is created instead.
+An email with the same subject already in Buttondown (a draft, scheduled or sent: a
+re-run of the release or of this job) means nothing is created; when that cannot be
+checked, the email is only ever a draft.
 Only feature releases (X.Y.0) are announced unless ``--force`` is given; pre-releases
 never are.
 
@@ -123,6 +126,57 @@ def build_email(version: str, notes: str, send_at: datetime | None = None) -> di
     return email
 
 
+#: The most pages of emails read when looking for an earlier announcement.
+MAX_PAGES = 20
+
+
+def _headers(api_key: str) -> dict[str, str]:
+    return {
+        "Authorization": f"Token {api_key}",
+        "Content-Type": "application/json",
+        "User-Agent": "pydiggs-release-newsletter",
+    }
+
+
+def _request(url: str, api_key: str, email: dict[str, str] | None = None) -> object:
+    """GET ``url``, or POST ``email`` to it, as the API key's account; the JSON answer.
+
+    Only ever called with :data:`API` or a page of it, both https.
+    """
+    request = urllib.request.Request(  # noqa: S310
+        url,
+        data=None if email is None else json.dumps(email).encode(),
+        headers=_headers(api_key),
+        method="GET" if email is None else "POST",
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
+        return json.load(response)
+
+
+def already_announced(subject: str, api_key: str) -> bool | None:
+    """Whether Buttondown already holds an email with ``subject``, in any status.
+
+    None when that cannot be told: the list could not be read, did not have the shape
+    expected, or had more than :data:`MAX_PAGES` pages.
+    """
+    url: object = API
+    for _page in range(MAX_PAGES):
+        if not isinstance(url, str) or not url.startswith(API):
+            return None
+        try:
+            listed = _request(url, api_key)
+        except (urllib.error.URLError, TimeoutError, ValueError):
+            return None
+        if not isinstance(listed, dict) or not isinstance(listed.get("results"), list):
+            return None
+        if any(isinstance(e, dict) and e.get("subject") == subject for e in listed["results"]):
+            return True
+        url = listed.get("next")
+        if url is None:
+            return False
+    return None
+
+
 def create_email(email: dict[str, str], api_key: str) -> str:
     """POST ``email`` to Buttondown and return the new email's id.
 
@@ -130,18 +184,8 @@ def create_email(email: dict[str, str], api_key: str) -> str:
         RuntimeError: Buttondown created it with another status than asked for.
         urllib.error.HTTPError: Buttondown refused it.
     """
-    request = urllib.request.Request(
-        API,
-        data=json.dumps(email).encode(),
-        headers={
-            "Authorization": f"Token {api_key}",
-            "Content-Type": "application/json",
-            "User-Agent": "pydiggs-release-newsletter",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
-        created = json.load(response)
+    answer = _request(API, api_key, email)
+    created = answer if isinstance(answer, dict) else {}
     if created.get("status") != email["status"]:
         msg = (
             f"Buttondown created a {created.get('status')!r} email, not "
@@ -190,6 +234,30 @@ def main(argv: list[str] | None = None) -> int:
     if not api_key:
         print("BUTTONDOWN_API_KEY is not set", file=sys.stderr)
         return 2
+    announce(version, notes, send_at, api_key)
+    return 0
+
+
+def announce(version: str, notes: str, send_at: datetime | None, api_key: str) -> None:
+    """Create the email announcing ``version``, unless Buttondown already has one.
+
+    Scheduled for ``send_at`` when given and it is safe to; a draft otherwise.
+    """
+    email = build_email(version, notes, send_at)
+    announced = already_announced(email["subject"], api_key)
+    if announced:
+        print(
+            f"::notice::Buttondown already has an email {email['subject']!r}; "
+            "nothing created (a re-run)."
+        )
+        return
+    if announced is None and send_at is not None:
+        print(
+            "::warning::Could not check Buttondown for an earlier announcement; "
+            "creating a draft instead of scheduling, so nothing can go out twice"
+        )
+        send_at = None
+        email = build_email(version, notes)
     if send_at is not None:
         try:
             email_id = create_email(email, api_key)
@@ -206,11 +274,10 @@ def main(argv: list[str] | None = None) -> int:
                 f"go out at {email['publish_date']}; edit or unschedule it in Buttondown "
                 "before then."
             )
-            return 0
+            return
         email = build_email(version, notes)
     draft_id = create_email(email, api_key)
     print(f"Created Buttondown draft {draft_id} for pyDIGGS {version}; review and send it.")
-    return 0
 
 
 if __name__ == "__main__":

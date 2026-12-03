@@ -215,12 +215,25 @@ class _Reply(io.BytesIO):
 
 
 def _buttondown(
-    monkeypatch: pytest.MonkeyPatch, draft: ModuleType, replies: list[object]
+    monkeypatch: pytest.MonkeyPatch,
+    draft: ModuleType,
+    replies: list[object],
+    pages: list[object] | None = None,
 ) -> list[dict[str, str]]:
-    """Answer each POST with the next reply: a status to echo, or an exception to raise."""
+    """Answer each POST with the next reply: a status to echo, or an exception to raise.
+
+    Each GET of the email list gets the next of ``pages`` (by default one empty page): a
+    page to return, or an exception to raise.
+    """
     sent: list[dict[str, str]] = []
+    listing = [{"results": [], "next": None}] if pages is None else pages
 
     def urlopen(request: object, timeout: float) -> _Reply:
+        if request.get_method() == "GET":  # type: ignore[attr-defined]
+            page = listing.pop(0)
+            if isinstance(page, Exception):
+                raise page
+            return _Reply(json.dumps(page).encode())
         body = json.loads(request.data)  # type: ignore[attr-defined]
         sent.append(body)
         reply = replies.pop(0)
@@ -288,6 +301,43 @@ def test_send_after_must_leave_time_to_stop_it(
 ) -> None:
     with pytest.raises(SystemExit):
         draft.main(["v1.6.0", "--send-after", hours, "--changelog", _changelog(tmp_path)])
+
+
+@pytest.mark.parametrize("send_after", [["--send-after", "12"], []])
+def test_a_rerun_creates_nothing_when_the_announcement_exists(
+    draft: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    send_after: list[str],
+) -> None:
+    pages: list[object] = [
+        {"results": [{"subject": "pyDIGGS 1.5.0 released"}], "next": f"{draft.API}?page=2"},
+        {"results": [{"subject": "pyDIGGS 1.6.0 released", "status": "sent"}], "next": None},
+    ]
+    sent = _buttondown(monkeypatch, draft, [], pages)
+    assert draft.main(["v1.6.0", *send_after, "--changelog", _changelog(tmp_path)]) == 0
+    assert sent == []
+    assert "nothing created" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        urllib.error.URLError("unreachable"),
+        {"emails": []},
+        {"results": [], "next": "https://example.org/v1/emails?page=2"},
+    ],
+    ids=["unreachable", "unexpected shape", "next page elsewhere"],
+)
+def test_an_unknown_history_only_ever_gives_a_draft(
+    draft: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, page: object
+) -> None:
+    sent = _buttondown(monkeypatch, draft, ["draft"], [page])
+    args = ["v1.6.0", "--send-after", "12", "--changelog", _changelog(tmp_path)]
+    assert draft.main(args) == 0
+    assert [email["status"] for email in sent] == ["draft"]
+    assert "publish_date" not in sent[0]
 
 
 def test_a_patch_release_is_not_scheduled(
