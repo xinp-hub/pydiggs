@@ -248,7 +248,7 @@ def acceptance_families() -> tuple[Family, ...]:
         >>> ids[:5]
         ['spt', 'cpt', 'dissipation', 'in-situ-strength', 'pressuremeter']
         >>> ids[5:]
-        ['mwd', 'lab-index', 'deep-foundations', 'monitoring']
+        ['mwd', 'lab-index', 'deep-foundations', 'grouting', 'monitoring']
     """
     return tuple(f for f in families() if f.testable and not f.embedded)
 

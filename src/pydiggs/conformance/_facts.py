@@ -151,6 +151,10 @@ class Observed:
     #: Feature key -> the names of the feature it sits in (a well in its borehole), for
     #: the scenarios that look (monitoring, since suite 1.0-beta.4).
     parents: dict[str, frozenset[str]] = field(default_factory=dict)
+    #: (feature key, procedure, key) -> (depth in metres, text): values DIGGS gives as
+    #: words, not numbers (a grout stage's ``stageType``), sorted by depth, for the
+    #: scenarios that grade them (``text`` facts; grouting).
+    texts: dict[tuple[str, str, str], list[tuple[float, str]]] = field(default_factory=dict)
 
 
 def _half_last_place(text: str, factor: float) -> float:
@@ -554,7 +558,7 @@ def _fmt(value: float, unit: str = "") -> str:
 def _outcome(fact: Fact, status: str, check: str | None = None, got: str | None = None) -> Outcome:
     expected = None
     if check:
-        named = fact.kind in ("project-name", "parent")
+        named = fact.kind in ("project-name", "parent", "text")
         expected = fact.text if named else _fmt(fact.value, fact.si_unit)
     return Outcome(fact.id, fact.group, status, fact.shown, check, expected, got)
 
@@ -610,8 +614,8 @@ def match(fact: Fact, seen: Observed) -> Outcome:
     if fact.kind == "total-depth":
         totals = [seen.totals.get(key) for key in keys]
         return _among(fact, [(total, "m") for total in totals if total is not None])
-    if fact.kind == "parent":
-        return _in(fact, [seen.parents.get(key, frozenset()) for key in keys])
+    if fact.kind in ("parent", "text"):
+        return _worded(fact, seen, keys)
     here: list[tuple[float, str]] = []
     # A fact may name several procedures it can be reported under ("A|B"): a water
     # content belongs on a water content test or on a density test.
@@ -620,6 +624,57 @@ def match(fact: Fact, seen: Observed) -> Outcome:
             found = seen.readings.get((key, procedure, fact.key), [])
             here.extend(_at_depth(found, fact.depth, fact.depth_tol))
     return _judge(fact, here)
+
+
+def _worded(fact: Fact, seen: Observed, keys: list[str]) -> Outcome:
+    """A fact whose value is words: the feature a feature sits in, or a ``text`` fact."""
+    if fact.kind == "parent":
+        return _in(fact, [seen.parents.get(key, frozenset()) for key in keys])
+    return _same_text(fact, _texts_here(fact, seen, keys))
+
+
+def _texts_here(fact: Fact, seen: Observed, keys: list[str]) -> list[str]:
+    """Every text the file gives where ``fact`` belongs: its procedures, keys and depth."""
+    reach = max(fact.depth_tol, _REL_TOL * abs(fact.depth))
+    here: list[str] = []
+    for procedure in fact.procedure.split("|"):
+        for key in keys:
+            found = seen.texts.get((key, procedure, fact.key), [])
+            start = bisect_left(found, (fact.depth - reach, ""))
+            for depth, text in found[start:]:
+                if depth > fact.depth + reach:
+                    break
+                here.append(text)
+    return here
+
+
+def _same_text(fact: Fact, here: list[str]) -> Outcome:
+    """A ``text`` fact: the file gives the source's words exactly, wherever it gives them.
+
+    The words are compared as they are, letter case included: they are the values of a
+    DIGGS enumeration (``descending``, ``grout at surface``), which a schema compares
+    exactly too. Every text the file gives at the place must agree. A scenario's reader
+    leaves out the white space around a text before it is kept (XML tools commonly leave
+    some), so what is compared here is the words themselves.
+
+    Examples:
+        >>> fact = Fact("f", "fidelity", "text", "stage type", feature="H", text="ascending")
+        >>> seen = Observed(frozenset(), {"H": ["h"]}, {}, {}, texts={})
+        >>> match(fact, seen).status
+        'missing'
+        >>> seen.texts[("h", "", "")] = [(0.0, "ascending")]
+        >>> match(fact, seen).status
+        'found'
+        >>> seen.texts[("h", "", "")].append((0.0, "Ascending"))
+        >>> match(fact, seen).got
+        'Ascending'
+    """
+    if not here:
+        return _outcome(fact, "missing", "conformance.fact-missing")
+    for text in here:
+        if text != fact.text:
+            return _outcome(fact, "differs", "conformance.value-differs", text)
+    return _outcome(fact, "found")
 
 
 def _in(fact: Fact, parents: list[frozenset[str]]) -> Outcome:

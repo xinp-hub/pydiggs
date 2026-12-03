@@ -93,12 +93,12 @@ def _right_answers(challenge: conformance.Challenge) -> dict[str, str]:
 
 def test_the_monitoring_classes_are_in_the_catalogue() -> None:
     ids = [c.id for c in conformance.classes()]
-    assert ids[-2:] == [EXPORT, IMPORT] and len(ids) == 18
+    assert ids[-2:] == [EXPORT, IMPORT] and len(ids) == 20
     family = next(f for f in conformance.families() if f.id == "monitoring")
     assert family.testable and family.scenario == _monitoring.SCENARIO
     assert {"Monitor", "WaterLevelMonitoring", "Well"} <= set(family.elements)
     assert family.note is not None and "not graded yet" in family.note
-    assert sum(f.testable for f in conformance.families()) == 9
+    assert sum(f.testable for f in conformance.families()) == 10
 
 
 def test_wells_came_with_a_new_suite_version() -> None:
