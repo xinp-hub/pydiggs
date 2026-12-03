@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-03
+
 ### Added
 
 - **Conformance classes for stage grouting (preview).** `pydiggs conformance` has two new
@@ -2016,7 +2018,8 @@ Stable release of the DIGGS 3.0 and packaging work first shipped as 1.0.0a1.
 ### Changed
 - License Apache-2.0; optional log output CLI control; docs updates.
 
-[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.21.0...HEAD
+[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.22.0...HEAD
+[1.22.0]: https://github.com/xinp-hub/pydiggs/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/xinp-hub/pydiggs/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/xinp-hub/pydiggs/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/xinp-hub/pydiggs/compare/v1.18.1...v1.19.0

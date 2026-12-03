@@ -688,6 +688,10 @@ cutter soil mixing), grout batches and mixes, grouting programmes or cutoff wall
   dictionary defines for a `PressuremeterTest` (shear modulus, shear strengths, friction
   and dilation angles, coefficient of earth pressure) and the kind of probe
   (`pressuremeterType`) are not graded either.
+- **Whose linear referencing system a depth names.** A depth along a hole is read in the
+  unit of the linear referencing system its `srsName` names. Whether that system is the
+  one of the hole the value belongs to is not checked, in any class: a depth that names
+  another hole's system with the same unit is read as the same depth.
 - **Grouting: stage grouting as the record states it.** The `grouting` challenge grades
   the values of a hole, of each stage and of each injection log reading listed in
   [grouting](#grouting). A stage's `startTimePressurizing`, `holeVolume`, `strokeCount`,
