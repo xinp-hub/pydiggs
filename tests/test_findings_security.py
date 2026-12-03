@@ -199,9 +199,9 @@ def test_snippet_cost_does_not_scale_with_the_subtree():
     root = etree.fromstring(
         b"<a xmlns:unused='urn:u' k='v'>" + b"<b><c>deep</c></b>" * 20_000 + b"</a>"
     )
-    start = time.perf_counter()
+    start = time.process_time()  # CPU time: wall time fails on a loaded machine
     snippet = Locator(etree.ElementTree(root)).snippet(root)
-    assert time.perf_counter() - start < 0.5  # serialising the whole subtree is far slower
+    assert time.process_time() - start < 0.5  # serialising the whole subtree is far slower
     assert len(snippet.encode()) <= SNIPPET_LIMIT
     assert snippet.count("<b>") == SNIPPET_CHILDREN
     assert "<b>...</b>" in snippet
