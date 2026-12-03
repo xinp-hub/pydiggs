@@ -812,7 +812,9 @@ behind this documentation.
 It is the same suite: a challenge made on the page is the folder `pydiggs conformance new`
 writes (as a ZIP), its evidence is the document `grade` writes for the same files, and
 each side verifies the other's, as long as the page's pyDIGGS grades that suite version (a
-challenge of a newer suite than the page runs is refused there until the client follows). A result is self-tested there too. The page offers the
+challenge of a newer suite than the page runs is refused there until the client follows)
+and has the challenge's class: a `grouting` challenge needs pyDIGGS 1.22.0 or later on
+both sides. A result is self-tested there too. The page offers the
 classes of the pyDIGGS it runs (in 1.22, all 20: `spt`, `cpt`, `dissipation`,
 `in-situ-strength`, `pressuremeter`, `mwd`, `lab-index`, `deep-foundations`, `grouting`
 and `monitoring`, export and import), its challenges and evidence are of suite 1.0-beta.4, and

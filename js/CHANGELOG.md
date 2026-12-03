@@ -15,10 +15,11 @@ matching pyDIGGS version number.
 - Runs pyDIGGS 1.22.0 (`PYDIGGS_VERSION`), its wheel pinned by sha256 from PyPI's
   record. The preview conformance methods now offer two more classes, `grouting-export`
   and `grouting-import` (stage grouting: grout holes, their stages and injection logs),
-  so `conformanceClasses` lists 20 classes in 10 families and `conformanceAccept` takes
-  `grouting`. The suite is still 1.0-beta.4, and a challenge of any other class is made
-  and graded as in 0.16.0. Everything else the client calls works as in 0.16.0, and the
-  client gains no method.
+  so `conformanceClasses` lists 20 classes in 10 families. A grouting challenge is graded
+  and verified only by pyDIGGS 1.22.0 or later, so by this client and not by 0.16.0. The
+  suite is still 1.0-beta.4, and a challenge of any other class is made and graded as in
+  0.16.0. Everything else the client calls works as in 0.16.0, and the client gains no
+  method.
 
 ## [0.16.0] - 2026-12-02
 
