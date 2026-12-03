@@ -1084,3 +1084,82 @@ def test_docstring_examples_run() -> None:
     for module in (grt, _facts, _requirements):
         failed, attempted = doctest.testmod(module, optionflags=doctest.ELLIPSIS)
         assert failed == 0 and attempted
+
+
+# --- acceptance: whose linear referencing system a stage is along ------------------------
+
+XLINK = "http://www.w3.org/1999/xlink"
+
+
+def _holes_and_first_interval(root: etree._Element) -> tuple[list[etree._Element], etree._Element]:
+    """The boreholes of a reference file, and the interval of its first stage (in the first)."""
+    holes = root.findall("d:samplingFeature/d:Borehole", NS)
+    interval = root.find(f".//d:{grt.STAGE}/d:stageInterval/d:LinearExtent", NS)
+    assert len(holes) >= 2 and interval is not None  # two holes to mix up
+    assert interval.get("srsName") == f"#{holes[0].get(f'{{{GML}}}id')}-lrs"
+    return holes, interval
+
+
+def test_a_stage_along_another_holes_system_fails_its_position() -> None:
+    # The holes of a challenge share a unit, so the stage reads as the same depths: only
+    # whose system it is tells them apart.
+    challenge = _challenge_for(EXPORT)
+    root = _tree(challenge.reference())
+    holes, interval = _holes_and_first_interval(root)
+    own, other = (hole.findtext("gml:name", namespaces=NS) for hole in holes[:2])
+    interval.set("srsName", f"#{holes[1].get(f'{{{GML}}}id')}-lrs")
+    xml = _bytes(root)
+    assert not _errors(xml)
+    result = conformance.accept(xml, "grouting")
+    statuses = _statuses(result)
+    assert statuses.pop("accept.position") == "fail"
+    assert set(statuses.values()) == {"pass"}
+    position = next(o for o in result.outcomes if o.requirement.id == "accept.position")
+    assert position.failed == 1
+    assert position.items == (
+        (
+            f"{own} grouting",
+            f"a {grt.STAGE} whose stageInterval is along the linear referencing system of"
+            f" another feature, {other}, not that of {own}, the hole the {grt.ACTIVITY} names",
+        ),
+    )
+    # Grading does not ask whose system it is: that is part of the suite version.
+    assert conformance.grade(challenge, xml).to_dict()["verdict"] == "pass"
+
+
+def test_a_stage_along_the_system_of_the_feature_its_hole_sits_in_passes() -> None:
+    root = _tree(_challenge_for(EXPORT).reference())
+    holes, interval = _holes_and_first_interval(root)
+    ref = etree.Element(_q("samplingFeatureRef"))
+    ref.set(f"{{{XLINK}}}href", f"#{holes[1].get(f'{{{GML}}}id')}")
+    systems = holes[0].find("d:linearReferencing", NS)
+    assert systems is not None
+    systems.addnext(ref)
+    interval.set("srsName", f"#{holes[1].get(f'{{{GML}}}id')}-lrs")
+    xml = _bytes(root)
+    model = pydiggs.read_bytes(xml)
+    assert model.features[0].parent == model.features[1].key
+    result = conformance.accept(xml, "grouting")
+    assert _statuses(result)["accept.position"] == "pass"
+
+
+def test_a_stage_along_a_system_no_feature_owns_passes() -> None:
+    # The model records one system per feature, its first: a hole's second system is not
+    # known to be any feature's own.
+    root = _tree(_challenge_for(EXPORT).reference())
+    holes, interval = _holes_and_first_interval(root)
+    first = holes[1].find("d:linearReferencing", NS)
+    assert first is not None
+    second = etree.fromstring(etree.tostring(first))
+    for element in second.iter():
+        ident = element.get(f"{{{GML}}}id")
+        if ident:
+            element.set(f"{{{GML}}}id", ident.replace("-lrs", "-lrs2"))
+        if element.tag == f"{{{GML}}}identifier" and element.text:
+            element.text = element.text.replace("-lrs", "-lrs2")
+    first.addnext(second)
+    interval.set("srsName", f"#{holes[1].get(f'{{{GML}}}id')}-lrs2")
+    xml = _bytes(root)
+    assert not _errors(xml)
+    result = conformance.accept(xml, "grouting")
+    assert result.accepted, [(o.requirement.id, o.items[:2]) for o in result.outcomes]

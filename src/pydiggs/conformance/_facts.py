@@ -27,7 +27,7 @@ from typing import Final
 
 from pydiggs.conformance._rng import Rng
 from pydiggs.conformance._scenario import Dataset
-from pydiggs.model import Measurement, Model, Procedure, Quantity, ResultTable
+from pydiggs.model import Feature, Measurement, Model, Procedure, Quantity, ResultTable
 from pydiggs.model._values import Column
 
 __all__ = [
@@ -349,6 +349,70 @@ def _feature_key(model: Model, measurement: Measurement) -> str | None:
             if key:
                 break
     return key
+
+
+#: How far up a feature's parent chain :func:`_foreign_owner` looks. A well in a boring is
+#: one step; the limit bounds the work a file of features nested without end can cause.
+_MAX_PARENTS: Final = 32
+
+
+def _lrs_owners(model: Model) -> dict[str, frozenset[str]]:
+    """Which features own each linear referencing system: ``#<gml:id>`` -> feature keys.
+
+    A feature owns the system the model records for it (:attr:`Feature.lrs`, the first
+    one it holds). A system no feature records (a feature's second one, one defined
+    outside every feature) has no owner and no entry. One pass over the features.
+    """
+    owners: dict[str, set[str]] = {}
+    for feature in model.features:
+        if feature.lrs:
+            owners.setdefault(feature.lrs, set()).add(feature.key)
+    return {lrs: frozenset(keys) for lrs, keys in owners.items()}
+
+
+def _foreign_owner(
+    model: Model, owners: dict[str, frozenset[str]], srs: str | None, feature: str | None
+) -> str | None:
+    """The key of the unrelated feature whose linear referencing system ``srs`` names.
+
+    ``feature`` is the key of the feature a position belongs to, and ``owners`` is
+    :func:`_lrs_owners` of the model. None, which is the usual answer, when the system
+    is the feature's own, or that of a feature up its parent chain (a well in a boring
+    may give depths along the boring), or one no feature owns (a feature's second
+    system, a project-wide one, a CRS that is not a system of the file), or when the
+    feature is not known. Otherwise the system belongs only to features the position
+    has nothing to do with, and the first of them by key is returned.
+
+    Only ``pydiggs conformance accept`` asks this. A challenge is graded without it:
+    what :func:`observe` reads is part of a suite version.
+    """
+    if not srs or feature is None:
+        return None
+    ref = model.crs.get(srs)
+    system = f"#{ref.local}" if ref is not None and ref.form == "local" and ref.local else srs
+    owned_by = owners.get(system)
+    if not owned_by:
+        return None
+    seen: set[str] = set()
+    key: str | None = feature
+    while key is not None and key not in seen and len(seen) <= _MAX_PARENTS:
+        if key in owned_by:
+            return None
+        seen.add(key)
+        node = model.get(key)
+        key = node.parent if isinstance(node, Feature) else None
+    return min(owned_by)
+
+
+def _depth_system(table: ResultTable) -> str | None:
+    """The ``srsName`` the depths of ``table`` are along: the one :func:`_depths` reads by."""
+    if any(c.name in ("position", "top") for c in table.domain.index):
+        return table.domain.crs
+    if table.extent is not None and table.extent.top is not None:
+        return table.extent.lrs
+    if table.location is not None and table.location.dim == 1:
+        return table.location.crs
+    return None
 
 
 def _column_si(column: Column) -> tuple[float, float, str] | None:

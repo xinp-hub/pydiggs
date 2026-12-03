@@ -689,9 +689,13 @@ cutter soil mixing), grout batches and mixes, grouting programmes or cutoff wall
   and dilation angles, coefficient of earth pressure) and the kind of probe
   (`pressuremeterType`) are not graded either.
 - **Whose linear referencing system a depth names.** A depth along a hole is read in the
-  unit of the linear referencing system its `srsName` names. Whether that system is the
-  one of the hole the value belongs to is not checked, in any class: a depth that names
-  another hole's system with the same unit is read as the same depth.
+  unit of the linear referencing system its `srsName` names. When a challenge is graded,
+  whether that system is the one of the hole the value belongs to is not checked, in any
+  class: a depth that names another hole's system with the same unit is read as the same
+  depth. `accept` does check it, for a test's result values and for a grout stage (see
+  `accept.position` in
+  [Check a delivered file](#check-a-delivered-file-owner-acceptance)). Grading will from
+  the next suite version: what a challenge is graded on is part of its suite version.
 - **Grouting: stage grouting as the record states it.** The `grouting` challenge grades
   the values of a hole, of each stage and of each injection log reading listed in
   [grouting](#grouting). A stage's `startTimePressurizing`, `holeVolume`, `strokeCount`,
@@ -897,7 +901,7 @@ spt: ACCEPTED
   PASS     accept.present   (1/1) The file holds at least one test of standard penetration and other driven tests: a measurement whose procedure is DrivenPenetrationTest.
   PASS     accept.located   (15/15) Every such test names the sampling feature (borehole, sounding) it was made in, directly or through the sample it was made on, and that feature is in the file.
   PASS     accept.result    (15/15) Every such test reports at least one value of a property that the DIGGS properties dictionary defines for its procedure. A cell that is empty, or is the nullValue its property declares, is not a value.
-  PASS     accept.position  (15/15) Every such result value is placed along its feature: a depth or position in a length unit DIGGS can convert.
+  PASS     accept.position  (15/15) Every such result value is placed along its feature: a depth or position in a length unit DIGGS can convert. A depth along a linear referencing system is along the feature's own, or that of the feature it sits in, never another feature's.
   ...
 ```
 
@@ -926,7 +930,7 @@ judgement. `pydiggs.conformance.requirements(family)` lists them with their sour
 | `accept.present` | At least one test of the family: a measurement whose procedure is one of the family's elements (`DrivenPenetrationTest` for `spt`; `StaticConePenetrationTest` for `cpt`; `PorePressureDissipationTest` for `dissipation`; `InsituVaneTest`, `FlatPlateDilatometerTest` or another of the family's procedures for `in-situ-strength`; `PressuremeterTest` for `pressuremeter`; the ten laboratory index procedures). For piles: at least one pile and one `PileDrivingRecord`. For `mwd`: at least one `MeasurementWhileDrilling` log. For `monitoring`: at least one `Monitor` series. For `grouting`: at least one `LinearGroutingActivity` with a `GroutStage`. | The family's DIGGS 3.0.0 elements ([classes](#classes-and-what-cannot-be-tested-yet)) |
 | `accept.located` | Every such test names the borehole or sounding it was made in, directly or through its sample, and that feature is in the file. For `mwd`: every drilling log names its borehole or sounding. For `monitoring`: every series names its well, borehole or station. For piles: every driving record's `PileDrivingActivity` names one pile of the file, and its tip locations are on no other pile. For `grouting`: every `LinearGroutingActivity` names one borehole or other sampling feature of the file. | `samplingFeatureRef` and `sampleRef` of a measurement; `samplingFeatureRef` of a construction activity (exactly one) |
 | `accept.result` | Every such test reports at least one value of a property the DIGGS dictionary defines for its procedure (for SPT: `n_value`, `n60`, `n1_60` or `relative_density`). For piles: every driving record has a value of a pile-driving property at a pile tip depth. For `mwd`: every log has a value of a drilling channel, a property `mwd_properties.xml` defines other than `depth` and `time`. For `monitoring`: every series has a value, and where the dictionary defines properties for the series' procedure (for `WaterLevelMonitoring`: `water_depth`, `water_elev`, `temperature`) it is of one of them. For `grouting`: every `GroutStage` has a measure of its own (its take, an injection pressure, its Lugeon value) in a unit DIGGS can convert, or a value in its injection log of a property `gr_inj_properties.xml` defines for a `GroutStage`. A cell that is empty, or is the `nullValue` its property declares, is not a value. | `outcome` of a test (required); the `Occurrence` entries of `properties.xml`, `pil_properties.xml`, `mwd_properties.xml` and `gr_inj_properties.xml`; `nullValue` of a `Property` |
-| `accept.position` | Every such result value is placed along its feature, in a length unit DIGGS can convert. (Not for piles: `accept.result` asks for the tip depth. Not for `mwd`: DIGGS lets a drilling log be placed by depth or by time. Not for `monitoring`: a series is placed by time, see `accept.time`.) For `grouting`: every `GroutStage` has a `stageInterval` along its hole, a top and a base in a length unit DIGGS can convert. | `outcome`: "the associated locations that the measurement results relate to"; `stageInterval` of a `GroutStage` |
+| `accept.position` | Every such result value is placed along its feature, in a length unit DIGGS can convert. A depth along a linear referencing system is along the system of the feature the test was made in, or of a feature that one sits in (a well in a boring), or along a system no feature of the file owns; a depth along the system of another, unrelated feature fails. (Not for piles: `accept.result` asks for the tip depth. Not for `mwd`: DIGGS lets a drilling log be placed by depth or by time. Not for `monitoring`: a series is placed by time, see `accept.time`.) For `grouting`: every `GroutStage` has a `stageInterval` along its hole, a top and a base in a length unit DIGGS can convert, along the system of the hole its activity names (or of a feature that hole sits in, or one no feature owns). | `outcome`: "the associated locations that the measurement results relate to"; `stageInterval` of a `GroutStage` |
 | `accept.time` | For `monitoring` only: every series that reports a value gives one time, or one elapsed time, for each result row. | `outcome` of a `Monitor`: a `TemporalResult`, whose `timeDomain` is required |
 
 !!! warning "What an acceptance check does not show"

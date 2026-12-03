@@ -12,6 +12,7 @@ import jsonschema
 import pytest
 from lxml import etree
 
+import pydiggs
 from pydiggs import cli, conformance
 from pydiggs.conformance import _accept, _mwd, _requirements
 from pydiggs.errors import InstanceReadError
@@ -281,6 +282,164 @@ def test_a_missing_or_large_file_is_an_error(tmp_path: Path) -> None:
         conformance.accept(tmp_path / "none.xml", "spt")
     with pytest.raises(InstanceReadError):
         conformance.accept(b"x" * 20, "spt", max_bytes=10)
+
+
+# --- whose linear referencing system a depth is along --------------------------------
+
+DIGGS_NS = "http://diggsml.org/schemas/3"
+GML_NS = "http://www.opengis.net/gml/3.2"
+XLINK_NS = "http://www.w3.org/1999/xlink"
+XML_NS = {"d": DIGGS_NS, "gml": GML_NS}
+
+
+def _serialised(root: etree._Element) -> bytes:
+    return bytes(etree.tostring(root, xml_declaration=True, encoding="UTF-8"))
+
+
+def _holes_and_first_location(root: etree._Element) -> tuple[list[etree._Element], etree._Element]:
+    """The boreholes of an SPT reference file, and where its first test's value is."""
+    holes = root.findall("d:samplingFeature/d:Borehole", XML_NS)
+    location = root.find(".//d:Test/d:outcome/d:TestResult/d:location/d:PointLocation", XML_NS)
+    assert len(holes) >= 2 and location is not None
+    assert location.get("srsName") == f"#{holes[0].get(f'{{{GML_NS}}}id')}-lrs"
+    return holes, location
+
+
+def _sits_in(feature: etree._Element, parent: etree._Element) -> None:
+    """Make ``feature`` name ``parent`` as the feature it sits in (its samplingFeatureRef)."""
+    ref = etree.Element(f"{{{DIGGS_NS}}}samplingFeatureRef")
+    ref.set(f"{{{XLINK_NS}}}href", f"#{parent.get(f'{{{GML_NS}}}id')}")
+    systems = feature.find("d:linearReferencing", XML_NS)
+    assert systems is not None
+    systems.addnext(ref)
+
+
+def _second_system(feature: etree._Element) -> str:
+    """Give ``feature`` a second linear referencing system, a copy of its first; its id."""
+    first = feature.find("d:linearReferencing", XML_NS)
+    assert first is not None
+    second = etree.fromstring(etree.tostring(first))
+    for element in second.iter():
+        ident = element.get(f"{{{GML_NS}}}id")
+        if ident:
+            element.set(f"{{{GML_NS}}}id", ident.replace("-lrs", "-lrs2"))
+        if element.tag == f"{{{GML_NS}}}identifier" and element.text:
+            element.text = element.text.replace("-lrs", "-lrs2")
+    first.addnext(second)
+    system = second.find("d:LinearSpatialReferenceSystem", XML_NS)
+    assert system is not None
+    return str(system.get(f"{{{GML_NS}}}id"))
+
+
+def test_a_depth_along_another_holes_system_fails_position(spt: str) -> None:
+    # Both systems have the same unit, so the depth reads as the same number of metres:
+    # only whose system it is tells the two apart.
+    root = etree.fromstring(spt.encode())
+    holes, location = _holes_and_first_location(root)
+    own, other = (hole.findtext("gml:name", namespaces=XML_NS) for hole in holes[:2])
+    location.set("srsName", f"#{holes[1].get(f'{{{GML_NS}}}id')}-lrs")
+    result = conformance.accept(_serialised(root), "spt")
+    statuses = _statuses(result)
+    assert statuses.pop("accept.position") == "fail"
+    assert set(statuses.values()) == {"pass"}
+    position = result.outcome("accept.position")
+    assert (position.failed, position.total - position.passed) == (1, 1)
+    assert position.items == (
+        (
+            "ISPT-1",
+            "1 result value(s) are placed along the linear referencing system of another"
+            f" feature, {other}, not that of {own}, the feature the test was made in",
+        ),
+    )
+
+
+def test_a_depth_along_another_holes_system_is_still_graded_as_before() -> None:
+    # Grading reads a depth in the unit of the system it names and no more; that is part
+    # of the suite version, so only `accept` asks whose system it is.
+    challenge = conformance.new("spt-export", product="Demo", version="1", seed="demo")
+    reference = challenge.reference()
+    root = etree.fromstring(reference)
+    holes, location = _holes_and_first_location(root)
+    location.set("srsName", f"#{holes[1].get(f'{{{GML_NS}}}id')}-lrs")
+    moved = _serialised(root)
+    assert not conformance.accept(moved, "spt").accepted
+    expected = conformance.grade(challenge, reference).to_dict()
+    found = conformance.grade(challenge, moved).to_dict()
+    assert expected["verdict"] == "pass"
+    assert {k: v for k, v in found.items() if k != "submission"} == {
+        k: v for k, v in expected.items() if k != "submission"
+    }
+
+
+def test_a_depth_along_the_system_of_the_feature_its_feature_sits_in_passes(spt: str) -> None:
+    # A well in a boring may give its depths along the boring.
+    root = etree.fromstring(spt.encode())
+    holes, location = _holes_and_first_location(root)
+    _sits_in(holes[0], holes[1])
+    location.set("srsName", f"#{holes[1].get(f'{{{GML_NS}}}id')}-lrs")
+    xml = _serialised(root)
+    model = pydiggs.read_bytes(xml)
+    assert model.features[0].parent == model.features[1].key
+    result = conformance.accept(xml, "spt")
+    assert result.outcome("accept.position").status == "pass"
+    # The other way round is not a parent: a value in the outer feature along the system
+    # of a feature inside it fails.
+    root = etree.fromstring(spt.encode())
+    holes, location = _holes_and_first_location(root)
+    _sits_in(holes[1], holes[0])
+    location.set("srsName", f"#{holes[1].get(f'{{{GML_NS}}}id')}-lrs")
+    assert conformance.accept(_serialised(root), "spt").outcome("accept.position").status == "fail"
+
+
+def test_features_that_sit_in_each_other_do_not_loop(spt: str) -> None:
+    root = etree.fromstring(spt.encode())
+    holes, location = _holes_and_first_location(root)
+    assert len(holes) >= 3  # two that name each other, and a third
+    _sits_in(holes[0], holes[1])
+    _sits_in(holes[1], holes[0])
+    location.set("srsName", f"#{holes[2].get(f'{{{GML_NS}}}id')}-lrs")
+    position = conformance.accept(_serialised(root), "spt").outcome("accept.position")
+    assert position.status == "fail" and position.failed == 1
+
+
+def test_a_depth_along_a_system_no_feature_owns_passes(spt: str) -> None:
+    # The model records one system per feature, its first. A second one is not known to
+    # be any feature's own, so a depth along it is not said to be on another feature.
+    root = etree.fromstring(spt.encode())
+    holes, location = _holes_and_first_location(root)
+    location.set("srsName", f"#{_second_system(holes[1])}")
+    xml = _serialised(root)
+    result = conformance.accept(xml, "spt")
+    assert result.accepted, [(o.requirement.id, o.items[:2]) for o in result.outcomes]
+    position = result.outcome("accept.position")
+    assert position.passed == position.total >= 1
+
+
+OFFICIAL = Path(__file__).parent / "fixtures" / "official" / "3.0"
+
+
+@pytest.mark.parametrize(
+    ("name", "accepted"),
+    [
+        ("Aeromag.xml", set()),
+        ("Borehole-CPT_Example_Annotated.xml", {"spt", "cpt", "in-situ-strength", "lab-index"}),
+        ("GeophysicalFieldSurveyExamples.xml", set()),
+        ("MWDExample.xml", {"mwd"}),
+        ("Piezometer_Example.xml", {"lab-index", "monitoring"}),
+        ("PorePressureDissipation_Example.xml", set()),
+        ("TrenchWallExample.xml", set()),
+    ],
+)
+def test_no_official_example_places_a_depth_on_another_feature(
+    name: str, accepted: set[str]
+) -> None:
+    # The examples DIGGS publishes are accepted for the families they were before the
+    # check, and none fails it: the geophysical one has a feature with two systems.
+    for family in FAMILIES:
+        result = conformance.accept(OFFICIAL / name, family)
+        assert result.accepted == (family in accepted), (name, family)
+        for outcome in result.outcomes:
+            assert not any("another feature" in message for _, message in outcome.items)
 
 
 # --- reports ------------------------------------------------------------------------
