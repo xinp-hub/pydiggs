@@ -813,12 +813,11 @@ It is the same suite: a challenge made on the page is the folder `pydiggs confor
 writes (as a ZIP), its evidence is the document `grade` writes for the same files, and
 each side verifies the other's, as long as the page's pyDIGGS grades that suite version (a
 challenge of a newer suite than the page runs is refused there until the client follows). A result is self-tested there too. The page offers the
-classes of the pyDIGGS it runs (in 1.21, all 18: `spt`, `cpt`, `dissipation`,
-`in-situ-strength`, `pressuremeter`, `mwd`, `lab-index`, `deep-foundations` and
-`monitoring`, export and import), its challenges and evidence are of suite 1.0-beta.4, and
+classes of the pyDIGGS it runs (in 1.22, all 20: `spt`, `cpt`, `dissipation`,
+`in-situ-strength`, `pressuremeter`, `mwd`, `lab-index`, `deep-foundations`, `grouting`
+and `monitoring`, export and import), its challenges and evidence are of suite 1.0-beta.4, and
 it still grades and verifies a challenge of suite 1.0-beta.2 or 1.0-beta.3
-([versions](#versions)). The `grouting` classes are newer than that release: until the
-page runs a release that has them, make and grade their challenges on the command line.
+([versions](#versions)).
 
 A [pairwise challenge](#test-two-products-together) is made on the page too: in step 1,
 choose an import class and give the other product's passing evidence and the DIGGS file it
