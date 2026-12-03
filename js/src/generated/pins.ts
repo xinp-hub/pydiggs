@@ -5,12 +5,12 @@ export const PYODIDE_VERSION: string = "314.0.7";
 /** Subresource Integrity hash of that release's pyodide.mjs loader. */
 export const PYODIDE_SRI: string = "sha384-Lp79fMwxa4n2BLtugpUAoQMlbxIdg8iCUiP1r3h7nJLkQjwlXT1JzZTeHVL+f4Dg";
 /** The pydiggs release the worker installs from PyPI unless given a wheel URL: the pinned one. */
-export const PYDIGGS_VERSION: string = "1.20.0";
+export const PYDIGGS_VERSION: string = "1.21.0";
 /**
  * The published wheel of PYDIGGS_VERSION and its sha256, from js/pydiggs-wheel.json;
  * null only in a build with no pin file (then micropip installs it by version).
  */
-export const PYDIGGS_WHEEL: { url: string; sha256: string } | null = { url: "https://files.pythonhosted.org/packages/fd/00/c897a0b5d756ebae6aface5991a73bf50eaa7f4bd68d2d2a41f0baf2ad71/pydiggs-1.20.0-py3-none-any.whl", sha256: "ec3f4ef7ddabb150939e21713e9e293a7be4934205b9f8defc3aa6e2957a53d4" };
+export const PYDIGGS_WHEEL: { url: string; sha256: string } | null = { url: "https://files.pythonhosted.org/packages/83/0f/6202ef43c3dcd3a59335aee81c68cdf9b4f55d9685f42e16787f93207704/pydiggs-1.21.0-py3-none-any.whl", sha256: "f28de4432ff339fd83aa8c096c5109f6aab8b014c5040d926b453fd3cdcdd334" };
 /** Largest document the worker accepts, in bytes, unless configured lower. */
 export const DEFAULT_MAX_BYTES: number = 25 * 1024 * 1024;
 /** The diggs-findings schema these types were generated from. */
