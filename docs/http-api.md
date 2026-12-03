@@ -424,8 +424,9 @@ Size the host for *ASGI server processes × pydiggs workers × about 2 GiB*.
 ### Unknown query parameters
 
 From pyDIGGS 1.14, `/v1/validate`, `/v1/read`, `/v1/convert`, `/v1/ags4/check`,
-`/v1/diff` and `/v1/rules` refuse a query parameter they do not take, so a misspelt
-option (`?max_change=5`) is an error rather than a silent default:
+`/v1/diff` and `/v1/rules` refuse a query parameter they do not take, and so do the
+`/v1/tables/*` endpoints since they were added in 1.17 (each takes only `name`). A
+misspelt option (`?max_change=5`) is therefore an error rather than a silent default:
 
 ```json
 {"type": "https://xinp-hub.github.io/pydiggs/http-api/#problem-invalid-parameter",

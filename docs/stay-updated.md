@@ -28,4 +28,7 @@ integrate pyDIGGS, and what is coming next. Patch releases are not emailed.
 ## What a release contains
 
 Each release's notes come from the [changelog](history.md). pyDIGGS releases only add
-features: code written against an earlier 1.x release keeps working.
+features: code written against an earlier 1.x release keeps working. The one exception is
+recorded in the changelog with its upgrade path: since 1.14 the
+[HTTP API](http-api.md#unknown-query-parameters) refuses a query parameter an endpoint
+does not take, and `unknown_query="ignore"` restores the old behaviour until 2.0.
