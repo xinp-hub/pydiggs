@@ -270,7 +270,7 @@ def _token(info: ClassInfo, seed: str, suite: str = SUITE_VERSION) -> str:
 
 
 #: Scenarios whose export challenge is a DIGGS tables profile package (pydiggs.tables).
-#: The pile scenario is not: the profile has no pile tables yet.
+#: The pile and grouting scenarios are not: the profile has no pile or grouting tables yet.
 PROFILE_SCENARIOS: Final = frozenset(
     {"spt", "cpt", "lab", "mwd", "dissipation", "in-situ-strength", "pressuremeter", "monitoring"}
 )
@@ -296,6 +296,29 @@ _GRADED_TOO: Final = {
         "  `PressuremeterTestTrial`), found by its number, `trialNo`.",
         "- A test the tables give no loop has none in the file, and a limit pressure the",
         "  tables leave empty was not reached: it is not worked out from anything.",
+    ),
+    "grouting": (
+        "- A value the tables leave empty is not in the file as a zero: a stage with no",
+        "  water test has no Lugeon value. A take of 0 is a value, and is in the file.",
+        "- Each hole's grouting is one `LinearGroutingActivity` that names the hole; each",
+        "  stage is a `GroutStage` found by its top along the hole, and its injection log",
+        "  is its `InjectionTimeSeries`.",
+        "- Each value is looked for in one DIGGS element, which `columns.csv` names. Of the",
+        "  hole: `groutingType`, `groutingInterval`, `totalGroutVolumeAtFeature`. Of the",
+        "  stage: `stageInterval` (top and base), `stageType`, `maxInjectionPressure`,",
+        "  `minInjectionPressure`, `startTimeFilling` (the start; `startTimePressurizing`",
+        "  is another time and is not read as it), `endTime`, `injectionTerminatedBy`,",
+        "  `totalGroutTake` and `waterLugeonValue`. Of the log: the properties `grout_flow`,",
+        "  `grout_pressure` and `take` of the grout injection dictionary.",
+        "- `grouting_type`, `stage_type` and `terminated_by` are carried as written, letter",
+        "  case included: they are the names DIGGS gives these values. White space around",
+        "  a name is ignored.",
+        "- A reading is found by its time, compared as an instant: any offset from UTC that",
+        "  names the same instant is right, and a time with no offset names none.",
+        "- A time the tables have no reading at while a stage is grouted (the pump was",
+        "  stopped) has none in the file either.",
+        "- Every value is carried as the tables state it: no Lugeon value, take per length",
+        "  or total is worked out from anything.",
     ),
 }
 
@@ -419,6 +442,7 @@ def _readme(
             "- Every value of the tables is in the file, at its depth, within the precision",
             "  the table gives. You may export in any unit, as long as the file states it.",
             "- Where the file gives a source value more than once, every one must agree.",
+            *_GRADED_TOO.get(_graded_too(info.scenario, suite), ()),
             "",
             "## Tables",
             "",

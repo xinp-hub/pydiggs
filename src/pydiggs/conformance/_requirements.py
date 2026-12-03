@@ -8,8 +8,8 @@ is plausible or enough.
 
 A family plugs in through :func:`pydiggs.conformance._registry.acceptance`: a family whose
 catalogue elements are test procedures gets :func:`test_profile`; a family with its own
-shape (piles and driving records, drilling logs, monitoring series) has its own profile
-here.
+shape (piles and driving records, drilling logs, monitoring series, grout stages) has its
+own profile here.
 """
 
 from __future__ import annotations
@@ -21,9 +21,9 @@ from functools import cache
 from importlib import resources
 from typing import Final
 
-from pydiggs.conformance import _facts, _piles
+from pydiggs.conformance import _facts, _grouting, _piles
 from pydiggs.conformance._catalogue import Family
-from pydiggs.model import ExtraNode, Feature, Measurement, Model
+from pydiggs.model import ExtraNode, Feature, Measurement, Model, Other
 from pydiggs.model._values import Column
 
 __all__ = [
@@ -32,6 +32,7 @@ __all__ = [
     "Profile",
     "Requirement",
     "defined_properties",
+    "grouting_profile",
     "monitoring_profile",
     "pile_profile",
     "test_profile",
@@ -42,6 +43,7 @@ MAX_ITEMS: Final = 200
 
 _PROPERTIES: Final = "properties.xml"
 _PILE_PROPERTIES: Final = "codes/pil_properties.xml"
+_GROUT_PROPERTIES: Final = "codes/gr_inj_properties.xml"
 _DIGGS_NS: Final = "http://diggsml.org/schemas/3"
 _GML_NS: Final = "http://www.opengis.net/gml/3.2"
 
@@ -608,6 +610,171 @@ def pile_profile(family: Family) -> Profile:
                     " PileDrivingRecord pileTipLocation.",
                 ),
                 results,
+            ),
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------- grouting
+
+
+def _activities(model: Model) -> list[tuple[str, Other]]:
+    """Every ``LinearGroutingActivity``: (its name, the activity)."""
+    return [
+        (other.name or other.gml_id or other.key, other)
+        for other in model.others
+        if other.element == _grouting.ACTIVITY
+    ]
+
+
+def _grout_stages(model: Model, budget: _piles._Budget) -> list[tuple[str, ExtraNode]]:
+    """Every ``GroutStage`` of a ``LinearGroutingActivity``: (the activity's name, the stage).
+
+    ``budget`` is the one budget of the check that asks: everything the check looks at
+    is charged to it, so the work of a check is bounded however the file is shaped.
+    """
+    return [
+        (name, stage)
+        for name, activity in _activities(model)
+        for stage in _grouting.stages(activity.extra, budget)
+    ]
+
+
+def _stage_reports(stage: ExtraNode, defined: frozenset[str], budget: _piles._Budget) -> bool:
+    """Whether a ``GroutStage`` reports a value: a measure of its own, or a logged value.
+
+    A measure is one of the stage's own elements with a number in a unit DIGGS can
+    convert (its take, an injection pressure, its Lugeon value). A logged value is a
+    cell of its ``InjectionTimeSeries`` that holds a number of a property in ``defined``
+    and is not the ``nullValue`` its property declares. Where the stage is does not
+    matter here (``accept.position`` asks that). Every node and cell looked at is charged
+    to ``budget``.
+    """
+    measures = {"@" + local for local in _grouting.MEASURES}
+    values, _texts = _grouting.stage_content(stage, budget)
+    if any(key in measures for key, _, _ in values):
+        return True
+    for holder in stage.children:
+        if not budget.spend():
+            return False
+        series = (
+            _piles._child(holder, _grouting.SERIES)
+            if _piles._is(holder, "injectionTimeSeries")
+            else None
+        )
+        result = _piles._path(series, "results", "ResultSet")
+        if result is None:
+            continue
+        columns = _piles._columns(result, budget)
+        for row in _piles._rows(_piles._child(result, "dataValues")):
+            for (key, _uom, null), cell in zip(columns, row, strict=False):
+                if not budget.spend():
+                    return False
+                number = _piles._float(cell)
+                if key in defined and number is not None and number != null:
+                    return True
+    return False
+
+
+def grouting_profile(family: Family) -> Profile:
+    """The requirements of the grouting family: stage grouting along a hole.
+
+    A grouting record is a construction activity (``LinearGroutingActivity``), not a
+    test, so its stages are asked for where a test profile asks for tests: each in its
+    hole, placed along it, and reporting a value.
+    """
+    activity, stage = _grouting.ACTIVITY, _grouting.STAGE
+
+    def present(model: Model) -> Check:
+        found = _grout_stages(model, _piles._Budget(_piles._MAX_NODES))
+        failures = [] if found else [("file", f"no {activity} with a {stage}")]
+        return _check(failures, 1)
+
+    def located(model: Model) -> Check:
+        holes = _grouting._holes(model)
+        found = _activities(model)
+        failures = [
+            (name, f"the {activity} names no single borehole or other sampling feature of the file")
+            for name, other in found
+            if len(holes.get(other.key, [])) != 1
+        ]
+        return _check(failures, len(found))
+
+    def results(model: Model) -> Check:
+        defined = defined_properties(_GROUT_PROPERTIES, stage)
+        budget = _piles._Budget(_piles._MAX_NODES)
+        found = _grout_stages(model, budget)
+        failures = [
+            (
+                name,
+                f"a {stage} that reports no value: no measure of its own (take, injection"
+                " pressure, Lugeon value) and no value in its injection log of a property"
+                f" the DIGGS grout injection dictionary defines for {stage}",
+            )
+            for name, node in found
+            if not _stage_reports(node, defined, budget)
+        ]
+        return _check(failures, len(found))
+
+    def positioned(model: Model) -> Check:
+        budget = _piles._Budget(_piles._MAX_NODES)
+        found = _grout_stages(model, budget)
+        failures = [
+            (
+                name,
+                f"a {stage} with no stageInterval along its hole in a length unit DIGGS can"
+                " convert",
+            )
+            for name, node in found
+            if _grouting.stage_of(model, node, budget) is None
+        ]
+        return _check(failures, len(found))
+
+    return Profile(
+        family,
+        (
+            (
+                Requirement(
+                    "accept.present",
+                    f"The file holds at least one {activity} with at least one {stage}.",
+                    f"DIGGS 3.0.0 Grouting.xsd: {activity} and its groutStage ({stage}).",
+                ),
+                present,
+            ),
+            (
+                Requirement(
+                    "accept.located",
+                    f"Every {activity} names the borehole or other sampling feature it was"
+                    " done in, and that feature is in the file.",
+                    "DIGGS 3.0.0 AbstractConstructionActivityType: samplingFeatureRef,"
+                    " exactly one.",
+                ),
+                located,
+            ),
+            (
+                Requirement(
+                    "accept.result",
+                    f"Every {stage} reports at least one value: a measure of its own (its"
+                    " take, an injection pressure, its Lugeon value) in a unit DIGGS can"
+                    " convert, or a value in its injection log of a property the DIGGS grout"
+                    f" injection dictionary defines for {stage}. A cell that is empty, or is"
+                    " the nullValue its property declares, is not a value.",
+                    f"DIGGS 3.0.0 {stage}Type; DIGGS grout injection dictionary"
+                    " (gr_inj_properties.xml): Occurrence conditionalElementXpath"
+                    f" ancestor::diggs:{stage}.",
+                ),
+                results,
+            ),
+            (
+                Requirement(
+                    "accept.position",
+                    f"Every {stage} is placed along its hole: its stageInterval gives a top"
+                    " and a base in a length unit DIGGS can convert.",
+                    f"DIGGS 3.0.0 {stage}Type: stageInterval ('the depth interval for the"
+                    " stage (measured along the centerline of the borehole), where the grout"
+                    " material was emplaced'); DIGGS units of measure dictionary.",
+                ),
+                positioned,
             ),
         ),
     )

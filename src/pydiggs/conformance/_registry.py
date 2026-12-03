@@ -2,8 +2,8 @@
 
 SPT and CPT share the generic answer key and reader of :mod:`._facts`. The laboratory
 scenario brings its own key; the pile scenario its own key, reader and file builder; so
-do the MWD, dissipation, in-situ strength, pressuremeter and monitoring scenarios
-(:data:`_OWN`).
+do the MWD, dissipation, in-situ strength, pressuremeter, grouting and monitoring
+scenarios (:data:`_OWN`).
 Everything else in the suite asks this module.
 """
 
@@ -14,6 +14,7 @@ from typing import Final, Protocol
 from pydiggs.conformance import (
     _dissipation,
     _facts,
+    _grouting,
     _insitu,
     _lab,
     _monitoring,
@@ -49,6 +50,7 @@ _OWN: Final[dict[str, _Scenario]] = {
     _dissipation.SCENARIO: _dissipation,
     _insitu.SCENARIO: _insitu,
     _pressuremeter.SCENARIO: _pressuremeter,
+    _grouting.SCENARIO: _grouting,
     _monitoring.SCENARIO: _monitoring,
 }
 
@@ -122,11 +124,13 @@ def acceptance(family: Family) -> Profile:
     """What a delivered file of ``family`` must hold (``pydiggs conformance accept``).
 
     A family whose catalogue elements are test procedures gets the generic test profile;
-    a family with another shape (piles, drilling logs, monitoring series) names its own
-    profile here.
+    a family with another shape (piles, drilling logs, monitoring series, grout stages)
+    names its own profile here.
     """
     if family.scenario == _piles.SCENARIO:
         return _requirements.pile_profile(family)
+    if family.scenario == _grouting.SCENARIO:
+        return _requirements.grouting_profile(family)
     if family.scenario == _mwd.SCENARIO:
         return _requirements.mwd_profile(family)
     if family.scenario == _monitoring.SCENARIO:

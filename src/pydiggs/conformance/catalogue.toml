@@ -204,6 +204,8 @@ elements = [
 id = "grouting"
 group = "Construction"
 title = "Grouting and soil mixing"
+scenario = "grouting"
+note = "Graded: stage grouting (rock and permeation) of each grout hole: its grouting type, grouting interval and total grout volume; each stage's interval, stage type, highest and lowest injection pressure, start and end time, what ended the injection, grout take and Lugeon value; and every reading of its injection log (grout flow, grout pressure, take) at its time. Continuous grouting (jet grouting, deep and cutter soil mixing), grout batches and mixes, grouting programmes and cutoff walls are not graded yet."
 elements = [
   "GroutingProgram", "ContinuousGrouting", "LinearGroutingActivity", "GroutStage",
   "GroutBatch", "JetGroutingMonitor", "GroutTrenchCutoffWall", "DeepSoilMixingTool",

@@ -46,8 +46,9 @@ a `plan.json` with the load order, and a `README.md`. These are the same tables
 The data is synthetic and is generated for this challenge from its seed, so your next
 challenge has other borings, depths and values.
 
-The pile classes are the exception: the profile has no pile tables yet, so their challenge
-is plain CSV tables (`piles.csv`, `driving.csv`, `hammer.csv` …) with a `columns.csv` that
+The pile and grouting classes are the exceptions: the profile has no pile or grouting
+tables yet, so their challenge is plain CSV tables (`piles.csv`, `driving.csv`,
+`hammer.csv` …; `holes.csv`, `stages.csv`, `injection.csv` …) with a `columns.csv` that
 gives the unit and meaning of every column.
 
 **2. Load the tables into your software and export one DIGGS 3.0.0 file**, the way a user
@@ -282,6 +283,61 @@ which borehole a well is in, and where its screen starts and ends.
 
 Suite 1.0-beta.3 put each piezometer on a borehole, with a sensor depth and no well. A
 challenge of that suite is still made and graded that way ([versions](#versions)).
+
+### Grouting
+
+The `grouting` challenge is stage grouting, rock or permeation, in plain CSV tables, as
+for piles: two or three grout holes in `locations.csv`, each with its grouting type,
+grouting interval and total grout volume in `holes.csv`; three to five stages per hole in
+`stages.csv` (top and base, `descending` or `ascending`, highest and lowest injection
+pressure, start and end time, what ended the injection, grout take and the Lugeon value of
+the water test); and the injection log of every stage in `injection.csv`, a reading every
+one, two or five minutes of `grout_flow`, `grout_pressure` and the cumulative `take`, the
+three properties the DIGGS grout injection dictionary (`gr_inj_properties.xml`) defines
+for a `GroutStage` that the log uses. Depths are in metres, pressures in bar and volumes
+in litres, or feet, psi and US gallons (`gal[US]`). Every value is carried as the grouting
+record states it: the suite works out no Lugeon value, take per length, GIN value or
+total, and checks no value against another.
+
+- **The file's shape.** Each hole is a `Borehole`, and its grouting is one
+  `LinearGroutingActivity` that names it (`samplingFeatureRef`, exactly one, as DIGGS
+  3.0.0 requires of a construction activity), with its `groutingType`,
+  `groutingInterval`, `totalGroutVolumeAtFeature` and one `groutStage` per stage. A
+  `GroutStage` gives its `stageInterval` along the hole, `stageType`,
+  `maxInjectionPressure`, `minInjectionPressure`, `startTimeFilling`, `endTime`,
+  `injectionTerminatedBy`, `totalGroutTake` and `waterLugeonValue` (in `Lu`), and its
+  log is an `InjectionTimeSeries`: a `timeDomain` with one time per reading, and the
+  results.
+- **Where values are looked up.** A hole's values are found on the activity that names
+  it. A stage's values are found on the `GroutStage` whose `stageInterval` starts at the
+  stage's top, in any length unit the hole's linear reference states. A log reading is
+  found by its hole and its time, as an instant: any offset from UTC that names the same
+  instant passes, and a time with no offset names none (see
+  [monitoring](#monitoring)). The start and end times of a stage are compared the same
+  way. Each value is looked for in the one element named above, which `columns.csv`
+  and the challenge's README name too: a stage's start is its `startTimeFilling`, and a
+  `startTimePressurizing` is another time and is not read as the start.
+- **Words are carried exactly.** `grouting_type`, `stage_type` and `terminated_by` are
+  the names DIGGS 3.0.0 gives these values (`Rock`, `descending`, `grout at surface`,
+  `GIN value (pressure x volume limit)` …). Each must be in the file as written, letter
+  case included; a different word fails with `conformance.value-differs`. White space
+  around a name is ignored, as XML tools commonly leave it.
+- **A zero is a value.** One stage took no grout (refusal, ended by `pressure limit`):
+  its take of 0, and every flow and take of its log, must be in the file.
+- **Nothing is invented.** One stage had no water test: its Lugeon value is empty and
+  must stay absent. The pump of one stage was stopped for two to five readings: a file
+  that gives a reading at one of those times fails with `conformance.value-invented`.
+- **Any unit DIGGS can convert.** Values are compared in SI (metres, pascals, cubic
+  metres, cubic metres per second), so a file may state `kPa` for a pressure given in
+  bar, or `m3` for a volume in US gallons, as long as its numbers are in the unit it
+  states.
+
+The import class asks how many stages a hole has and whether it was grouted ascending or
+descending, a stage's take, highest pressure (in the other unit) and Lugeon value, what
+ended a stage's injection (as the file names it; letter case is not judged in an answer),
+the take of the refusal stage, the top of the stage with no water test, the grout flow at
+a time given in UTC, a hole's total grout volume, and the grout pressure when the stopped
+pump started again.
 
 ## Test your import
 
@@ -542,6 +598,7 @@ parts of DIGGS have scenario challenges, each in both directions:
 | `cpt` | Piezocone soundings: qc in MPa beside fs and u2 in kPa, negative pore pressures, a gap where a rod was added |
 | `lab-index` | Water content, Atterberg limits (one specimen non-plastic), bulk and dry density on undisturbed samples, a particle-size curve per boring |
 | `deep-foundations` | Steel pipe, steel H or concrete piles with their driving records: a pile run of zero or one blow, refusal at the end |
+| `grouting` | Stage grouting (rock or permeation) of two or three grout holes: each stage's interval, stage type, injection pressures, times, what ended it, take and Lugeon value, and its injection log (grout flow, pressure and take at each time); a refusal stage with a take of 0, a stage with no water test, a stopped pump, bar and litres or psi and US gallons, times in UTC or with an offset from UTC |
 | `mwd` | Measurement while drilling: one drilling log per boring, with penetration rate, thrust, torque, rotation speed and flushing pressure; a pause for a rod change, readings with no flushing pressure, units such as m/h, bar and rpm |
 | `dissipation` | Dissipation tests in two piezocone soundings: u0, u50 and t50, and the u1 and u2 series by elapsed time in seconds or minutes; one test stopped before t50, one reading with no u2 |
 | `in-situ-strength` | Field vane tests (peak and remoulded torque and strength, vane size; one test with no remoulded reading) and a flat plate dilatometer sounding (A, B and C readings, C at a few depths only), in SI or US units |
@@ -555,7 +612,9 @@ few passing classes are never mistaken for full DIGGS support. A family with a c
 may still grade only part of what it names, and its note in `pydiggs conformance classes`
 says which part: the `monitoring` family grades water level series on wells with
 screens, and not yet stations or other instruments; the `pressuremeter` family grades the values a test reports,
-and not the pressure-volume curve, for which DIGGS defines no property.
+and not the pressure-volume curve, for which DIGGS defines no property; the `grouting`
+family grades stage grouting, and not yet continuous grouting (jet grouting, deep and
+cutter soil mixing), grout batches and mixes, grouting programmes or cutoff walls.
 
 ## Known limits of this version
 
@@ -629,6 +688,21 @@ and not the pressure-volume curve, for which DIGGS defines no property.
   dictionary defines for a `PressuremeterTest` (shear modulus, shear strengths, friction
   and dilation angles, coefficient of earth pressure) and the kind of probe
   (`pressuremeterType`) are not graded either.
+- **Grouting: stage grouting as the record states it.** The `grouting` challenge grades
+  the values of a hole, of each stage and of each injection log reading listed in
+  [grouting](#grouting). A stage's `startTimePressurizing`, `holeVolume`, `strokeCount`,
+  `totalCement`, `volumeInjectionPerLength` and `groutTemperature`, the other columns the
+  grout injection dictionary defines (`apparent_lugeon_value`, `packer_pressure` …), the
+  `type` of a pressure and the activity's `wasteVolume` are allowed and not graded. The
+  Lugeon value is graded on the `GroutStage` only: DIGGS 3.0.0 gives the
+  `waterLugeonValue` of an `InjectionTimeSeries` a measure type that the Lugeon unit is
+  not valid for.
+- **Grouting readings by hole and time.** A log reading is found by its hole and its time,
+  not by the stage that holds it: readings put under the wrong stage of the right hole
+  are not caught. A reading invented where the pump was stopped is caught only at a time
+  the logger would have read at; one added at another time, or before or after a stage's
+  log, is not. The planted defect of the import challenge is one of the three every class
+  shares.
 - **Pressuremeter loops by number, up to two.** A loop is matched by its `trialNo`, so a
   file that numbers its loops otherwise, or gives none, has their values reported as
   missing. A challenge's tests have at most two loops: a loop invented with the number 1
@@ -686,7 +760,7 @@ version draws its own data, so a seed gives other borings and values in another 
 | `1.0-beta.1` | 1.15 | The first suite: `spt` and `cpt`. |
 | `1.0-beta.2` | 1.16, 1.17 | A value where the source leaves the cell empty fails (`conformance.value-invented`); a percentage may be a plain percent number; `lab-index` and `deep-foundations` were added. The `mwd`, `dissipation` and `in-situ-strength` classes joined this suite later, reading a declared `nullValue` as empty from the start. |
 | `1.0-beta.3` | 1.18, 1.19 | A cell that holds the `nullValue` its property declares is empty in `spt`, `cpt`, `lab-index` and `deep-foundations` too: a correct export that marks an unmeasured value that way failed in those classes before, and passes now. A file that declares as `nullValue` a number it also reports as a real value (a `nullValue` of 0 on a column with a real zero) passed before and fails now: that cell is missing, as DIGGS defines it. The `monitoring` and `pressuremeter` classes joined this suite in the release after 1.18; no file of another class is graded differently for them. |
-| `1.0-beta.4` | 1.20 | `monitoring` puts its instruments on wells with screens, each in its borehole, and grades where the well is (its borehole, its screen's top and base, its depth). A pairwise import challenge adds the advisory `file.` questions and the `source-file` stage ([questions only the exporter's file answers](#questions-only-the-exporters-file-answers)); the matrix adds `read-as-written`. The `in-situ-strength` family's title no longer names pressuremeter tests. No file of another class is graded differently, but every seed draws new data, as with any new suite. |
+| `1.0-beta.4` | 1.20 | `monitoring` puts its instruments on wells with screens, each in its borehole, and grades where the well is (its borehole, its screen's top and base, its depth). A pairwise import challenge adds the advisory `file.` questions and the `source-file` stage ([questions only the exporter's file answers](#questions-only-the-exporters-file-answers)); the matrix adds `read-as-written`. The `in-situ-strength` family's title no longer names pressuremeter tests. No file of another class is graded differently, but every seed draws new data, as with any new suite. The `grouting` classes joined this suite in the release after 1.21; no file of another class is graded differently for them. |
 
 **What an older suite version on evidence means.** Evidence states the suite that graded
 it (`suite_version`), and it stays true of that suite: the file passed, or failed, by
@@ -739,7 +813,8 @@ classes of the pyDIGGS it runs (in 1.21, all 18: `spt`, `cpt`, `dissipation`,
 `in-situ-strength`, `pressuremeter`, `mwd`, `lab-index`, `deep-foundations` and
 `monitoring`, export and import), its challenges and evidence are of suite 1.0-beta.4, and
 it still grades and verifies a challenge of suite 1.0-beta.2 or 1.0-beta.3
-([versions](#versions)).
+([versions](#versions)). The `grouting` classes are newer than that release: until the
+page runs a release that has them, make and grade their challenges on the command line.
 
 A [pairwise challenge](#test-two-products-together) is made on the page too: in step 1,
 choose an import class and give the other product's passing evidence and the DIGGS file it
@@ -816,7 +891,7 @@ spt: ACCEPTED
 ```
 
 `--class` is one of `spt`, `cpt`, `dissipation`, `in-situ-strength`, `pressuremeter`,
-`mwd`, `lab-index`, `deep-foundations` and `monitoring`. `--format json`
+`mwd`, `lab-index`, `deep-foundations`, `grouting` and `monitoring`. `--format json`
 prints the result as a
 [`diggs-conformance-acceptance-1.0-beta.1`](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-acceptance-1.0-beta.1.schema.json)
 document (preview; also `conformance.conformance_schema("acceptance")`), `--format html` prints the one-page report, and `--report PATH` also writes
@@ -837,10 +912,10 @@ judgement. `pydiggs.conformance.requirements(family)` lists them with their sour
 | --- | --- | --- |
 | `accept.diggs-3` | The file is a DIGGS 3 document, read to its end. | DIGGS 3.0.0 root element and namespace |
 | `accept.valid` | No validation error (warnings allowed). | DIGGS 3.0.0 XML Schema, the DIGGS dictionaries, the DIGGS Schematron rules |
-| `accept.present` | At least one test of the family: a measurement whose procedure is one of the family's elements (`DrivenPenetrationTest` for `spt`; `StaticConePenetrationTest` for `cpt`; `PorePressureDissipationTest` for `dissipation`; `InsituVaneTest`, `FlatPlateDilatometerTest` or another of the family's procedures for `in-situ-strength`; `PressuremeterTest` for `pressuremeter`; the ten laboratory index procedures). For piles: at least one pile and one `PileDrivingRecord`. For `mwd`: at least one `MeasurementWhileDrilling` log. For `monitoring`: at least one `Monitor` series. | The family's DIGGS 3.0.0 elements ([classes](#classes-and-what-cannot-be-tested-yet)) |
-| `accept.located` | Every such test names the borehole or sounding it was made in, directly or through its sample, and that feature is in the file. For `mwd`: every drilling log names its borehole or sounding. For `monitoring`: every series names its well, borehole or station. For piles: every driving record's `PileDrivingActivity` names one pile of the file, and its tip locations are on no other pile. | `samplingFeatureRef` and `sampleRef` of a measurement; `samplingFeatureRef` of a construction activity (exactly one) |
-| `accept.result` | Every such test reports at least one value of a property the DIGGS dictionary defines for its procedure (for SPT: `n_value`, `n60`, `n1_60` or `relative_density`). For piles: every driving record has a value of a pile-driving property at a pile tip depth. For `mwd`: every log has a value of a drilling channel, a property `mwd_properties.xml` defines other than `depth` and `time`. For `monitoring`: every series has a value, and where the dictionary defines properties for the series' procedure (for `WaterLevelMonitoring`: `water_depth`, `water_elev`, `temperature`) it is of one of them. A cell that is empty, or is the `nullValue` its property declares, is not a value. | `outcome` of a test (required); the `Occurrence` entries of `properties.xml`, `pil_properties.xml` and `mwd_properties.xml`; `nullValue` of a `Property` |
-| `accept.position` | Every such result value is placed along its feature, in a length unit DIGGS can convert. (Not for piles: `accept.result` asks for the tip depth. Not for `mwd`: DIGGS lets a drilling log be placed by depth or by time. Not for `monitoring`: a series is placed by time, see `accept.time`.) | `outcome`: "the associated locations that the measurement results relate to" |
+| `accept.present` | At least one test of the family: a measurement whose procedure is one of the family's elements (`DrivenPenetrationTest` for `spt`; `StaticConePenetrationTest` for `cpt`; `PorePressureDissipationTest` for `dissipation`; `InsituVaneTest`, `FlatPlateDilatometerTest` or another of the family's procedures for `in-situ-strength`; `PressuremeterTest` for `pressuremeter`; the ten laboratory index procedures). For piles: at least one pile and one `PileDrivingRecord`. For `mwd`: at least one `MeasurementWhileDrilling` log. For `monitoring`: at least one `Monitor` series. For `grouting`: at least one `LinearGroutingActivity` with a `GroutStage`. | The family's DIGGS 3.0.0 elements ([classes](#classes-and-what-cannot-be-tested-yet)) |
+| `accept.located` | Every such test names the borehole or sounding it was made in, directly or through its sample, and that feature is in the file. For `mwd`: every drilling log names its borehole or sounding. For `monitoring`: every series names its well, borehole or station. For piles: every driving record's `PileDrivingActivity` names one pile of the file, and its tip locations are on no other pile. For `grouting`: every `LinearGroutingActivity` names one borehole or other sampling feature of the file. | `samplingFeatureRef` and `sampleRef` of a measurement; `samplingFeatureRef` of a construction activity (exactly one) |
+| `accept.result` | Every such test reports at least one value of a property the DIGGS dictionary defines for its procedure (for SPT: `n_value`, `n60`, `n1_60` or `relative_density`). For piles: every driving record has a value of a pile-driving property at a pile tip depth. For `mwd`: every log has a value of a drilling channel, a property `mwd_properties.xml` defines other than `depth` and `time`. For `monitoring`: every series has a value, and where the dictionary defines properties for the series' procedure (for `WaterLevelMonitoring`: `water_depth`, `water_elev`, `temperature`) it is of one of them. For `grouting`: every `GroutStage` has a measure of its own (its take, an injection pressure, its Lugeon value) in a unit DIGGS can convert, or a value in its injection log of a property `gr_inj_properties.xml` defines for a `GroutStage`. A cell that is empty, or is the `nullValue` its property declares, is not a value. | `outcome` of a test (required); the `Occurrence` entries of `properties.xml`, `pil_properties.xml`, `mwd_properties.xml` and `gr_inj_properties.xml`; `nullValue` of a `Property` |
+| `accept.position` | Every such result value is placed along its feature, in a length unit DIGGS can convert. (Not for piles: `accept.result` asks for the tip depth. Not for `mwd`: DIGGS lets a drilling log be placed by depth or by time. Not for `monitoring`: a series is placed by time, see `accept.time`.) For `grouting`: every `GroutStage` has a `stageInterval` along its hole, a top and a base in a length unit DIGGS can convert. | `outcome`: "the associated locations that the measurement results relate to"; `stageInterval` of a `GroutStage` |
 | `accept.time` | For `monitoring` only: every series that reports a value gives one time, or one elapsed time, for each result row. | `outcome` of a `Monitor`: a `TemporalResult`, whose `timeDomain` is required |
 
 !!! warning "What an acceptance check does not show"

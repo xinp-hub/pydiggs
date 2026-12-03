@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Conformance classes for stage grouting (preview).** `pydiggs conformance` has two new
+  classes, `grouting-export` and `grouting-import`; the suite now has 20 classes in 10
+  families. A challenge holds two or three grout holes, rock or permeation grouting, each
+  with its grouting interval and total grout volume and three to five stages: each
+  stage's top and base, stage type (`descending` or `ascending`), highest and lowest
+  injection pressure, start and end time, what ended the injection, grout take and the
+  Lugeon value of its water test, and its injection log, a reading every one, two or
+  five minutes of `grout_flow`, `grout_pressure` and the cumulative `take` (properties
+  the DIGGS grout injection dictionary defines for a `GroutStage`). In the file a hole's
+  grouting is a `LinearGroutingActivity` with one `GroutStage` per stage, and the log is
+  the stage's `InjectionTimeSeries`. Depths, pressures and volumes are in metres, bar
+  and litres, or feet, psi and US gallons; any declared unit passes and is compared in
+  SI. Times are written in UTC or with an offset from UTC and compared as instants. The
+  grouting type, the stage type and what ended a stage are graded as words, as DIGGS
+  names them, letter case included (white space around a name is ignored). The
+  challenge's `columns.csv` and README name the DIGGS element each value is looked for
+  in (a stage's start is its `startTimeFilling`). Traps: a hole name with a space; one stage that took no grout (a
+  take of 0 is a value and must be there); one stage with no water test (its Lugeon
+  value stays empty); one stage whose pump stopped for a while (a reading invented
+  there fails). Values are carried as the grouting record states them; the suite works
+  out no Lugeon value, take per length, GIN value or total. The export challenge is
+  plain CSV tables, as for piles: the DIGGS tables profile has no grouting tables yet.
+  `pydiggs conformance accept --class grouting` checks a delivered grouting file: an
+  activity with a stage, in its hole, each stage placed along the hole and reporting a
+  value. Continuous grouting (jet grouting, deep and cutter soil mixing), grout batches
+  and mixes, grouting programmes and cutoff walls are not graded yet. The suite stays
+  1.0-beta.4: no file of another class is graded differently. The in-browser page offers
+  the new classes once it runs a release that has them. See
+  [Grouting](https://xinp-hub.github.io/pydiggs/latest/conformance/#grouting).
+
 ## [1.21.0] - 2026-12-02
 
 ### Added

@@ -99,7 +99,7 @@ def families() -> tuple[Family, ...]:
         >>> testable[:5]
         ['spt', 'cpt', 'dissipation', 'in-situ-strength', 'pressuremeter']
         >>> testable[5:]
-        ['mwd', 'lab-index', 'deep-foundations', 'monitoring']
+        ['mwd', 'lab-index', 'deep-foundations', 'grouting', 'monitoring']
         >>> next(f for f in conformance.families() if f.id == "geophysics").testable
         False
     """
