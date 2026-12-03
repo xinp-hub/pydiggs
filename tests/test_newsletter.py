@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
+import urllib.error
+from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
 
@@ -125,7 +128,7 @@ def test_release_notes_missing_section(draft: ModuleType) -> None:
         draft.release_notes(CHANGELOG, "9.9.9")
 
 
-def test_email_is_always_a_draft(draft: ModuleType) -> None:
+def test_email_without_a_time_is_a_draft(draft: ModuleType) -> None:
     email = draft.build_email("1.6.0", "### Added\n- Read API.")
     assert email["status"] == "draft"
     assert email["subject"] == "pyDIGGS 1.6.0 released"
@@ -196,10 +199,163 @@ def test_missing_api_key_fails(
     assert draft.main(["v1.6.0", "--changelog", str(changelog)]) == 2
 
 
-def test_workflow_never_sends_and_keeps_the_secret_in_an_environment() -> None:
+def test_a_scheduled_email_names_the_minute_in_utc(draft: ModuleType) -> None:
+    when = datetime(2026, 12, 3, 11, 6, 42, tzinfo=UTC)
+    email = draft.build_email("1.6.0", "### Added\n- Read API.", when)
+    assert email["status"] == "scheduled"
+    assert email["publish_date"] == "2026-12-03T11:06:00Z"
+
+
+class _Reply(io.BytesIO):
+    def __enter__(self) -> _Reply:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
+
+
+def _buttondown(
+    monkeypatch: pytest.MonkeyPatch,
+    draft: ModuleType,
+    replies: list[object],
+    pages: list[object] | None = None,
+) -> list[dict[str, str]]:
+    """Answer each POST with the next reply: a status to echo, or an exception to raise.
+
+    Each GET of the email list gets the next of ``pages`` (by default one empty page): a
+    page to return, or an exception to raise.
+    """
+    sent: list[dict[str, str]] = []
+    listing = [{"results": [], "next": None}] if pages is None else pages
+
+    def urlopen(request: object, timeout: float) -> _Reply:
+        if request.get_method() == "GET":  # type: ignore[attr-defined]
+            page = listing.pop(0)
+            if isinstance(page, Exception):
+                raise page
+            return _Reply(json.dumps(page).encode())
+        body = json.loads(request.data)  # type: ignore[attr-defined]
+        sent.append(body)
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return _Reply(json.dumps({"id": f"e{len(sent)}", "status": reply}).encode())
+
+    monkeypatch.setattr(draft.urllib.request, "urlopen", urlopen)
+    monkeypatch.setenv("BUTTONDOWN_API_KEY", "test")
+    return sent
+
+
+def _changelog(tmp_path: Path) -> str:
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text(CHANGELOG, encoding="utf-8")
+    return str(changelog)
+
+
+def test_send_after_schedules_and_says_when(
+    draft: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    sent = _buttondown(monkeypatch, draft, ["scheduled"])
+    args = ["v1.6.0", "--send-after", "12", "--changelog", _changelog(tmp_path)]
+    assert draft.main(args) == 0
+    assert [email["status"] for email in sent] == ["scheduled"]
+    due = datetime.fromisoformat(sent[0]["publish_date"])
+    assert 11.9 < (due - datetime.now(UTC)).total_seconds() / 3600 <= 12
+    assert f"go out at {sent[0]['publish_date']}" in capsys.readouterr().out
+
+
+def test_a_refused_schedule_falls_back_to_a_draft(
+    draft: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    refused = urllib.error.HTTPError("u", 400, "Bad Request", {}, io.BytesIO(b"{}"))  # type: ignore[arg-type]
+    sent = _buttondown(monkeypatch, draft, [refused, "draft"])
+    args = ["v1.6.0", "--send-after", "12", "--changelog", _changelog(tmp_path)]
+    assert draft.main(args) == 0
+    assert [email["status"] for email in sent] == ["scheduled", "draft"]
+    assert "publish_date" not in sent[1]
+    out = capsys.readouterr().out
+    assert "::warning::" in out
+    assert "Created Buttondown draft" in out
+
+
+@pytest.mark.parametrize("status", ["about_to_send", "draft"])
+def test_any_other_status_than_asked_fails_loudly(
+    draft: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: str
+) -> None:
+    sent = _buttondown(monkeypatch, draft, [status])
+    args = ["v1.6.0", "--send-after", "12", "--changelog", _changelog(tmp_path)]
+    with pytest.raises(RuntimeError, match="check it in Buttondown now"):
+        draft.main(args)
+    assert len(sent) == 1  # never a second email
+
+
+@pytest.mark.parametrize("hours", ["0", "0.5", "169", "-3"])
+def test_send_after_must_leave_time_to_stop_it(
+    draft: ModuleType, tmp_path: Path, hours: str
+) -> None:
+    with pytest.raises(SystemExit):
+        draft.main(["v1.6.0", "--send-after", hours, "--changelog", _changelog(tmp_path)])
+
+
+@pytest.mark.parametrize("send_after", [["--send-after", "12"], []])
+def test_a_rerun_creates_nothing_when_the_announcement_exists(
+    draft: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    send_after: list[str],
+) -> None:
+    pages: list[object] = [
+        {"results": [{"subject": "pyDIGGS 1.5.0 released"}], "next": f"{draft.API}?page=2"},
+        {"results": [{"subject": "pyDIGGS 1.6.0 released", "status": "sent"}], "next": None},
+    ]
+    sent = _buttondown(monkeypatch, draft, [], pages)
+    assert draft.main(["v1.6.0", *send_after, "--changelog", _changelog(tmp_path)]) == 0
+    assert sent == []
+    assert "nothing created" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        urllib.error.URLError("unreachable"),
+        {"emails": []},
+        {"results": [], "next": "https://example.org/v1/emails?page=2"},
+    ],
+    ids=["unreachable", "unexpected shape", "next page elsewhere"],
+)
+def test_an_unknown_history_only_ever_gives_a_draft(
+    draft: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, page: object
+) -> None:
+    sent = _buttondown(monkeypatch, draft, ["draft"], [page])
+    args = ["v1.6.0", "--send-after", "12", "--changelog", _changelog(tmp_path)]
+    assert draft.main(args) == 0
+    assert [email["status"] for email in sent] == ["draft"]
+    assert "publish_date" not in sent[0]
+
+
+def test_a_patch_release_is_not_scheduled(
+    draft: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent = _buttondown(monkeypatch, draft, [])
+    args = ["v1.6.1", "--send-after", "12", "--changelog", _changelog(tmp_path)]
+    assert draft.main(args) == 0
+    assert sent == []
+
+
+def test_workflow_schedules_never_sends_and_keeps_the_secret_in_an_environment() -> None:
     if not WORKFLOW.is_file():
         pytest.skip(".github/ is not in this tree")
     text = WORKFLOW.read_text(encoding="utf-8")
+    # After a release the email waits 12 hours; nothing asks for an immediate send.
+    assert "github.event_name == 'workflow_run' && '12'" in text
+    assert "about_to_send" not in text
     assert "environment: newsletter" in text
     assert "permissions:\n  contents: read" in text
     assert "persist-credentials: false" in text
