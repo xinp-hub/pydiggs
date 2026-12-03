@@ -10,8 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **A challenge of a suite its class had not joined is refused (preview).** The
-  `pressuremeter` and `monitoring` classes joined suite 1.0-beta.3, and the `grouting`
-  classes joined suite 1.0-beta.4. pyDIGGS never made a challenge of an earlier suite for
+  `dissipation`, `in-situ-strength` and `mwd` classes came with suite 1.0-beta.3, the
+  `pressuremeter` and `monitoring` classes joined it later, and the `grouting` classes
+  joined suite 1.0-beta.4. pyDIGGS never made a challenge of an earlier suite for
   them, but a `challenge.json` written by hand that named one (suite 1.0-beta.2 with
   `monitoring-export`, or 1.0-beta.3 with `grouting-import`) was loaded and graded.
   `load`, `grade` and `verify` now refuse it, in Python, on the command line and on the

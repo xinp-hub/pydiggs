@@ -775,8 +775,9 @@ release that made it gave, and its evidence still verifies: a `1.0-beta.3` monit
 challenge keeps its piezometers on boreholes, a `1.0-beta.3` pairwise challenge asks no
 `file.` questions, and a `1.0-beta.3` `in-situ-strength` result keeps its title. A `1.0-beta.1` challenge is refused with a message that says so: install
 the release that has that suite, or make a new challenge. A challenge of a suite its
-class had not joined yet is refused too: `pressuremeter` and `monitoring` joined suite
-`1.0-beta.3` and `grouting` joined `1.0-beta.4`, so a `challenge.json` that names an
+class had not joined yet is refused too: `dissipation`, `in-situ-strength`, `mwd`,
+`pressuremeter` and `monitoring` were first in suite `1.0-beta.3` and `grouting` in
+`1.0-beta.4`, so a `challenge.json` that names an
 earlier suite for one of them was written by hand, not made by any release. The message
 names the suite the class joined, and evidence written for such a challenge does not
 verify. New challenges are always of

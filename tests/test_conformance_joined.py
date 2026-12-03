@@ -1,7 +1,7 @@
 """A challenge that names a suite its class was not in yet is refused.
 
-The ``pressuremeter`` and ``monitoring`` classes joined suite 1.0-beta.3 and the
-``grouting`` classes suite 1.0-beta.4. pyDIGGS never made a challenge of an earlier suite
+The ``dissipation``, ``in-situ-strength``, ``mwd``, ``pressuremeter`` and ``monitoring``
+classes joined suite 1.0-beta.3 and the ``grouting`` classes suite 1.0-beta.4. pyDIGGS never made a challenge of an earlier suite
 for them, so a ``challenge.json`` that names one was written by hand: it is not loaded,
 graded or verified. Every challenge pyDIGGS can make still loads.
 """
@@ -24,14 +24,14 @@ from pydiggs.errors import DocumentError
 FROM_THE_START = {
     "spt",
     "cpt",
-    "dissipation",
-    "in-situ-strength",
-    "mwd",
     "lab-index",
     "deep-foundations",
 }
 #: Every (family, suite) a hand-made manifest could name and no release ever made.
 NEVER_MADE = [
+    ("dissipation", "1.0-beta.2"),
+    ("in-situ-strength", "1.0-beta.2"),
+    ("mwd", "1.0-beta.2"),
     ("pressuremeter", "1.0-beta.2"),
     ("monitoring", "1.0-beta.2"),
     ("grouting", "1.0-beta.2"),
@@ -55,6 +55,9 @@ def test_every_family_says_when_it_joined() -> None:
     testable = {c.family for c in conformance.classes()}
     assert set(_catalogue.JOINED) == testable - FROM_THE_START
     assert _catalogue.JOINED == {
+        "dissipation": "1.0-beta.3",
+        "in-situ-strength": "1.0-beta.3",
+        "mwd": "1.0-beta.3",
         "pressuremeter": "1.0-beta.3",
         "monitoring": "1.0-beta.3",
         "grouting": "1.0-beta.4",

@@ -20,6 +20,9 @@ DIRECTIONS = ("export", "import")
 #: refused (``_challenge.load``). A family without a line has been in every suite this
 #: release grades. tests/test_conformance_joined.py checks that no family is left out.
 JOINED: Final[dict[str, str]] = {
+    "dissipation": "1.0-beta.3",
+    "in-situ-strength": "1.0-beta.3",
+    "mwd": "1.0-beta.3",
     "pressuremeter": "1.0-beta.3",
     "monitoring": "1.0-beta.3",
     "grouting": "1.0-beta.4",
