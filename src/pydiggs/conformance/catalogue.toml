@@ -224,6 +224,8 @@ elements = ["Well", "WellOpening", "Monitor", "WaterLevelMonitoring", "Station"]
 id = "geophysics"
 group = "Geophysics"
 title = "Geophysical surveys"
+scenario = "geophysics"
+note = "Graded: processed downhole seismic results only (the method borehole seismic surface source): the travel time and the shear wave velocity at each receiver depth in a boring, the geophysical method its field survey and its processing name, and the survey's reference to its processed results. No other geophysical method is graded yet: for most of them the DIGGS property dictionary and the DIGGS schema name the method differently, so no result can be written that both accept. A survey's field data files, its layout and equipment, and results on a line, a section or a grid are not graded."
 elements = ["GeophysicalFieldSurvey", "GeophysicalProcessing"]
 
 [[family]]

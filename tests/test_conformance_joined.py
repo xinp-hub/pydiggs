@@ -1,7 +1,8 @@
 """A challenge that names a suite its class was not in yet is refused.
 
 The ``dissipation``, ``in-situ-strength``, ``mwd``, ``pressuremeter`` and ``monitoring``
-classes joined suite 1.0-beta.3 and the ``grouting`` classes suite 1.0-beta.4. pyDIGGS never made a challenge of an earlier suite
+classes joined suite 1.0-beta.3 and the ``grouting`` and
+``geophysics`` classes suite 1.0-beta.4. pyDIGGS never made a challenge of an earlier suite
 for them, so a ``challenge.json`` that names one was written by hand: it is not loaded,
 graded or verified. Every challenge pyDIGGS can make still loads.
 """
@@ -36,6 +37,8 @@ NEVER_MADE = [
     ("monitoring", "1.0-beta.2"),
     ("grouting", "1.0-beta.2"),
     ("grouting", "1.0-beta.3"),
+    ("geophysics", "1.0-beta.2"),
+    ("geophysics", "1.0-beta.3"),
 ]
 MADE = [
     (info.id, suite)
@@ -61,6 +64,7 @@ def test_every_family_says_when_it_joined() -> None:
         "pressuremeter": "1.0-beta.3",
         "monitoring": "1.0-beta.3",
         "grouting": "1.0-beta.4",
+        "geophysics": "1.0-beta.4",
     }
     assert set(_catalogue.JOINED.values()) <= set(conformance.GRADED_SUITES)
     assert conformance.GRADED_SUITES == ("1.0-beta.2", "1.0-beta.3", "1.0-beta.4")

@@ -22,9 +22,9 @@ from pydiggs.conformance import _challenge
 
 FIXTURES = Path(__file__).parent / "fixtures" / "conformance" / "suite-1.0-beta.3"
 SUITE = "1.0-beta.3"
-#: The families of pyDIGGS 1.19.0. The grouting classes joined suite 1.0-beta.4 later and
-#: have no fixture of 1.0-beta.3.
-FAMILIES = sorted({c.family for c in conformance.classes()} - {"grouting"})
+#: The families of pyDIGGS 1.19.0. The grouting and geophysics classes joined suite
+#: 1.0-beta.4 later and have no fixture of 1.0-beta.3.
+FAMILIES = sorted({c.family for c in conformance.classes()} - {"grouting", "geophysics"})
 PAIRWISE = ("in-situ-strength", "monitoring", "spt")
 #: What a later release writes differently in the same evidence: its own name and the
 #: evidence schema it writes.

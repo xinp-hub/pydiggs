@@ -46,10 +46,10 @@ a `plan.json` with the load order, and a `README.md`. These are the same tables
 The data is synthetic and is generated for this challenge from its seed, so your next
 challenge has other borings, depths and values.
 
-The pile and grouting classes are the exceptions: the profile has no pile or grouting
-tables yet, so their challenge is plain CSV tables (`piles.csv`, `driving.csv`,
-`hammer.csv` …; `holes.csv`, `stages.csv`, `injection.csv` …) with a `columns.csv` that
-gives the unit and meaning of every column.
+The pile, grouting and geophysics classes are the exceptions: the profile has no tables
+for them yet, so their challenge is plain CSV tables (`piles.csv`, `driving.csv`,
+`hammer.csv` …; `holes.csv`, `stages.csv`, `injection.csv` …; `surveys.csv`,
+`downhole.csv` …) with a `columns.csv` that gives the unit and meaning of every column.
 
 **2. Load the tables into your software and export one DIGGS 3.0.0 file**, the way a user
 of your software would.
@@ -339,6 +339,67 @@ the take of the refusal stage, the top of the stage with no water test, the grou
 a time given in UTC, a hole's total grout volume, and the grout pressure when the stopped
 pump started again.
 
+### Geophysics
+
+The `geophysics` challenge is one kind of geophysical result only: processed downhole
+seismic results in a boring. It is in plain CSV tables, as for piles: two borings in
+`locations.csv`; the geophysical method of each boring's test in `surveys.csv`; and in
+`downhole.csv` one row per reading, with the receiver's depth, the travel time and the
+shear wave velocity the test report gives there. Depths are in metres and velocities in
+metres per second, or feet and feet per second; travel times are in milliseconds or in
+seconds. Every value is carried as reported: the suite works out no velocity from travel
+times, no average velocity and no layer, and checks no value against another.
+
+- **The file's shape.** Each boring is a `Borehole`. Its processed results are one `Test`
+  on it, with one result row per reading at the receiver's depth along the hole, and a
+  procedure that is a `GeophysicalProcessing` with its `geophysicalMethod`. The columns
+  are the properties `TT` (the travel time) and `shear_velocity` of the DIGGS geophysics
+  dictionary (`gp_properties.xml`). The field work is a `GeophysicalFieldSurvey` on the
+  same boring, with the same `geophysicalMethod`, whose `processedGeophysicalResultsRef`
+  names the `Test`.
+- **One method.** The method is `borehole seismic surface source`: a source at the
+  surface and a receiver in the hole. The DIGGS 3.0.0 schema and the DIGGS geophysics
+  dictionary name most methods differently (the schema has `multichannel analysis of
+  surface waves (MASW)`, the dictionary `MASW - active`), so for those methods no result
+  can be written that both accept. Seven names are the same on both sides, and this is
+  the only borehole method among them that the dictionary allows a shear wave velocity
+  under. The suite accepts no name of the dictionary that the schema does not have.
+- **Where values are looked up.** A reading is found by its property on a `Test` of the
+  boring whose procedure is a `GeophysicalProcessing`, at the receiver's depth, in any
+  length unit the hole's linear reference states. The method is looked for in the
+  `geophysicalMethod` of the survey and in that of the processing, and must be there as
+  written, letter case included (white space around it is ignored); a different name
+  fails with `conformance.value-differs`. The survey's reference is found when it names
+  a test of the survey's own boring whose procedure is a `GeophysicalProcessing`.
+- **A depth shot twice has two readings.** One depth of each challenge was shot twice,
+  and the tables give two rows there. The file must hold both travel times and both
+  velocities: one dropped is `conformance.fact-missing`. The two shots of a challenge
+  differ by two or more units of the last place the tables give, in travel time and in
+  velocity, so their average is a full unit from both readings and is neither: it fails
+  with `conformance.value-differs`. The readings of one depth are compared lowest with
+  lowest. A depth with one reading in the tables has one in the file: another value
+  there fails with `conformance.value-invented`. The same value given twice at a depth
+  is one reading.
+- **No velocity is invented at the top receiver.** The top receiver of each boring has a
+  travel time and no velocity. Its `shear_velocity` must be absent, or a value the
+  column's `nullValue` marks as missing; a zero, or a velocity worked out from the
+  travel time, fails with `conformance.value-invented`. A reading at a depth the tables
+  have no reading at is not caught (see [known limits](#known-limits-of-this-version)).
+- **Any unit DIGGS can convert.** Values are compared in SI (metres, seconds, metres per
+  second), so a file may state `s` for a travel time given in `ms`, or `m/s` for a
+  velocity in `ft/s`, as long as its numbers are in the unit it states.
+
+The import class asks how many travel time readings a boring's test holds (the one with
+the depth shot twice), the travel time and the shear wave velocity at a depth (in the
+other unit), the depth that has a travel time and no velocity, the longer of the two
+travel times at the depth shot twice, and the method (as the file names it). The two
+travel times at that depth are closer than 0.5 %, so the allowance of 0.5 % an import
+answer has does not apply to that question, and it says so: the answer must be the value
+as the file states it, within half a unit of its last place.
+
+Both challenges' `README.md` say first that the class is processed downhole seismic
+results only, and not a test of geophysics in general.
+
 ## Test your import
 
 An import class gives you a DIGGS file to open and questions to answer from what your
@@ -599,6 +660,7 @@ parts of DIGGS have scenario challenges, each in both directions:
 | `lab-index` | Water content, Atterberg limits (one specimen non-plastic), bulk and dry density on undisturbed samples, a particle-size curve per boring |
 | `deep-foundations` | Steel pipe, steel H or concrete piles with their driving records: a pile run of zero or one blow, refusal at the end |
 | `grouting` | Stage grouting (rock or permeation) of two or three grout holes: each stage's interval, stage type, injection pressures, times, what ended it, take and Lugeon value, and its injection log (grout flow, pressure and take at each time); a refusal stage with a take of 0, a stage with no water test, a stopped pump, bar and litres or psi and US gallons, times in UTC or with an offset from UTC |
+| `geophysics` | Processed downhole seismic results in two borings (the method `borehole seismic surface source`): the travel time and the shear wave velocity at each receiver depth, the method the field survey and the processing name, and the survey's reference to its processed results; a top receiver with no velocity, one depth shot twice, metres and m/s or feet and ft/s, milliseconds or seconds. No other geophysical method |
 | `mwd` | Measurement while drilling: one drilling log per boring, with penetration rate, thrust, torque, rotation speed and flushing pressure; a pause for a rod change, readings with no flushing pressure, units such as m/h, bar and rpm |
 | `dissipation` | Dissipation tests in two piezocone soundings: u0, u50 and t50, and the u1 and u2 series by elapsed time in seconds or minutes; one test stopped before t50, one reading with no u2 |
 | `in-situ-strength` | Field vane tests (peak and remoulded torque and strength, vane size; one test with no remoulded reading) and a flat plate dilatometer sounding (A, B and C readings, C at a few depths only), in SI or US units |
@@ -609,12 +671,19 @@ The catalogue behind the classes covers the whole of DIGGS 3.0.0: every test pro
 the schema, piles and driving records, grouting, monitoring, geophysics and the rest. A part
 with no challenge yet is listed as **not yet testable**, here and on every scorecard, so a
 few passing classes are never mistaken for full DIGGS support. A family with a challenge
-may still grade only part of what it names, and its note in `pydiggs conformance classes`
-says which part: the `monitoring` family grades water level series on wells with
+may still grade only part of what it names. The catalogue has a note for such a family
+that says which part (`note` of each family in `pydiggs.conformance.families()`);
+`pydiggs conformance classes`, a scorecard and the evidence do not print it, so the parts
+are listed here: the `monitoring` family grades water level series on wells with
 screens, and not yet stations or other instruments; the `pressuremeter` family grades the values a test reports,
 and not the pressure-volume curve, for which DIGGS defines no property; the `grouting`
 family grades stage grouting, and not yet continuous grouting (jet grouting, deep and
-cutter soil mixing), grout batches and mixes, grouting programmes or cutoff walls.
+cutter soil mixing), grout batches and mixes, grouting programmes or cutoff walls; the
+`geophysics` family grades processed downhole seismic results in a boring, one method of
+the thirty-one DIGGS 3.0.0 names, and no other method, no survey layout and no field
+data file. A pass in `geophysics` shows that, and not support for geophysics in general;
+the README of a `geophysics` challenge says so too. The family's title on a scorecard
+and in the evidence is still "Geophysical surveys".
 
 ## Known limits of this version
 
@@ -711,6 +780,31 @@ cutter soil mixing), grout batches and mixes, grouting programmes or cutoff wall
   the logger would have read at; one added at another time, or before or after a stage's
   log, is not. The planted defect of the import challenge is one of the three every class
   shares.
+- **Geophysics: downhole seismic only.** The `geophysics` challenge grades the travel
+  times and shear wave velocities of a downhole seismic test, the method, and the
+  survey's reference to its results, as listed in [geophysics](#geophysics). No other
+  method is graded: surface wave, resistivity, gravity and most other results cannot be
+  written so that the DIGGS 3.0.0 schema and the DIGGS geophysics dictionary both accept
+  them, and refraction and reflection results are sections, not values at a depth.
+  pyDIGGS's own dictionary check does not look at which method a property is used under,
+  so the class has no planted defect of that kind.
+- **Geophysics: the field data files are not graded.** A `GeophysicalFieldSurvey` names
+  its field data files in the `dataPackage` of its `outcome`. `pydiggs.read` does not
+  keep that part of a survey, so the suite cannot look at it: the challenge has no file
+  names, the reference file writes none, and a file that names some is neither checked
+  nor failed for it. A survey's receiver and source locations, equipment and times, and
+  the `geophysicalFieldSurveyRef` and `processingSteps` of a processing, are allowed and
+  not graded either.
+- **Geophysics readings at other depths.** A second value invented at a depth the tables
+  give one reading at is caught, and so is a velocity at the top receiver. A reading
+  added at a depth the tables have no reading at (above the top receiver, between two
+  receivers or below the last) is not: the tables say nothing of those depths. That is
+  so in every class that grades values by depth.
+- **Geophysics: two readings at a depth are not paired.** At a depth shot twice the two
+  travel times are compared as a pair of values, and so are the two velocities: which
+  velocity goes with which travel time is not looked at. Two readings that give the same
+  value count as one, so a depth whose two shots gave the same travel time could not be
+  told from a depth shot once; the challenge's two shots always differ.
 - **Pressuremeter loops by number, up to two.** A loop is matched by its `trialNo`, so a
   file that numbers its loops otherwise, or gives none, has their values reported as
   missing. A challenge's tests have at most two loops: a loop invented with the number 1
@@ -768,7 +862,7 @@ version draws its own data, so a seed gives other borings and values in another 
 | `1.0-beta.1` | 1.15 | The first suite: `spt` and `cpt`. |
 | `1.0-beta.2` | 1.16, 1.17 | A value where the source leaves the cell empty fails (`conformance.value-invented`); a percentage may be a plain percent number; `lab-index` and `deep-foundations` were added. The `mwd`, `dissipation` and `in-situ-strength` classes joined this suite later, reading a declared `nullValue` as empty from the start. |
 | `1.0-beta.3` | 1.18, 1.19 | A cell that holds the `nullValue` its property declares is empty in `spt`, `cpt`, `lab-index` and `deep-foundations` too: a correct export that marks an unmeasured value that way failed in those classes before, and passes now. A file that declares as `nullValue` a number it also reports as a real value (a `nullValue` of 0 on a column with a real zero) passed before and fails now: that cell is missing, as DIGGS defines it. The `monitoring` and `pressuremeter` classes joined this suite in the release after 1.18; no file of another class is graded differently for them. |
-| `1.0-beta.4` | 1.20 | `monitoring` puts its instruments on wells with screens, each in its borehole, and grades where the well is (its borehole, its screen's top and base, its depth). A pairwise import challenge adds the advisory `file.` questions and the `source-file` stage ([questions only the exporter's file answers](#questions-only-the-exporters-file-answers)); the matrix adds `read-as-written`. The `in-situ-strength` family's title no longer names pressuremeter tests. No file of another class is graded differently, but every seed draws new data, as with any new suite. The `grouting` classes joined this suite in the release after 1.21; no file of another class is graded differently for them. |
+| `1.0-beta.4` | 1.20 | `monitoring` puts its instruments on wells with screens, each in its borehole, and grades where the well is (its borehole, its screen's top and base, its depth). A pairwise import challenge adds the advisory `file.` questions and the `source-file` stage ([questions only the exporter's file answers](#questions-only-the-exporters-file-answers)); the matrix adds `read-as-written`. The `in-situ-strength` family's title no longer names pressuremeter tests. No file of another class is graded differently, but every seed draws new data, as with any new suite. The `grouting` classes joined this suite in the release after 1.21; no file of another class is graded differently for them. The `geophysics` classes joined it in the release after 1.22, in the same way. |
 
 **What an older suite version on evidence means.** Evidence states the suite that graded
 it (`suite_version`), and it stays true of that suite: the file passed, or failed, by
@@ -780,8 +874,8 @@ challenge keeps its piezometers on boreholes, a `1.0-beta.3` pairwise challenge 
 `file.` questions, and a `1.0-beta.3` `in-situ-strength` result keeps its title. A `1.0-beta.1` challenge is refused with a message that says so: install
 the release that has that suite, or make a new challenge. A challenge of a suite its
 class had not joined yet is refused too: `dissipation`, `in-situ-strength`, `mwd`,
-`pressuremeter` and `monitoring` were first in suite `1.0-beta.3` and `grouting` in
-`1.0-beta.4`, so a `challenge.json` that names an
+`pressuremeter` and `monitoring` were first in suite `1.0-beta.3` and `grouting` and
+`geophysics` in `1.0-beta.4`, so a `challenge.json` that names an
 earlier suite for one of them was written by hand, not made by any release. The message
 names the suite the class joined, and evidence written for such a challenge does not
 verify. New challenges are always of
@@ -824,7 +918,7 @@ writes (as a ZIP), its evidence is the document `grade` writes for the same file
 each side verifies the other's, as long as the page's pyDIGGS grades that suite version (a
 challenge of a newer suite than the page runs is refused there until the client follows)
 and has the challenge's class: a `grouting` challenge needs pyDIGGS 1.22.0 or later on
-both sides. A result is self-tested there too. The page offers the
+both sides, and a `geophysics` challenge the release after 1.22. A result is self-tested there too. The page offers the
 classes of the pyDIGGS it runs (in 1.22, all 20: `spt`, `cpt`, `dissipation`,
 `in-situ-strength`, `pressuremeter`, `mwd`, `lab-index`, `deep-foundations`, `grouting`
 and `monitoring`, export and import), its challenges and evidence are of suite 1.0-beta.4, and
@@ -906,7 +1000,7 @@ spt: ACCEPTED
 ```
 
 `--class` is one of `spt`, `cpt`, `dissipation`, `in-situ-strength`, `pressuremeter`,
-`mwd`, `lab-index`, `deep-foundations`, `grouting` and `monitoring`. `--format json`
+`mwd`, `lab-index`, `deep-foundations`, `grouting`, `monitoring` and `geophysics`. `--format json`
 prints the result as a
 [`diggs-conformance-acceptance-1.0-beta.1`](https://xinp-hub.github.io/pydiggs/schemas/preview/diggs-conformance-acceptance-1.0-beta.1.schema.json)
 document (preview; also `conformance.conformance_schema("acceptance")`), `--format html` prints the one-page report, and `--report PATH` also writes
@@ -927,9 +1021,9 @@ judgement. `pydiggs.conformance.requirements(family)` lists them with their sour
 | --- | --- | --- |
 | `accept.diggs-3` | The file is a DIGGS 3 document, read to its end. | DIGGS 3.0.0 root element and namespace |
 | `accept.valid` | No validation error (warnings allowed). | DIGGS 3.0.0 XML Schema, the DIGGS dictionaries, the DIGGS Schematron rules |
-| `accept.present` | At least one test of the family: a measurement whose procedure is one of the family's elements (`DrivenPenetrationTest` for `spt`; `StaticConePenetrationTest` for `cpt`; `PorePressureDissipationTest` for `dissipation`; `InsituVaneTest`, `FlatPlateDilatometerTest` or another of the family's procedures for `in-situ-strength`; `PressuremeterTest` for `pressuremeter`; the ten laboratory index procedures). For piles: at least one pile and one `PileDrivingRecord`. For `mwd`: at least one `MeasurementWhileDrilling` log. For `monitoring`: at least one `Monitor` series. For `grouting`: at least one `LinearGroutingActivity` with a `GroutStage`. | The family's DIGGS 3.0.0 elements ([classes](#classes-and-what-cannot-be-tested-yet)) |
-| `accept.located` | Every such test names the borehole or sounding it was made in, directly or through its sample, and that feature is in the file. For `mwd`: every drilling log names its borehole or sounding. For `monitoring`: every series names its well, borehole or station. For piles: every driving record's `PileDrivingActivity` names one pile of the file, and its tip locations are on no other pile. For `grouting`: every `LinearGroutingActivity` names one borehole or other sampling feature of the file. | `samplingFeatureRef` and `sampleRef` of a measurement; `samplingFeatureRef` of a construction activity (exactly one) |
-| `accept.result` | Every such test reports at least one value of a property the DIGGS dictionary defines for its procedure (for SPT: `n_value`, `n60`, `n1_60` or `relative_density`). For piles: every driving record has a value of a pile-driving property at a pile tip depth. For `mwd`: every log has a value of a drilling channel, a property `mwd_properties.xml` defines other than `depth` and `time`. For `monitoring`: every series has a value, and where the dictionary defines properties for the series' procedure (for `WaterLevelMonitoring`: `water_depth`, `water_elev`, `temperature`) it is of one of them. For `grouting`: every `GroutStage` has a measure of its own (its take, an injection pressure, its Lugeon value) in a unit DIGGS can convert, or a value in its injection log of a property `gr_inj_properties.xml` defines for a `GroutStage`. A cell that is empty, or is the `nullValue` its property declares, is not a value. | `outcome` of a test (required); the `Occurrence` entries of `properties.xml`, `pil_properties.xml`, `mwd_properties.xml` and `gr_inj_properties.xml`; `nullValue` of a `Property` |
+| `accept.present` | At least one test of the family: a measurement whose procedure is one of the family's elements (`DrivenPenetrationTest` for `spt`; `StaticConePenetrationTest` for `cpt`; `PorePressureDissipationTest` for `dissipation`; `InsituVaneTest`, `FlatPlateDilatometerTest` or another of the family's procedures for `in-situ-strength`; `PressuremeterTest` for `pressuremeter`; the ten laboratory index procedures). For piles: at least one pile and one `PileDrivingRecord`. For `mwd`: at least one `MeasurementWhileDrilling` log. For `monitoring`: at least one `Monitor` series. For `grouting`: at least one `LinearGroutingActivity` with a `GroutStage`. For `geophysics`: at least one test whose procedure is a `GeophysicalProcessing` (processed results; a `GeophysicalFieldSurvey` alone holds none, its field data is in the files it refers to). | The family's DIGGS 3.0.0 elements ([classes](#classes-and-what-cannot-be-tested-yet)) |
+| `accept.located` | Every such test names the borehole or sounding it was made in, directly or through its sample, and that feature is in the file. For `mwd`: every drilling log names its borehole or sounding. For `monitoring`: every series names its well, borehole or station. For piles: every driving record's `PileDrivingActivity` names one pile of the file, and its tip locations are on no other pile. For `grouting`: every `LinearGroutingActivity` names one borehole or other sampling feature of the file. For `geophysics`: every such test names its borehole, trackline or other sampling feature. | `samplingFeatureRef` and `sampleRef` of a measurement; `samplingFeatureRef` of a construction activity (exactly one) |
+| `accept.result` | Every such test reports at least one value of a property the DIGGS dictionary defines for its procedure (for SPT: `n_value`, `n60`, `n1_60` or `relative_density`). For piles: every driving record has a value of a pile-driving property at a pile tip depth. For `mwd`: every log has a value of a drilling channel, a property `mwd_properties.xml` defines other than `depth` and `time`. For `monitoring`: every series has a value, and where the dictionary defines properties for the series' procedure (for `WaterLevelMonitoring`: `water_depth`, `water_elev`, `temperature`) it is of one of them. For `grouting`: every `GroutStage` has a measure of its own (its take, an injection pressure, its Lugeon value) in a unit DIGGS can convert, or a value in its injection log of a property `gr_inj_properties.xml` defines for a `GroutStage`. For `geophysics`: every such test has a value of a property `gp_properties.xml` defines for the `geophysicalMethod` its processing names (for `borehole seismic surface source`: `TT`, `TWT` or `shear_velocity`); a method the dictionary does not name has none. A cell that is empty, or is the `nullValue` its property declares, is not a value. | `outcome` of a test (required); the `Occurrence` entries of `properties.xml`, `pil_properties.xml`, `mwd_properties.xml`, `gr_inj_properties.xml` and `gp_properties.xml`; `nullValue` of a `Property` |
 | `accept.position` | Every such result value is placed along its feature, in a length unit DIGGS can convert. A depth along a linear referencing system is along the system of the feature the test was made in, or of a feature that one sits in (a well in a boring), or along a system no feature of the file owns; a depth along the system of another, unrelated feature fails. (Not for piles: `accept.result` asks for the tip depth. Not for `mwd`: DIGGS lets a drilling log be placed by depth or by time. Not for `monitoring`: a series is placed by time, see `accept.time`.) For `grouting`: every `GroutStage` has a `stageInterval` along its hole, a top and a base in a length unit DIGGS can convert, along the system of the hole its activity names (or of a feature that hole sits in, or one no feature owns). | `outcome`: "the associated locations that the measurement results relate to"; `stageInterval` of a `GroutStage` |
 | `accept.time` | For `monitoring` only: every series that reports a value gives one time, or one elapsed time, for each result row. | `outcome` of a `Monitor`: a `TemporalResult`, whose `timeDomain` is required |
 

@@ -26,6 +26,7 @@ JOINED: Final[dict[str, str]] = {
     "pressuremeter": "1.0-beta.3",
     "monitoring": "1.0-beta.3",
     "grouting": "1.0-beta.4",
+    "geophysics": "1.0-beta.4",
 }
 
 
@@ -113,8 +114,8 @@ def families() -> tuple[Family, ...]:
         >>> testable[:5]
         ['spt', 'cpt', 'dissipation', 'in-situ-strength', 'pressuremeter']
         >>> testable[5:]
-        ['mwd', 'lab-index', 'deep-foundations', 'grouting', 'monitoring']
-        >>> next(f for f in conformance.families() if f.id == "geophysics").testable
+        ['mwd', 'lab-index', 'deep-foundations', 'grouting', 'monitoring', 'geophysics']
+        >>> next(f for f in conformance.families() if f.id == "wireline").testable
         False
     """
     return _load()[1]

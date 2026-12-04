@@ -7,12 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Conformance classes for downhole seismic results (preview).** `pydiggs conformance`
+  has two new classes, `geophysics-export` and `geophysics-import`; the suite now has 22
+  classes in 11 families. They grade one kind of geophysical result only: processed
+  downhole seismic results in a boring. A pass does not show support for geophysics in
+  general: the README of every `geophysics` challenge and the docs say so, and so does
+  the family's `note` in `pydiggs.conformance.families()`. The class list, a scorecard
+  and the evidence still show the family's title, "Geophysical surveys". A challenge
+  holds two borings, each with one downhole seismic test: the travel time and the shear
+  wave velocity at each receiver depth, as the test report gives them, and the
+  geophysical method. In the file the results of a boring are a `Test` whose procedure
+  is a `GeophysicalProcessing`, with the properties `TT` and `shear_velocity` of the
+  DIGGS geophysics dictionary, and the field work is a `GeophysicalFieldSurvey` whose
+  `processedGeophysicalResultsRef` names that test. The method is
+  `borehole seismic surface source`, graded as a word, as DIGGS names it. Depths and
+  velocities are in metres and metres per second, or feet and feet per second; travel
+  times are in milliseconds or seconds; any declared unit passes and is compared in SI.
+  Traps: the top receiver has a travel time and no velocity (the cell stays empty); one
+  depth was shot twice, and both readings must be in the file, neither averaged nor
+  dropped; a boring name with a space. A reading added at a depth the tables have none
+  at is not caught, as in the other classes that grade by depth. Values are carried as reported: the suite works
+  out no velocity from travel times and no average. The export challenge is plain CSV
+  tables, as for piles and grouting. `pydiggs conformance accept --class geophysics`
+  checks a delivered file: a test with processed results, on its boring or trackline,
+  reporting a value of a property the geophysics dictionary defines for its method, each
+  value placed along the feature. No other geophysical method is graded: the DIGGS
+  3.0.0 schema and the DIGGS geophysics dictionary name most methods differently, so
+  their results cannot be written so that both accept them. A survey's field data files
+  are not graded either: `pydiggs.read` does not keep that part of a survey. The suite
+  stays 1.0-beta.4: no file of another class is graded differently. The in-browser page
+  offers the new classes once it runs a release that has them. See
+  [Geophysics](https://xinp-hub.github.io/pydiggs/latest/conformance/#geophysics).
+
 ### Changed
 
 - **A challenge of a suite its class had not joined is refused (preview).** The
   `dissipation`, `in-situ-strength` and `mwd` classes came with suite 1.0-beta.3, the
-  `pressuremeter` and `monitoring` classes joined it later, and the `grouting` classes
-  joined suite 1.0-beta.4. pyDIGGS never made a challenge of an earlier suite for
+  `pressuremeter` and `monitoring` classes joined it later, and the `grouting` and
+  `geophysics` classes joined suite 1.0-beta.4. pyDIGGS never made a challenge of an earlier suite for
   them, but a `challenge.json` written by hand that named one (suite 1.0-beta.2 with
   `monitoring-export`, or 1.0-beta.3 with `grouting-import`) was loaded and graded.
   `load`, `grade` and `verify` now refuse it, in Python, on the command line and on the
@@ -33,7 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   delivered file that passed `accept` before can now fail `accept.position`: until now a
   depth that named another hole's system with the same unit was taken as a depth in its
   own hole. The requirement keeps its id; its sentence says the new part. This is for the
-  families that have `accept.position`: every test family and `grouting`. Grading a
+  families that have `accept.position`: every test family, `grouting` and `geophysics`. Grading a
   challenge is unchanged and does not check this yet: the suite stays 1.0-beta.4, and no
   file of any class is graded differently. It will with the next suite version.
 

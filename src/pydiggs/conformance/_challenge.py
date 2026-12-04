@@ -270,7 +270,8 @@ def _token(info: ClassInfo, seed: str, suite: str = SUITE_VERSION) -> str:
 
 
 #: Scenarios whose export challenge is a DIGGS tables profile package (pydiggs.tables).
-#: The pile and grouting scenarios are not: the profile has no pile or grouting tables yet.
+#: The pile, grouting and geophysics scenarios are not: the profile has no tables for them
+#: yet.
 PROFILE_SCENARIOS: Final = frozenset(
     {"spt", "cpt", "lab", "mwd", "dissipation", "in-situ-strength", "pressuremeter", "monitoring"}
 )
@@ -319,6 +320,37 @@ _GRADED_TOO: Final = {
         "  stopped) has none in the file either.",
         "- Every value is carried as the tables state it: no Lugeon value, take per length",
         "  or total is worked out from anything.",
+    ),
+    "geophysics": (
+        "- A value the tables leave empty is not in the file as a zero: the top receiver",
+        "  has a travel time and no shear wave velocity, and none is worked out for it.",
+        "- The processed results of a boring are a `Test` on it whose procedure is a",
+        "  `GeophysicalProcessing`; each reading is a row of its result at the receiver's",
+        "  depth, with the properties `TT` (`travel_time`) and `shear_velocity` of the DIGGS",
+        "  geophysics dictionary.",
+        "- A depth the tables give two readings at (it was shot twice) has two in the file:",
+        "  both travel times and both velocities, neither averaged nor dropped. The readings",
+        "  of one depth are compared lowest with lowest. A depth the tables give one reading",
+        "  at has one in the file: another value there is a reading the source does not have.",
+        "- `method` is the `geophysicalMethod` of the boring's `GeophysicalFieldSurvey` and",
+        "  of the `GeophysicalProcessing`, carried as written, letter case included: it is",
+        "  the name DIGGS gives the method. White space around it is ignored.",
+        "- The survey's `processedGeophysicalResultsRef` names the `Test` of its boring.",
+        "- Every value is carried as the tables state it: no velocity is worked out from",
+        "  travel times, and no average.",
+        "- A reading the file gives at a depth the tables have no reading at is not",
+        "  looked at.",
+    ),
+}
+
+
+#: Scenario -> what the README of its challenges, export and import, says first about a
+#: class that grades only part of what its family's title names.
+_SCOPE: Final = {
+    "geophysics": (
+        "This class is processed downhole seismic results only. It is not a test of",
+        "geophysics in general: no other geophysical method is graded.",
+        "",
     ),
 }
 
@@ -401,6 +433,7 @@ def _readme(
         "",
         "The data is synthetic. It was generated for this challenge and for no other.",
         "",
+        *_SCOPE.get(info.scenario, ()),
     ]
     if info.direction == "export" and info.scenario in PROFILE_SCENARIOS:
         lines += [

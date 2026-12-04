@@ -110,12 +110,12 @@ def _valid_failures(dataset: Dataset, root: etree._Element) -> dict[str, _facts.
 
 def test_the_pressuremeter_classes_are_in_the_catalogue() -> None:
     ids = [c.id for c in conformance.classes()]
-    assert EXPORT in ids and IMPORT in ids and len(ids) == 20
+    assert EXPORT in ids and IMPORT in ids and len(ids) == 22
     family = next(f for f in conformance.families() if f.id == "pressuremeter")
     assert family.testable and family.scenario == pmt.SCENARIO
     assert family.elements == (pmt.PROCEDURE,)
     assert family.note is not None and "not graded" in family.note
-    assert sum(f.testable for f in conformance.families()) == 10
+    assert sum(f.testable for f in conformance.families()) == 11
 
 
 def test_the_procedure_moved_out_of_the_in_situ_strength_family() -> None:

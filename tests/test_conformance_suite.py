@@ -68,7 +68,7 @@ def test_classes_are_the_testable_families_in_both_directions() -> None:
     assert testable[:2] == ["spt", "cpt"]
     assert all(c.diggs_version == "3.0.0" and c.level == "core" for c in conformance.classes())
     with pytest.raises(ValueError, match="spt-export"):
-        conformance.class_info("geophysics-export")
+        conformance.class_info("wireline-export")
 
 
 # --- challenges -----------------------------------------------------------------------
@@ -356,7 +356,7 @@ def test_scorecard_shows_every_family() -> None:
     assert (rows["spt"].export, rows["spt"].import_) == ("pass", "not-run")
     assert rows["cpt"].export == "fail"
     assert rows["core"].export == "fail" and rows["core"].import_ == "not-run"
-    assert rows["geophysics"].export == "not-testable"
+    assert rows["wireline"].export == "not-testable"
     testable = list(conformance.classes())
     assert (card.passed, card.testable) == (1, len(testable))
     assert card.untestable == 2 * (len(rows) - 1) - len(testable)
@@ -538,7 +538,7 @@ def test_a_tampered_manifest_is_refused(tmp_path: Path) -> None:
         {"token": "000000"},
         {"product": {"name": 5, "version": "1"}},
         {"product": "x"},
-        {"class": "geophysics-export"},
+        {"class": "wireline-export"},
     ):
         (folder / "challenge.json").write_text(json.dumps({**good, **change}))
         with pytest.raises(DocumentError) as caught:
