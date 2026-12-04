@@ -29,7 +29,7 @@ from types import MappingProxyType
 from typing import Any, Final
 
 from pydiggs.conformance import _facts, _registry, _scenario
-from pydiggs.conformance._catalogue import ClassInfo, as_of, class_info
+from pydiggs.conformance._catalogue import JOINED, ClassInfo, as_of, class_info
 from pydiggs.errors import DocumentError, InstanceReadError, ResourceError
 from pydiggs.findings.run import DEFAULT_MAX_BYTES
 
@@ -856,6 +856,25 @@ def _loaded_source_file(manifest: dict[str, Any], suite: str) -> tuple[str, ...]
     return file_stage.recorded(manifest["source_file"])
 
 
+def in_suite(family: str, suite: str) -> bool:
+    """Whether the classes of ``family`` were in the suite version ``suite``.
+
+    A family whose classes joined a later suite (``_catalogue.JOINED``) was not in the
+    suites before it. ``suite`` is one of :data:`GRADED_SUITES`, which are in order.
+
+    Examples:
+        >>> from pydiggs.conformance._challenge import in_suite
+        >>> in_suite("spt", "1.0-beta.2"), in_suite("monitoring", "1.0-beta.2")
+        (True, False)
+        >>> in_suite("grouting", "1.0-beta.3"), in_suite("grouting", "1.0-beta.4")
+        (False, True)
+    """
+    joined = JOINED.get(family)
+    if joined not in GRADED_SUITES:
+        return True  # in every suite this release grades
+    return GRADED_SUITES.index(suite) >= GRADED_SUITES.index(joined)
+
+
 def load(
     source: str | os.PathLike[str] | Challenge,
     *,
@@ -867,6 +886,8 @@ def load(
     Only the manifest is read. The other files are rebuilt, so a folder whose tables were
     edited still grades against the data the seed gives. A challenge of an earlier suite
     this release still grades (:data:`GRADED_SUITES`) is rebuilt as that suite made it.
+    A challenge that names an earlier suite and a class that joined a later one is
+    refused: no release made it.
 
     One file cannot be rebuilt: the ``challenge.xml`` of a challenge made from another
     product's export. It is read from the manifest's folder (never through a link), must
@@ -883,8 +904,9 @@ def load(
         time_budget: Seconds for reading and for validating that file, each.
 
     Raises:
-        DocumentError: The manifest is missing, too large, not a challenge manifest, or
-            from a suite version this release does not grade; or the export a pairwise
+        DocumentError: The manifest is missing, too large, not a challenge manifest,
+            from a suite version this release does not grade, or of a suite version its
+            class had not joined yet; or the export a pairwise
             challenge was made from is not in its folder, is another file, or does not
             pass the export class for this seed (``kind`` says which:
             ``not-a-challenge``, ``suite-version`` or ``source-export``).
@@ -913,6 +935,14 @@ def load(
         if not isinstance(seed, str) or not isinstance(product, dict):
             raise DocumentError("not-a-challenge", f"{path} is not a challenge manifest")
         info = class_info(manifest["class"])
+        if not in_suite(info.family, suite):
+            raise DocumentError(
+                "suite-version",
+                f"the challenge names suite {suite!r} and class {info.id}, and the"
+                f" {info.family} classes joined in suite {JOINED[info.family]!r}:"
+                " no pyDIGGS release makes that challenge, so it is not graded; make a new"
+                " challenge",
+            )
         if not _SEED.fullmatch(seed):
             raise DocumentError("not-a-challenge", f"the seed in {path} is not a seed")
         record: SourceExport | None = None
