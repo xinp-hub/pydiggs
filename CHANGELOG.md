@@ -22,6 +22,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer verifies: make a new challenge and grade against it. Every challenge pyDIGGS
   itself made, of any class and any of the three suites it grades, loads, grades and
   verifies as before, and the suite stays 1.0-beta.4.
+- **`pydiggs conformance accept` checks whose linear referencing system a depth is along
+  (preview).** A depth along a hole is a bare number in the linear referencing system its
+  `srsName` names. `accept.position` now also asks that the system is the one of the
+  feature the value belongs to: the borehole or sounding a test was made in, or the hole a
+  `LinearGroutingActivity` names for a `GroutStage`. The system of a feature that one sits
+  in (a well in a boring) passes, and so does a system no feature of the file owns (a
+  feature's second system, one defined outside every feature). A depth along the system
+  of another, unrelated feature fails, and the failure names both features. So a
+  delivered file that passed `accept` before can now fail `accept.position`: until now a
+  depth that named another hole's system with the same unit was taken as a depth in its
+  own hole. The requirement keeps its id; its sentence says the new part. This is for the
+  families that have `accept.position`: every test family and `grouting`. Grading a
+  challenge is unchanged and does not check this yet: the suite stays 1.0-beta.4, and no
+  file of any class is graded differently. It will with the next suite version.
 
 ## [1.22.0] - 2026-12-03
 

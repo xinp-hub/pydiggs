@@ -117,6 +117,11 @@ def _name(node: Measurement | Feature) -> str:
     return node.name or node.gml_id or node.key
 
 
+def _feature_name(model: Model, key: str) -> str:
+    node = model.get(key)
+    return _name(node) if isinstance(node, Feature) else key
+
+
 # ---------------------------------------------------------------------------- dictionary
 
 
@@ -213,15 +218,19 @@ def test_profile(family: Family) -> Profile:
     def positioned(model: Model) -> Check:
         failures = []
         total = 0
+        owners = _facts._lrs_owners(model)
         for test in _tests(model, procedures):
             defined = defined_properties(_PROPERTIES, test.procedure.type if test.procedure else "")
+            feature = _facts._feature_key(model, test)
             unplaced = 0
+            elsewhere: dict[str, int] = {}  # the other feature -> values along its system
             counted = False
             for table in test.results:
                 columns = [c for c in table.columns if (c.key or c.name) in defined]
                 if not columns:
                     continue
                 depths = _facts._depths(model, table)
+                other = _facts._foreign_owner(model, owners, _facts._depth_system(table), feature)
                 for column in columns:
                     for index, filled in enumerate(_facts._filled(column)):
                         if not filled:
@@ -229,15 +238,23 @@ def test_profile(family: Family) -> Profile:
                         counted = True
                         if index >= len(depths) or depths[index] is None:
                             unplaced += 1
+                        elif other is not None:
+                            elsewhere[other] = elsewhere.get(other, 0) + 1
             total += counted
+            found = []
             if unplaced:
-                failures.append(
-                    (
-                        _name(test),
-                        f"{unplaced} result value(s) have no position along the feature in a"
-                        " length unit DIGGS can convert",
-                    )
+                found.append(
+                    f"{unplaced} result value(s) have no position along the feature in a"
+                    " length unit DIGGS can convert"
                 )
+            found.extend(
+                f"{count} result value(s) are placed along the linear referencing system of"
+                f" another feature, {_feature_name(model, other)}, not that of"
+                f" {_feature_name(model, feature or '')}, the feature the test was made in"
+                for other, count in sorted(elsewhere.items())
+            )
+            if found:
+                failures.append((_name(test), "; ".join(found)))
         return _check(failures, total)
 
     title = family.title.lower()
@@ -280,7 +297,9 @@ def test_profile(family: Family) -> Profile:
                 Requirement(
                     "accept.position",
                     "Every such result value is placed along its feature: a depth or"
-                    " position in a length unit DIGGS can convert.",
+                    " position in a length unit DIGGS can convert. A depth along a linear"
+                    " referencing system is along the feature's own, or that of the"
+                    " feature it sits in, never another feature's.",
                     "DIGGS 3.0.0 TestType: outcome holds 'the associated locations that the"
                     " measurement results relate to'; DIGGS units of measure dictionary.",
                 ),
@@ -718,17 +737,40 @@ def grouting_profile(family: Family) -> Profile:
 
     def positioned(model: Model) -> Check:
         budget = _piles._Budget(_piles._MAX_NODES)
-        found = _grout_stages(model, budget)
-        failures = [
-            (
-                name,
-                f"a {stage} with no stageInterval along its hole in a length unit DIGGS can"
-                " convert",
-            )
-            for name, node in found
-            if _grouting.stage_of(model, node, budget) is None
-        ]
-        return _check(failures, len(found))
+        holes = _grouting._holes(model)
+        owners = _facts._lrs_owners(model)
+        failures = []
+        total = 0
+        for name, other in _activities(model):
+            # The hole is the one feature the activity names (``accept.located`` asks
+            # for it); without it there is no hole to compare a stage's system with.
+            named = holes.get(other.key, [])
+            hole = named[0] if len(named) == 1 else None
+            for node in _grouting.stages(other.extra, budget):
+                total += 1
+                if _grouting.stage_of(model, node, budget) is None:
+                    failures.append(
+                        (
+                            name,
+                            f"a {stage} with no stageInterval along its hole in a length"
+                            " unit DIGGS can convert",
+                        )
+                    )
+                    continue
+                extent = _piles._path(node, "stageInterval", "LinearExtent")
+                srs = None if extent is None else extent.attrs.get("srsName")
+                owner = _facts._foreign_owner(model, owners, srs, hole)
+                if owner is not None:
+                    failures.append(
+                        (
+                            name,
+                            f"a {stage} whose stageInterval is along the linear referencing"
+                            f" system of another feature, {_feature_name(model, owner)}, not"
+                            f" that of {_feature_name(model, hole or '')}, the hole the"
+                            f" {activity} names",
+                        )
+                    )
+        return _check(failures, total)
 
     return Profile(
         family,
@@ -769,7 +811,9 @@ def grouting_profile(family: Family) -> Profile:
                 Requirement(
                     "accept.position",
                     f"Every {stage} is placed along its hole: its stageInterval gives a top"
-                    " and a base in a length unit DIGGS can convert.",
+                    " and a base in a length unit DIGGS can convert, along the hole's own"
+                    " linear referencing system or that of the feature the hole sits in,"
+                    " never another feature's.",
                     f"DIGGS 3.0.0 {stage}Type: stageInterval ('the depth interval for the"
                     " stage (measured along the centerline of the borehole), where the grout"
                     " material was emplaced'); DIGGS units of measure dictionary.",
