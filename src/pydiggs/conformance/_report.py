@@ -274,8 +274,8 @@ def scorecard(documents: Iterable[Mapping[str, Any]]) -> tuple[Scorecard, ...]:
         >>> evidence = conformance.grade(challenge, challenge.reference()).to_dict()
         >>> (card,) = conformance.scorecard([evidence])
         >>> card.passed, card.testable
-        (1, 20)
-        >>> next(r for r in card.rows if r.family == "geophysics").export
+        (1, 22)
+        >>> next(r for r in card.rows if r.family == "wireline").export
         'not-testable'
     """
     seen: dict[tuple[str, str], dict[str, str]] = {}

@@ -8,8 +8,8 @@ is plausible or enough.
 
 A family plugs in through :func:`pydiggs.conformance._registry.acceptance`: a family whose
 catalogue elements are test procedures gets :func:`test_profile`; a family with its own
-shape (piles and driving records, drilling logs, monitoring series, grout stages) has its
-own profile here.
+shape (piles and driving records, drilling logs, monitoring series, grout stages,
+geophysical results) has its own profile here.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from functools import cache
 from importlib import resources
 from typing import Final
 
-from pydiggs.conformance import _facts, _grouting, _piles
+from pydiggs.conformance import _facts, _geophysics, _grouting, _piles
 from pydiggs.conformance._catalogue import Family
 from pydiggs.model import ExtraNode, Feature, Measurement, Model, Other
 from pydiggs.model._values import Column
@@ -32,7 +32,9 @@ __all__ = [
     "Profile",
     "Requirement",
     "defined_properties",
+    "geophysics_profile",
     "grouting_profile",
+    "method_properties",
     "monitoring_profile",
     "pile_profile",
     "test_profile",
@@ -44,6 +46,7 @@ MAX_ITEMS: Final = 200
 _PROPERTIES: Final = "properties.xml"
 _PILE_PROPERTIES: Final = "codes/pil_properties.xml"
 _GROUT_PROPERTIES: Final = "codes/gr_inj_properties.xml"
+_GEOPHYSICS_PROPERTIES: Final = "codes/gp_properties.xml"
 _DIGGS_NS: Final = "http://diggsml.org/schemas/3"
 _GML_NS: Final = "http://www.opengis.net/gml/3.2"
 
@@ -824,6 +827,209 @@ def grouting_profile(family: Family) -> Profile:
                     f"DIGGS 3.0.0 {stage}Type: stageInterval ('the depth interval for the"
                     " stage (measured along the centerline of the borehole), where the grout"
                     " material was emplaced'); DIGGS units of measure dictionary.",
+                ),
+                positioned,
+            ),
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------- geophysics
+
+#: How a condition of the geophysics dictionary ends when it names a processing's method.
+_BY_METHOD: Final = re.compile(
+    r"diggs:GeophysicalProcessing/diggs:geophysicalMethod\[text\(\)=\"([^\"]*)\"\]\s*$"
+)
+
+
+@cache
+def _properties_by_method() -> dict[str, frozenset[str]]:
+    """Geophysical method -> the properties the DIGGS geophysics dictionary defines for it."""
+    from pydiggs import _xml  # noqa: PLC0415  # lxml loads on demand
+
+    data = resources.files("pydiggs.dictionaries").joinpath(_GEOPHYSICS_PROPERTIES).read_bytes()
+    root = _xml.parse_bytes(data, None).getroot()
+    found: dict[str, set[str]] = {}
+    gml_id = f"{{{_GML_NS}}}id"
+    for definition in root.iter(f"{{{_DIGGS_NS}}}Definition"):
+        ident = definition.get(gml_id)
+        if not ident:
+            continue
+        for xpath in definition.iter(f"{{{_DIGGS_NS}}}conditionalElementXpath"):
+            named = _BY_METHOD.search(xpath.text or "")
+            if named:
+                found.setdefault(named.group(1), set()).add(ident)
+    return {method: frozenset(keys) for method, keys in found.items()}
+
+
+def method_properties(method: str) -> frozenset[str]:
+    """The properties the DIGGS geophysics dictionary defines for a geophysical method.
+
+    A property is defined for a method when one of its ``Occurrence`` entries has a
+    ``conditionalElementXpath`` that ends in the ``geophysicalMethod`` of a
+    ``GeophysicalProcessing`` with that text. The dictionary names most methods
+    differently from the DIGGS 3.0.0 schema; a method only the schema names has no
+    property here.
+
+    Examples:
+        >>> sorted(method_properties("borehole seismic surface source"))
+        ['TT', 'TWT', 'shear_velocity']
+        >>> method_properties("multichannel analysis of surface waves (MASW)")
+        frozenset()
+    """
+    return _properties_by_method().get(method, frozenset())
+
+
+def _method_of(test: Measurement) -> str:
+    """The method the processing of ``test`` names ("" when it names none)."""
+    held = test.procedure.params.get("geophysicalMethod") if test.procedure else None
+    return held.strip() if isinstance(held, str) else ""
+
+
+def geophysics_profile(family: Family) -> Profile:
+    """The requirements of the geophysics family: processed results, placed along a feature.
+
+    DIGGS keeps the field data of a survey in files it only refers to, so a
+    ``GeophysicalFieldSurvey`` reports no value itself. What a file can report is the
+    processed result: a test whose procedure is a ``GeophysicalProcessing``. Its
+    properties are in the geophysics dictionary, each defined for named methods, not in
+    the dictionary a test profile looks in; so the family has its own profile, which
+    asks of such a test what a test profile asks of any test.
+    """
+    survey, processing = _geophysics.SURVEY, _geophysics.PROCESSING
+
+    def processed(model: Model) -> list[Measurement]:
+        return [m for m in model.measurements if _geophysics.is_processed(m)]
+
+    def present(model: Model) -> Check:
+        failures = (
+            [] if processed(model) else [("file", f"no test whose procedure is {processing}")]
+        )
+        return _check(failures, 1)
+
+    def located(model: Model) -> Check:
+        found = processed(model)
+        failures = []
+        for test in found:
+            key = _facts._feature_key(model, test)
+            if not isinstance(model.get(key) if key else None, Feature):
+                failures.append(
+                    (
+                        _name(test),
+                        "the test names no borehole, trackline or other sampling feature in"
+                        " the file",
+                    )
+                )
+        return _check(failures, len(found))
+
+    def results(model: Model) -> Check:
+        failures = []
+        tests = processed(model)
+        for test in tests:
+            method = _method_of(test)
+            defined = method_properties(method)
+            if not any(
+                (column.key or column.name) in defined and _reports(column)
+                for table in test.results
+                for column in table.columns
+            ):
+                message = (
+                    "the test reports no value of a property the DIGGS geophysics"
+                    f" dictionary defines for the method {method!r}"
+                    if defined
+                    else "the DIGGS geophysics dictionary defines no property for the"
+                    f" method {method!r}, so the test can report no value of one"
+                )
+                failures.append((_name(test), message))
+        return _check(failures, len(tests))
+
+    def positioned(model: Model) -> Check:
+        failures = []
+        total = 0
+        owners = _facts._lrs_owners(model)
+        for test in processed(model):
+            defined = method_properties(_method_of(test))
+            feature = _facts._feature_key(model, test)
+            unplaced = 0
+            elsewhere: dict[str, int] = {}  # the other feature -> values along its system
+            counted = False
+            for table in test.results:
+                columns = [c for c in table.columns if (c.key or c.name) in defined]
+                if not columns:
+                    continue
+                depths = _facts._depths(model, table)
+                other = _facts._foreign_owner(model, owners, _facts._depth_system(table), feature)
+                for column in columns:
+                    for index, filled in enumerate(_facts._filled(column)):
+                        if not filled:
+                            continue
+                        counted = True
+                        if index >= len(depths) or depths[index] is None:
+                            unplaced += 1
+                        elif other is not None:
+                            elsewhere[other] = elsewhere.get(other, 0) + 1
+            total += counted
+            found = []
+            if unplaced:
+                found.append(
+                    f"{unplaced} result value(s) have no position along the feature in a"
+                    " length unit DIGGS can convert"
+                )
+            found.extend(
+                f"{count} result value(s) are placed along the linear referencing system of"
+                f" another feature, {_feature_name(model, other)}, not that of"
+                f" {_feature_name(model, feature or '')}, the feature the test was made in"
+                for other, count in sorted(elsewhere.items())
+            )
+            if found:
+                failures.append((_name(test), "; ".join(found)))
+        return _check(failures, total)
+
+    return Profile(
+        family,
+        (
+            (
+                Requirement(
+                    "accept.present",
+                    "The file holds at least one set of processed geophysical results: a test"
+                    f" whose procedure is a {processing}. A {survey} alone holds none: DIGGS"
+                    " keeps a survey's field data in the files it refers to.",
+                    f"DIGGS 3.0.0 Geophysics.xsd: the procedure {processing}, and the"
+                    f" dataPackage of a {survey}'s outcome.",
+                ),
+                present,
+            ),
+            (
+                Requirement(
+                    "accept.located",
+                    "Every such test names the sampling feature (borehole, trackline) its"
+                    " results are along, and that feature is in the file.",
+                    "DIGGS 3.0.0 AbstractMeasurementType: samplingFeatureRef.",
+                ),
+                located,
+            ),
+            (
+                Requirement(
+                    "accept.result",
+                    "Every such test reports at least one value of a property that the DIGGS"
+                    " geophysics dictionary defines for the geophysical method its"
+                    " processing names. A cell that is empty, or is the nullValue its"
+                    " property declares, is not a value.",
+                    "DIGGS 3.0.0 TestType: outcome (required); DIGGS geophysics dictionary"
+                    " (gp_properties.xml): each property's Occurrence conditionalElementXpath"
+                    f" naming the geophysicalMethod of a {processing}.",
+                ),
+                results,
+            ),
+            (
+                Requirement(
+                    "accept.position",
+                    "Every such result value is placed along its feature: a depth or"
+                    " position in a length unit DIGGS can convert. A depth along a linear"
+                    " referencing system is along the feature's own, or that of the"
+                    " feature it sits in, never another feature's.",
+                    "DIGGS 3.0.0 TestType: outcome holds 'the associated locations that the"
+                    " measurement results relate to'; DIGGS units of measure dictionary.",
                 ),
                 positioned,
             ),

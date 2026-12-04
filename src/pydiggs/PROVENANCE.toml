@@ -34,7 +34,7 @@ sha256 = "68b1383e102b616bfa5a20c6777ce99a93915cbe8840becff00dd4725a9363d1"
 [files."conformance/catalogue.toml"]
 source = "local"
 note = "The conformance class catalogue (pydiggs.conformance): pyDIGGS's own data, checked against the bundled DIGGS 3.0.0 layout by tests/test_conformance_suite.py."
-sha256 = "efa3a5df988ba2832a690d106afea8dac3a3a395508c65d6e4288e805992dae9"
+sha256 = "039c1a2b73f7ca34984933ae2f256b01da9867eff41619e73188eada25b33f81"
 
 [files."conformance/diggs-conformance-1.0-beta.4.schema.json"]
 source = "local"

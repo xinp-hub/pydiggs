@@ -151,8 +151,8 @@ def _stopped(dataset: Dataset) -> tuple[Row, Row, Row]:
 
 def test_the_grouting_classes_are_in_the_catalogue() -> None:
     ids = [c.id for c in conformance.classes()]
-    assert ids[-4:] == [EXPORT, IMPORT, "monitoring-export", "monitoring-import"]
-    assert len(ids) == 20
+    assert ids[-6:-2] == [EXPORT, IMPORT, "monitoring-export", "monitoring-import"]
+    assert len(ids) == 22
     family = next(f for f in conformance.families() if f.id == "grouting")
     assert family.testable and family.scenario == grt.SCENARIO
     # The title is unchanged: a class's title is written into its evidence.
@@ -161,7 +161,7 @@ def test_the_grouting_classes_are_in_the_catalogue() -> None:
     assert family.note is not None and "not graded yet" in family.note
     assert "Continuous grouting" in family.note
     assert conformance.class_info(EXPORT).title == "Grouting and soil mixing: export"
-    assert sum(f.testable for f in conformance.families()) == 10
+    assert sum(f.testable for f in conformance.families()) == 11
 
 
 def test_the_classes_joined_the_current_suite() -> None:

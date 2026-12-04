@@ -29,6 +29,7 @@ FAMILIES = {
     "deep-foundations": "deep-foundations-export",
     "grouting": "grouting-export",
     "monitoring": "monitoring-export",
+    "geophysics": "geophysics-export",
 }
 FIRST_TEST = 'gml:id="ISPT-1">'
 #: In the first SPT test: its reference to the boring, and its one result value. The
@@ -75,9 +76,9 @@ def test_every_family_publishes_its_requirements_with_a_diggs_source(family: str
 
 def test_the_families_are_those_with_a_scenario() -> None:
     assert [f.id for f in conformance.acceptance_families()] == list(FAMILIES)
-    assert len(FAMILIES) == 10
+    assert len(FAMILIES) == 11
     with pytest.raises(ValueError, match="the families are: " + ", ".join(FAMILIES)):
-        conformance.requirements("geophysics")
+        conformance.requirements("wireline")
 
 
 def test_the_docs_name_every_family_accept_takes() -> None:
@@ -274,7 +275,7 @@ def test_a_driving_record_with_no_values_fails_result() -> None:
 
 def test_an_unknown_family_is_refused() -> None:
     with pytest.raises(ValueError, match="no acceptance requirements"):
-        conformance.accept(b"<a/>", "geophysics")
+        conformance.accept(b"<a/>", "wireline")
 
 
 def test_a_missing_or_large_file_is_an_error(tmp_path: Path) -> None:
@@ -549,7 +550,7 @@ def test_cli_exit_codes_and_outputs(
     assert cli.main([*accept, str(good), "--class", "spt", "--report", str(nowhere)]) == 2
     assert "cannot write the report" in capsys.readouterr().err
     with pytest.raises(SystemExit) as exited:
-        cli.main([*accept, str(good), "--class", "geophysics"])
+        cli.main([*accept, str(good), "--class", "wireline"])
     assert exited.value.code == 2
 
 
