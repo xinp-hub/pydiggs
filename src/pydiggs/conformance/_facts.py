@@ -353,6 +353,7 @@ def _feature_key(model: Model, measurement: Measurement) -> str | None:
 
 #: How far up a feature's parent chain :func:`_foreign_owner` looks. A well in a boring is
 #: one step; the limit bounds the work a file of features nested without end can cause.
+#: Past it the search is not finished, so no feature is reported as unrelated.
 _MAX_PARENTS: Final = 32
 
 
@@ -395,9 +396,11 @@ def _foreign_owner(
         return None
     seen: set[str] = set()
     key: str | None = feature
-    while key is not None and key not in seen and len(seen) <= _MAX_PARENTS:
+    while key is not None and key not in seen:
         if key in owned_by:
             return None
+        if len(seen) >= _MAX_PARENTS:
+            return None  # not searched to the end: no one is called unrelated on a guess
         seen.add(key)
         node = model.get(key)
         key = node.parent if isinstance(node, Feature) else None

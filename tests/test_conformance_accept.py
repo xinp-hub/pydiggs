@@ -415,6 +415,37 @@ def test_a_depth_along_a_system_no_feature_owns_passes(spt: str) -> None:
     assert position.passed == position.total >= 1
 
 
+@pytest.mark.parametrize("depth", [1, 5, 31, 32, 33, 60])
+def test_an_owner_past_the_parent_limit_is_not_called_unrelated(spt: str, depth: int) -> None:
+    # A chain of features each sitting in the next: the top one owns the system. Within
+    # the limit the search finds it; past the limit the search is not finished, and a
+    # feature it did not reach is not reported as another, unrelated one.
+    from dataclasses import replace
+
+    from pydiggs.conformance import _facts
+
+    model = pydiggs.read_bytes(spt.encode())
+    first = model.features[0]
+    chain = {
+        f"f{i}": replace(first, key=f"f{i}", parent=f"f{i + 1}" if i < depth else None, lrs=None)
+        for i in range(depth + 1)
+    }
+
+    class Chain:
+        crs = model.crs
+
+        @staticmethod
+        def get(key: str) -> object:
+            return chain.get(key)
+
+    owners = {"#top-lrs": frozenset({f"f{depth}"})}
+    assert _facts._foreign_owner(Chain(), owners, "#top-lrs", "f0") is None  # type: ignore[arg-type]
+    # A feature that is not in the chain at all is still found to be unrelated.
+    stranger = {"#top-lrs": frozenset({"elsewhere"})}
+    if depth < _facts._MAX_PARENTS:
+        assert _facts._foreign_owner(Chain(), stranger, "#top-lrs", "f0") == "elsewhere"  # type: ignore[arg-type]
+
+
 OFFICIAL = Path(__file__).parent / "fixtures" / "official" / "3.0"
 
 
