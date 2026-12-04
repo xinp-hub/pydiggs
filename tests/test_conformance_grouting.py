@@ -1127,6 +1127,26 @@ def test_a_stage_along_another_holes_system_fails_its_position() -> None:
     assert conformance.grade(challenge, xml).to_dict()["verdict"] == "pass"
 
 
+def test_a_system_named_on_the_coordinates_comes_before_the_extents() -> None:
+    # gml:posList may name its own system, and that one is the coordinates' system
+    # whatever the extent around it says. The extent stays on the hole's own system here.
+    root = _tree(_challenge_for(EXPORT).reference())
+    holes, interval = _holes_and_first_interval(root)
+    pos_list = interval.find("gml:posList", NS)
+    assert pos_list is not None
+    pos_list.set("srsName", f"#{holes[1].get(f'{{{GML}}}id')}-lrs")
+    pos_list.set("srsDimension", "1")
+    xml = _bytes(root)
+    assert not _errors(xml)
+    result = conformance.accept(xml, "grouting")
+    statuses = _statuses(result)
+    assert statuses.pop("accept.position") == "fail"
+    assert set(statuses.values()) == {"pass"}
+    position = next(o for o in result.outcomes if o.requirement.id == "accept.position")
+    assert position.failed == 1
+    assert "linear referencing system of another feature" in position.items[0][1]
+
+
 def test_a_stage_along_the_system_of_the_feature_its_hole_sits_in_passes() -> None:
     root = _tree(_challenge_for(EXPORT).reference())
     holes, interval = _holes_and_first_interval(root)

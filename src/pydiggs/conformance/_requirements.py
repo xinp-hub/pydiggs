@@ -740,37 +740,44 @@ def grouting_profile(family: Family) -> Profile:
         holes = _grouting._holes(model)
         owners = _facts._lrs_owners(model)
         failures = []
-        total = 0
+        # Every stage is found first, as the other checks find them: reading a stage
+        # is charged to the same budget, and must not leave later stages unseen.
+        found: list[tuple[str, str | None, ExtraNode]] = []
         for name, other in _activities(model):
             # The hole is the one feature the activity names (``accept.located`` asks
             # for it); without it there is no hole to compare a stage's system with.
             named = holes.get(other.key, [])
             hole = named[0] if len(named) == 1 else None
-            for node in _grouting.stages(other.extra, budget):
-                total += 1
-                if _grouting.stage_of(model, node, budget) is None:
-                    failures.append(
-                        (
-                            name,
-                            f"a {stage} with no stageInterval along its hole in a length"
-                            " unit DIGGS can convert",
-                        )
+            found.extend((name, hole, node) for node in _grouting.stages(other.extra, budget))
+        for name, hole, node in found:
+            if _grouting.stage_of(model, node, budget) is None:
+                failures.append(
+                    (
+                        name,
+                        f"a {stage} with no stageInterval along its hole in a length"
+                        " unit DIGGS can convert",
                     )
-                    continue
-                extent = _piles._path(node, "stageInterval", "LinearExtent")
-                srs = None if extent is None else extent.attrs.get("srsName")
-                owner = _facts._foreign_owner(model, owners, srs, hole)
-                if owner is not None:
-                    failures.append(
-                        (
-                            name,
-                            f"a {stage} whose stageInterval is along the linear referencing"
-                            f" system of another feature, {_feature_name(model, owner)}, not"
-                            f" that of {_feature_name(model, hole or '')}, the hole the"
-                            f" {activity} names",
-                        )
+                )
+                continue
+            # The system named on the coordinates themselves comes before the one on
+            # the extent that holds them, as when the file is read.
+            extent = _piles._path(node, "stageInterval", "LinearExtent")
+            pos_list = _piles._path(extent, "gml:posList")
+            srs = (pos_list.attrs.get("srsName") if pos_list is not None else None) or (
+                extent.attrs.get("srsName") if extent is not None else None
+            )
+            owner = _facts._foreign_owner(model, owners, srs, hole)
+            if owner is not None:
+                failures.append(
+                    (
+                        name,
+                        f"a {stage} whose stageInterval is along the linear referencing"
+                        f" system of another feature, {_feature_name(model, owner)}, not"
+                        f" that of {_feature_name(model, hole or '')}, the hole the"
+                        f" {activity} names",
                     )
-        return _check(failures, total)
+                )
+        return _check(failures, len(found))
 
     return Profile(
         family,
