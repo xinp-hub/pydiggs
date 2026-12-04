@@ -71,6 +71,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   challenge is unchanged and does not check this yet: the suite stays 1.0-beta.4, and no
   file of any class is graded differently. It will with the next suite version.
 
+### Security
+
+- The container image upgrades OpenSSL (libssl3t64, openssl) to the Debian fix for
+  CVE-2026-107494 and CVE-2026-124709, two denial-of-service faults in OpenSSL's QUIC
+  code; the image build fails if the fixed version is not installed. pyDIGGS does not
+  serve QUIC. The 1.22.0 image was built before Debian published the fix and has the
+  older OpenSSL.
+
 ## [1.22.0] - 2026-12-03
 
 ### Added

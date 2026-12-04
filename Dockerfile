@@ -105,9 +105,12 @@ RUN set -eu; \
 # digest that already carries it lands (Dependabot, docker ecosystem).
 #   zlib1g    CVE-2026-76844, CVE-2026-85091   1:1.3.dfsg+really1.3.1-1+deb13u1
 #   libzstd1  CVE-2026-124851                  1.5.7+dfsg-1+deb13u1
+#   openssl   CVE-2026-107494, CVE-2026-124709  3.5.10-1~deb13u1
+#             (libssl3t64, openssl, and openssl-provider-legacy where the base has it)
 RUN set -eu; \
     apt-get update; \
-    apt-get install -y --no-install-recommends --only-upgrade zlib1g libzstd1; \
+    apt-get install -y --no-install-recommends --only-upgrade zlib1g libzstd1 \
+        libssl3t64 openssl openssl-provider-legacy; \
     rm -rf /var/lib/apt/lists/*; \
     check() { \
         installed="$(dpkg-query -W -f '${Version}' "$1")"; \
@@ -116,7 +119,12 @@ RUN set -eu; \
         fi; \
     }; \
     check zlib1g "1:1.3.dfsg+really1.3.1-1+deb13u1"; \
-    check libzstd1 "1.5.7+dfsg-1+deb13u1"
+    check libzstd1 "1.5.7+dfsg-1+deb13u1"; \
+    check libssl3t64 "3.5.10-1~deb13u1"; \
+    check openssl "3.5.10-1~deb13u1"; \
+    if dpkg -s openssl-provider-legacy 2>/dev/null | grep -q '^Status: install ok installed'; then \
+        check openssl-provider-legacy "3.5.10-1~deb13u1"; \
+    fi
 
 COPY --from=builder /opt/venv /opt/venv
 
