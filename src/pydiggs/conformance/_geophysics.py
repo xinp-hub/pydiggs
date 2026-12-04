@@ -628,6 +628,11 @@ def _words(model: Model) -> dict[tuple[str, str, str], list[tuple[float, str]]]:
         source, target = placed.get(link.source), placed.get(link.target)
         if source is None or target is None or source[1].element != SURVEY:
             continue
+        # A link's target is the record that holds the element the href names, so a
+        # reference to a test's result or procedure has the test as its target too. The
+        # reference must name the test itself.
+        if link.href.rpartition("#")[2] != target[1].gml_id:
+            continue
         named = target[1].procedure
         if named is not None and target[0] == source[0]:
             texts[(source[0], SURVEY, RESULTS_KEY)].append((0.0, named.type))

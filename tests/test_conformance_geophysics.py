@@ -35,6 +35,7 @@ XLINK = "http://www.w3.org/1999/xlink"
 NS = {"d": DIGGS, "gml": GML}
 EXPORT, IMPORT = "geophysics-export", "geophysics-import"
 HREF = f"{{{XLINK}}}href"
+GML_ID = f"{{{GML}}}id"
 DEFECT_RULES = {
     "broken-reference": "context.xlink-href-resolves",
     "unknown-property": "dictionary.",
@@ -654,6 +655,34 @@ def test_a_survey_that_names_the_test_of_another_boring_is_missing_its_own() -> 
     xml = _bytes(root)
     assert not _errors(xml)
     assert list(_failed(_outcomes(dataset, xml))) == [f"geophysics/{names[0]}/processed-results"]
+
+
+@pytest.mark.parametrize("part", ["d:outcome/d:TestResult", "d:procedure/*"])
+def test_a_survey_that_names_a_part_of_the_test_is_missing_its_results(part: str) -> None:
+    # The reference names the Test. One to the test's result or its procedure resolves
+    # to something inside the same test, and is not a reference to the test.
+    dataset = _dataset()
+    name = _rows(dataset, "surveys")[0]["location_id"]
+    root = _tree(geo.reference_xml(dataset))
+    survey = next(root.iter(_q(geo.SURVEY)))
+    ref = survey.find("d:processedGeophysicalResultsRef", NS)
+    assert ref is not None
+    test = next(
+        t for t in root.findall("d:measurement/d:Test", NS) if f"#{t.get(GML_ID)}" == ref.get(HREF)
+    )
+    inner = test.find(part, NS)
+    assert inner is not None
+    inner_id = inner.get(GML_ID) or f"{test.get(GML_ID)}.part"
+    inner.set(GML_ID, inner_id)
+    ref.set(HREF, f"#{inner_id}")
+    xml = _bytes(root)
+    model = pydiggs.read_bytes(xml)
+    assert any(
+        link.relation == "processedGeophysicalResults" and link.target is not None
+        for link in model.links
+    )
+    failed = _failed(_outcomes(dataset, xml))
+    assert list(failed) == [f"geophysics/{name}/processed-results"]
 
 
 def test_a_reference_to_a_test_that_is_no_processing_differs() -> None:
