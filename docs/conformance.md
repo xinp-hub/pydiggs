@@ -918,7 +918,7 @@ writes (as a ZIP), its evidence is the document `grade` writes for the same file
 each side verifies the other's, as long as the page's pyDIGGS grades that suite version (a
 challenge of a newer suite than the page runs is refused there until the client follows)
 and has the challenge's class: a `grouting` challenge needs pyDIGGS 1.22.0 or later on
-both sides, and a `geophysics` challenge the release after 1.22. A result is self-tested there too. The page offers the
+both sides, and a `geophysics` challenge pyDIGGS 1.23.0 or later. A result is self-tested there too. The page offers the
 classes of the pyDIGGS it runs (in 1.22, all 20: `spt`, `cpt`, `dissipation`,
 `in-situ-strength`, `pressuremeter`, `mwd`, `lab-index`, `deep-foundations`, `grouting`
 and `monitoring`, export and import), its challenges and evidence are of suite 1.0-beta.4, and
