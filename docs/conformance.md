@@ -862,7 +862,7 @@ version draws its own data, so a seed gives other borings and values in another 
 | `1.0-beta.1` | 1.15 | The first suite: `spt` and `cpt`. |
 | `1.0-beta.2` | 1.16, 1.17 | A value where the source leaves the cell empty fails (`conformance.value-invented`); a percentage may be a plain percent number; `lab-index` and `deep-foundations` were added. The `mwd`, `dissipation` and `in-situ-strength` classes joined this suite later, reading a declared `nullValue` as empty from the start. |
 | `1.0-beta.3` | 1.18, 1.19 | A cell that holds the `nullValue` its property declares is empty in `spt`, `cpt`, `lab-index` and `deep-foundations` too: a correct export that marks an unmeasured value that way failed in those classes before, and passes now. A file that declares as `nullValue` a number it also reports as a real value (a `nullValue` of 0 on a column with a real zero) passed before and fails now: that cell is missing, as DIGGS defines it. The `monitoring` and `pressuremeter` classes joined this suite in the release after 1.18; no file of another class is graded differently for them. |
-| `1.0-beta.4` | 1.20 | `monitoring` puts its instruments on wells with screens, each in its borehole, and grades where the well is (its borehole, its screen's top and base, its depth). A pairwise import challenge adds the advisory `file.` questions and the `source-file` stage ([questions only the exporter's file answers](#questions-only-the-exporters-file-answers)); the matrix adds `read-as-written`. The `in-situ-strength` family's title no longer names pressuremeter tests. No file of another class is graded differently, but every seed draws new data, as with any new suite. The `grouting` classes joined this suite in the release after 1.21; no file of another class is graded differently for them. The `geophysics` classes joined it in the release after 1.22, in the same way. |
+| `1.0-beta.4` | 1.20 | `monitoring` puts its instruments on wells with screens, each in its borehole, and grades where the well is (its borehole, its screen's top and base, its depth). A pairwise import challenge adds the advisory `file.` questions and the `source-file` stage ([questions only the exporter's file answers](#questions-only-the-exporters-file-answers)); the matrix adds `read-as-written`. The `in-situ-strength` family's title no longer names pressuremeter tests. No file of another class is graded differently, but every seed draws new data, as with any new suite. The `grouting` classes joined this suite in 1.22; no file of another class is graded differently for them. The `geophysics` classes joined it in 1.23, in the same way. |
 
 **What an older suite version on evidence means.** Evidence states the suite that graded
 it (`suite_version`), and it stays true of that suite: the file passed, or failed, by
@@ -919,9 +919,9 @@ each side verifies the other's, as long as the page's pyDIGGS grades that suite 
 challenge of a newer suite than the page runs is refused there until the client follows)
 and has the challenge's class: a `grouting` challenge needs pyDIGGS 1.22.0 or later on
 both sides, and a `geophysics` challenge pyDIGGS 1.23.0 or later. A result is self-tested there too. The page offers the
-classes of the pyDIGGS it runs (in 1.22, all 20: `spt`, `cpt`, `dissipation`,
-`in-situ-strength`, `pressuremeter`, `mwd`, `lab-index`, `deep-foundations`, `grouting`
-and `monitoring`, export and import), its challenges and evidence are of suite 1.0-beta.4, and
+classes of the pyDIGGS it runs (in 1.23, all 22: `spt`, `cpt`, `dissipation`,
+`in-situ-strength`, `pressuremeter`, `mwd`, `lab-index`, `deep-foundations`, `grouting`,
+`geophysics` and `monitoring`, export and import), its challenges and evidence are of suite 1.0-beta.4, and
 it still grades and verifies a challenge of suite 1.0-beta.2 or 1.0-beta.3
 ([versions](#versions)).
 

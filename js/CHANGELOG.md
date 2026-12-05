@@ -8,6 +8,25 @@ matching pyDIGGS version number.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-04
+
+### Changed
+
+- Runs pyDIGGS 1.23.0 (`PYDIGGS_VERSION`), its wheel pinned by sha256 from PyPI's
+  record. The preview conformance methods now offer two more classes, `geophysics-export`
+  and `geophysics-import`, so `conformanceClasses` lists 22 classes in 11 families. They
+  grade processed downhole seismic results in a boring only (travel time and shear wave
+  velocity at each receiver depth); a pass does not show support for geophysics in
+  general. A geophysics challenge is graded and verified only by pyDIGGS 1.23.0 or
+  later, so by this client and not by 0.17.0.
+- `conformanceGrade` and `conformanceVerify` now refuse a challenge that names a suite
+  older than the one its class joined, as pyDIGGS 1.23.0 does. pyDIGGS and this client
+  never made such a challenge; only a `challenge.json` written by hand could name one
+  (suite 1.0-beta.2 with `monitoring-export`, say). The refusal is the one a suite this
+  release does not grade gets. Evidence written earlier for such a hand-made challenge no
+  longer verifies. Every challenge pyDIGGS or the client made is graded and verified as
+  in 0.17.0, the suite is still 1.0-beta.4, and the client gains no method.
+
 ## [0.17.0] - 2026-12-03
 
 ### Changed
