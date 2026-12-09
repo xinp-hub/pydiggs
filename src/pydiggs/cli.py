@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Console script for pydiggs."""
 
 from __future__ import annotations

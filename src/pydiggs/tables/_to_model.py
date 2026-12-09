@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Profile tables to a :class:`~pydiggs.model.Model` the public writer accepts.
 
 The model is built the way the AGS4 converter builds one: each feature gets a linear

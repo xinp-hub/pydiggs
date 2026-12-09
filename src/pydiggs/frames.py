@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Data frames from a model: ``to_pandas`` (the ``frames`` extra) and ``to_polars`` (``polars``).
 
 ``import pydiggs`` never imports pandas or polars; each function imports its library

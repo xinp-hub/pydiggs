@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Additional DIGGSml/validation semantic checks (structure, geometry, href, dataBlock)."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The DIGGS tables profile: every table, its columns, keys and references.
 
 The profile is data. :func:`profile` gives it as a Frictionless Data Package (v2)

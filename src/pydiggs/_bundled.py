@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Bundled reference data paths and pydiggs's own casing rule.
 
 Shared by the legacy :class:`pydiggs.validator` and :func:`pydiggs.validate`. It lives

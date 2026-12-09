@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """AGS4 and DIGGS conversion: the adapters around the pure mapping steps.
 
 ``ags4_to_diggs`` reads the AGS4 source (:mod:`pydiggs.ags4`), maps it by the bundled

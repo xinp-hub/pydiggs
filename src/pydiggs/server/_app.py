@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The router, its admission and body limits, and the app factory.
 
 Every limit that protects the server is enforced *inside the routes*, so it holds

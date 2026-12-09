@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Questions only the exporter's file answers: the ``source-file`` stage of a pairwise challenge.
 
 The questions of an import challenge follow from its seed, so their answers need no DIGGS

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The source-cell ledger: every non-null AGS4 value is converted or named by a loss. Pure.
 
 A *cell* is one value of one DATA row: ``(group, row, column)``, rows counted from 0. The

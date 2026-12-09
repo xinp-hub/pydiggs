@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Pressuremeter tests: the reported results of each test and its unload-reload loops.
 
 A seeded, synthetic programme of two or three borings with pressuremeter tests at

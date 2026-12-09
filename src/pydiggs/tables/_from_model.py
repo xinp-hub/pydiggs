@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """A :class:`~pydiggs.model.Model` as profile tables, with a plan for loading them.
 
 Every value of the model lands in a column of a typed table, in ``params``, ``remarks``

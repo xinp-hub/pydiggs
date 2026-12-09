@@ -64,6 +64,10 @@ gets a line in [CHANGELOG.md](CHANGELOG.md) under "Unreleased", written for user
   `docs/facts.md`, the marked operations table in `docs/capabilities.md`
   (`scripts/docs_gen.py`), `openapi.json`, `openrpc.json`, `js/src/generated/`, and the hashes in
   `src/pydiggs/PROVENANCE.toml`. Use the script that owns each one.
+- **A new source file starts with its licence.** Every `.py` file under `src/pydiggs/`
+  begins with the two `SPDX-` comment lines the others have (`tests/test_source_headers.py`
+  has the text). Never remove them, and never put them on a file vendored from elsewhere:
+  `REUSE.toml` covers those.
 - **Commits.** Conventional Commits, one concern per pull request, every commit signed
   off (`git commit -s`). Never add a `Co-authored-by:` or similar trailer naming an AI
   agent, and never commit as an agent identity; CI refuses both.

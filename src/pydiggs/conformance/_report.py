@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Reports a person reads: a grading result as text or HTML, and the scorecard."""
 
 from __future__ import annotations

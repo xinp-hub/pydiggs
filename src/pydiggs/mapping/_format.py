@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The ``diggs-mapping`` 1.0 document: its typed form, and loading it strictly.
 
 A mapping file is TOML (read with :mod:`tomllib`); its format is

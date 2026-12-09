@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Checking another product's export before an import challenge is made from it.
 
 ``new(..., from_export=...)`` hands the importing product a file the suite did not write.

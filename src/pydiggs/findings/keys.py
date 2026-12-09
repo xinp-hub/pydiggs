@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Conformance keys: how findings from two validators are matched.
 
 Two findings match when their step, severity, location key and rule id match; the

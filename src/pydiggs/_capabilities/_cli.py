@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """``pydiggs capabilities``: what this pydiggs can do, as text or as diggs-capabilities JSON."""
 
 from __future__ import annotations

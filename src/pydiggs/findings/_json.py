@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The ``diggs-findings`` 1.3 JSON document.
 
 Pure: no lxml, no I/O. The JSON Schema ships next to this module as

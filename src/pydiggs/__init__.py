@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """A Python package for Data Interchange for Geotechnical and Geoenvironmental Specialists (DIGGS).
 
 This package provides tools for validating DIGGS instance files against:

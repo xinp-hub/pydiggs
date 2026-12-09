@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Measurement while drilling: drilling logs of rotary borings, a scenario of the suite.
 
 A seeded, synthetic set of two or three borings, each with one drilling log recorded by

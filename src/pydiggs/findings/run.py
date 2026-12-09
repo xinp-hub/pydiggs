@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """``validate()``: run every native check on one file and return a :class:`Report`.
 
 This is the lxml adapter between the legacy checks (``dictionary.py``,

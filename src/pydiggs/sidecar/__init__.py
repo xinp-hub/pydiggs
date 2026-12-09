@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The universal stdio sidecar: ``pydiggs serve --stdio`` (core, stdlib only).
 
 JSON-RPC 2.0 over NDJSON on stdin/stdout, for any host that can spawn a process and

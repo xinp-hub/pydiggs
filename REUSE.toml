@@ -3,9 +3,13 @@
 # CI runs the same check (.github/workflows/reuse.yml).
 #
 # When several annotations match a file, the last one wins. The first is the default for
-# pyDIGGS's own files, so a new file needs no header; the ones after it cover material
-# vendored from elsewhere (see NOTICE and src/pydiggs/PROVENANCE.toml) and override any
-# in-file notice. Licence texts are in LICENSES/.
+# pyDIGGS's own files, so a new file needs no header to pass the check; the ones after it
+# cover material vendored from elsewhere (see NOTICE and src/pydiggs/PROVENANCE.toml) and
+# override any in-file notice. Licence texts are in LICENSES/.
+#
+# The Python sources under src/pydiggs/ carry the two SPDX lines in the file as well
+# (tests/test_source_headers.py), with no year so that they never need a yearly edit:
+# this file does not travel with a source file that is copied into another project.
 version = 1
 
 [[annotations]]

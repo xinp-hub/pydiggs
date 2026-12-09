@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """``pydiggs tables``: profile tables to DIGGS, DIGGS to profile tables (preview).
 
 ``pydiggs tables schema`` prints the profile as a Data Package descriptor.

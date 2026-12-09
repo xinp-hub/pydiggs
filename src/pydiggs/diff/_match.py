@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Node identity across two files: two passes, and never a guess.
 
 Pass 1 pairs nodes with the same ``gml_id`` and the same element. Pass 2 pairs the nodes

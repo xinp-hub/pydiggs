@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """A supervised pool of spawned worker processes with a hard limit per job.
 
 Stdlib only. Each worker is a fresh interpreter (``spawn`` on every OS) that runs one

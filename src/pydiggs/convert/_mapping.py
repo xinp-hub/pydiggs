@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The bundled mapping tables: load them once, check their shape, and give typed rows.
 
 The tables are data (``mappings/*.toml``, read with :mod:`tomllib`); their format is

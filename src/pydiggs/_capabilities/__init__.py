@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """What this pydiggs can do, machine-readable: :func:`capabilities` and diggs-capabilities 1.0.
 
 An app that bundles pyDIGGS builds its menus from :func:`capabilities` instead of from

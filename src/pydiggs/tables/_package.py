@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """A data package as one ZIP file: unpacked in memory with limits, and packed reproducibly.
 
 The HTTP API and the sidecar take a tables package as a ZIP of its CSV files and

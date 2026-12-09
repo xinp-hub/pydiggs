@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The HTTP API (``pip install 'pydiggs[server]'``).
 
 :func:`create_app` is the complete application (what ``pydiggs serve --http`` runs);

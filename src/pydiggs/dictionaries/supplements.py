@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Inventory of the specialised-dictionary codes used by official 3.0 goldens.
 
 These codes live in ``codes/mwd_properties.xml`` / ``codes/pil_properties.xml``, not in

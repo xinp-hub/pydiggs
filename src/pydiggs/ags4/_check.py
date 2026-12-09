@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The AGS4 checker's adapter: a path or a :class:`~pydiggs.ags4.File` in, a Report out.
 
 Reads the file (and a dictionary the caller names), runs the pure rules of

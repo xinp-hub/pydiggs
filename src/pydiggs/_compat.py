@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Version-compatibility helpers (Python 3.11 and later)."""
 
 from __future__ import annotations

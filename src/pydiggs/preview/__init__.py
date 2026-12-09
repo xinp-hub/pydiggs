@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Previews of new APIs, outside Semantic Versioning, and the deprecated 1.6 read API.
 
 ``pydiggs.preview.convert`` was the pyDIGGS 1.9 preview of AGS4 to DIGGS conversion; from

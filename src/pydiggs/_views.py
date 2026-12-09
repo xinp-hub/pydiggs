@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Flat, columnar views of a model (stdlib only): what ``pydiggs.frames`` and ``pydiggs.gis`` share.
 
 A view is a mapping of column name to a list of cells, every list the same length: the

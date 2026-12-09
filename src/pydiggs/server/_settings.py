@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """``ServerSettings``: the HTTP server's limits and switches. Stdlib only."""
 
 from __future__ import annotations

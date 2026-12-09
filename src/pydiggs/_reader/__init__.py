@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The diggs-model reader: ``read`` and ``read_bytes`` (public as :func:`pydiggs.read`).
 
 ``aliases.toml`` holds the per-version element renames the reader applies.

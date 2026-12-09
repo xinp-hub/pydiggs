@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Model-level comparison of two DIGGS files: what was added, removed or changed.
 
 Stable from pyDIGGS 1.13 (a preview in 1.12), and versioned with Semantic Versioning:

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Rows of a table, whatever holds them: mappings, or an Arrow stream read in batches.
 
 A table's rows reach :func:`~pydiggs.tables.to_model` as an iterable of mappings (a list,

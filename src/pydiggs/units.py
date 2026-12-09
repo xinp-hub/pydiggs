@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Offline unit conversion using DiggsUomDictionary Energistics factors."""
 
 from __future__ import annotations

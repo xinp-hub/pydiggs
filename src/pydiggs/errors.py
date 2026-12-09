@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Exceptions raised by :func:`pydiggs.validate`.
 
 Problems *in* an instance (not well-formed, schema-invalid, unknown codes) are never

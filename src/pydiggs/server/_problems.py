@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """RFC 9457 problem details: every HTTP error the server sends, and how codes map to them.
 
 All mapping from :class:`pydiggs._service.Code` to an HTTP status lives here. The

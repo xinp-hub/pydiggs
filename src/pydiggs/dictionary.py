@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """DIGGS dictionary / codeSpace semantic validation.
 
 Ports the progressive checks documented in DIGGSml/validation

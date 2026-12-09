@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The laboratory index tests scenario: water content, Atterberg limits, density, gradation.
 
 A seeded, synthetic laboratory programme on samples from two or three borings: natural

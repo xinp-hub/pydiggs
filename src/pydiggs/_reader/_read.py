@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Read DIGGS bytes into a :class:`~pydiggs.model.Model` (the read API).
 
 The document is parsed with a pull parser, one top-level member at a time: when a

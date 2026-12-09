@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The AGS4 tokenizer and group assembler: text in, tables and notes out.
 
 Pure: no I/O and no clock (the caller passes ``should_stop``). The tokenizer is written

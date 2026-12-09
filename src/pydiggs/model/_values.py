@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Value classes of diggs-model: quantities, codes, positions, links, result tables.
 
 Every class is a frozen, slotted, keyword-only dataclass. Sequences are tuples and

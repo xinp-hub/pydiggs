@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The diggs-diff JSON codec: a :class:`~pydiggs.diff.Diff` to a document and back.
 
 The format is diggs-diff 1.0, frozen in pyDIGGS 1.13: a 1.0 reader accepts any 1.x

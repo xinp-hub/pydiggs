@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+#
 # Copyright 2021-2025 Xin Peng
 #
 # Licensed under the Apache License, Version 2.0 (the "License");

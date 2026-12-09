@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Features without a centerline: a station and a trench wall.
 
 DIGGS 3.0.0 gives a ``Station`` and a ``TrenchWall`` no centerline, so nothing is placed

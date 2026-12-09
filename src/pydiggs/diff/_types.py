@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The result classes of :mod:`pydiggs.diff`: :class:`Diff`, :class:`Change`, :class:`ValueChange`.
 
 Every class is a frozen, slotted, keyword-only dataclass, like the model classes, so a

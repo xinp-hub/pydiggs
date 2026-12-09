@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Monitoring: water level series of piezometers and data loggers, a scenario of the suite.
 
 Since suite 1.0-beta.4 the instruments sit in monitoring wells: each well is a ``Well`` in

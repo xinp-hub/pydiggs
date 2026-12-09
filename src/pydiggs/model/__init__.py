@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """diggs-model: the normalised, version-agnostic model of one DIGGS file.
 
 :func:`pydiggs.read` returns a :class:`Model`. This module holds its node and value

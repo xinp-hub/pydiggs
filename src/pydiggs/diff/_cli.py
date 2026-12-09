@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 r"""``pydiggs diff``: what changed between two DIGGS files, as text or diggs-diff JSON.
 
 Stable from pyDIGGS 1.13 (a preview in 1.12): the JSON report is a diggs-diff 1.0 document.

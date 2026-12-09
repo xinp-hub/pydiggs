@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Deprecated: the pyDIGGS 1.9 preview of AGS4 to DIGGS conversion.
 
 From pyDIGGS 1.11 the conversion API is stable in :mod:`pydiggs.convert`, in both

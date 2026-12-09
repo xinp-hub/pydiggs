@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """AGS4 and DIGGS conversion, both ways, with every loss listed.
 
 :func:`ags4_to_diggs` converts an AGS4 file to a DIGGS 3.0.0 document;

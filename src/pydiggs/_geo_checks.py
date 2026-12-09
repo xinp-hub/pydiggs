@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Geometry and reference checks adapted from the DIGGS File Inspector (work card DX-1.3).
 
 Four checks, each reported as a context-check message so it flows through the same

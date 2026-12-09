@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """``pydiggs serve``: run pydiggs as a stdio sidecar, an HTTP server or an MCP server.
 
 Stdlib only. The adapters are imported only for the mode asked for, so ``serve

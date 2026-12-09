@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """AGS4 to a diggs-model :class:`~pydiggs.model.Model`, by the mapping table. Pure.
 
 :func:`map_file` turns an :class:`~pydiggs.ags4.File` into the model the internal writer

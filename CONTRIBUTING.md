@@ -14,6 +14,14 @@ under that same licence ("inbound = outbound"): by submitting a contribution you
 that it is licensed under Apache-2.0, as section 5 of the licence says. There is no
 contributor licence agreement to sign and no copyright assignment.
 
+A new Python file under `src/pydiggs/` starts with the same two comment lines as the
+others, so that the licence stays with the file when someone copies it:
+
+```python
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+```
+
 ## Sign your work: the Developer Certificate of Origin
 
 Every commit in a pull request must be signed off. The sign-off certifies the

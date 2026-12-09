@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Machine-readable validation results: the ``diggs-findings`` model, JSON and SARIF.
 
 The public names are re-exported from :mod:`pydiggs`; everything else in this package

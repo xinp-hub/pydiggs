@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The MCP read tools' results: list_features, get_feature, list_measurements, get_results.
 
 Each tool reads the document through :func:`pydiggs._service.read` (in the server's one

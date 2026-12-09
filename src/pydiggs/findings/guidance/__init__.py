@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Plain-language guidance for rule ids: a title, what it means, and how to fix it.
 
 The text is written for geotechnical and geoenvironmental engineers, not for DIGGS or

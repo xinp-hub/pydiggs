@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """``serve_http``: run the HTTP API under uvicorn (``pydiggs serve --http``)."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Tables in, DIGGS out, and back: the DIGGS tables profile (**preview**).
 
 A software vendor shapes their own database into the tables of the profile (SQL views

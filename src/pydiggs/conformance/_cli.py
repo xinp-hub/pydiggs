@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """``pydiggs conformance``: test how software reads and writes DIGGS, on your own machine.
 
 Preview in pyDIGGS 1.15. Five commands::

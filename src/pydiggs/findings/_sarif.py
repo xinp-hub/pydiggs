@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """SARIF 2.1.0 output, for code-scanning and CI tools.
 
 Pure: no lxml, no I/O. One run per layer (``native``, later ``official``). Paths are
