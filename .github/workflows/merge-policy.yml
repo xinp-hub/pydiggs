@@ -76,6 +76,13 @@ jobs:
           path: head
           fetch-depth: 0
           persist-credentials: false
+          # actions/checkout refuses a fork's head under pull_request_target without
+          # this. It is safe here only because of what the step name says: the files
+          # are read by git and griffe (--no-inspection) and nothing from head/ is
+          # installed, imported, built or run. Without it a fork's pull request could
+          # not be classified at all. The review job does not set it: it runs for
+          # Tier 1 only, and a fork is never Tier 1.
+          allow-unsafe-pr-checkout: true
       - name: List the pull request's commits
         env:
           GH_TOKEN: ${{ github.token }}
@@ -120,7 +127,9 @@ jobs:
           # Compare with the merge base, the same point the policy diffs against.
           against=$(git merge-base "$BASE_SHA" HEAD)
           # --no-inspection: griffe never falls back to importing a module it cannot parse.
-          if uvx --from griffe==2.4.1 griffe check pydiggs --search src --no-inspection \
+          # --no-config: this step runs inside head/, so uv must not read a uv.toml or
+          # [tool.uv] from the pull request (an index it names would supply "griffe").
+          if uvx --no-config --from griffe==2.4.1 griffe check pydiggs --search src --no-inspection \
               --against "$against" --format github; then
             echo "break=false" >> "$GITHUB_OUTPUT"
           else
