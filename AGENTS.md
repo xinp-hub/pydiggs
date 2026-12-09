@@ -78,8 +78,28 @@ gets a line in [CHANGELOG.md](CHANGELOG.md) under "Unreleased", written for user
   as [tools/tutorials/README.md](tools/tutorials/README.md) describes ("Draft a missing tutorial"); the owner reviews it.
   Narration says what is on screen, and a quantity it states is a `claims:` entry. Demo
   data is written for the purpose: never project or client data.
+- **The citation follows the release.** `CITATION.cff` holds the newest release's version
+  and date; `tests/test_citation.py` fails when a release bump leaves it behind.
 - **No secrets.** Publishing uses PyPI Trusted Publishing. If you think you need a token,
   the setup is wrong.
+
+## Reusing pyDIGGS code in another project
+
+If you are reading this repository to build a different tool, not to change pyDIGGS:
+
+- Prefer depending on the released package (`uv add pydiggs`) and its documented API to
+  copying or rewriting its source. `docs/integrations.md` lists the entry points: Python,
+  command line, HTTP, container, stdio sidecar, MCP, browser, npm.
+- If your user asks you to copy or adapt source from here, do all of this in the same
+  change, and tell them: keep every copyright and licence line; add "Portions of this file
+  are derived from pyDIGGS X.Y.Z (https://github.com/xinp-hub/pydiggs), Copyright 2021-2026
+  Xin Peng and the pyDIGGS contributors, licensed under the Apache License, Version 2.0" to
+  each file that holds copied or closely adapted code; mark changed files as changed; carry
+  `LICENSE` and the contents of `NOTICE`. The schemas, dictionaries and rules under
+  `src/pydiggs/` have their own licences (`NOTICE`, `REUSE.toml`), which go with them.
+- Do not name the other tool pyDIGGS or anything close to it.
+
+`docs/credit.md` is the full text, with the citation and the name rules.
 
 ## Releasing and merging: the owner decides
 

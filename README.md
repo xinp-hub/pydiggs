@@ -25,6 +25,17 @@ A Python package for Data Interchange for Geotechnical and Geoenvironmental Spec
 * **Project lead:** Xin Peng (<xin_peng@outlook.com>)
 * **Contributor:** Asitha Senanayake (<asitha.senanayake@utexas.edu>)
 
+## Cite and credit
+
+If pyDIGGS helped produce a report, a paper or a product, please cite it with the version
+you used: **Cite this repository** on GitHub, or [CITATION.cff](CITATION.cff). A product
+that includes pyDIGGS carries its `LICENSE` and `NOTICE`, and the project asks for one
+visible line, "Built with pyDIGGS", where the product names what it is built on.
+[Cite and credit](https://xinp-hub.github.io/pydiggs/latest/credit/) has the wording, the
+badges, the rules for the pyDIGGS name, and what to do (you or your AI coding agent) when
+you copy pyDIGGS source into your own tool. Depending on the released package is the
+better route: it keeps you on current DIGGS rules and credits the project for you.
+
 ## Contributing
 
 Contributions are welcome under the project's Apache-2.0 licence, with each commit signed

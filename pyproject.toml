@@ -131,6 +131,7 @@ include = [
   "/docs",
   "/README.md",
   "/CHANGELOG.md",
+  "/CITATION.cff",
   "/LICENSE",
   "/LICENSES",
   "/NOTICE",

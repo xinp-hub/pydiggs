@@ -1,0 +1,38 @@
+# How to cite pyDIGGS, in the Citation File Format (https://citation-file-format.github.io).
+# GitHub shows it as "Cite this repository", and Zenodo reads it when it archives a
+# release. `version` and `date-released` are those of the newest release:
+# tests/test_citation.py fails when they differ from src/pydiggs/__init__.py and
+# CHANGELOG.md, so a release cannot leave them behind.
+cff-version: 1.2.0
+message: >-
+  If you use pyDIGGS in a report, a paper or a product, please cite it and name the
+  version you used.
+type: software
+title: pyDIGGS
+abstract: >-
+  pyDIGGS validates, reads, writes, converts and compares DIGGS (Data Interchange for
+  Geotechnical and Geoenvironmental Specialists) files, offline, from the command line,
+  Python, an HTTP API, a desktop sidecar, an MCP server and the browser.
+authors:
+  - family-names: Peng
+    given-names: Xin
+    email: xin_peng@outlook.com
+  - family-names: Senanayake
+    given-names: Asitha
+contact:
+  - family-names: Peng
+    given-names: Xin
+    email: xin_peng@outlook.com
+version: 1.23.0
+date-released: "2026-12-04"
+license: Apache-2.0
+repository-code: https://github.com/xinp-hub/pydiggs
+url: https://xinp-hub.github.io/pydiggs/
+repository-artifact: https://pypi.org/project/pydiggs/
+keywords:
+  - DIGGS
+  - geotechnical engineering
+  - geoenvironmental
+  - data interchange
+  - XML validation
+  - AGS4

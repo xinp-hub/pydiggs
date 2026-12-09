@@ -4,7 +4,10 @@ Copyright 2021-2026 Xin Peng and the pyDIGGS contributors
 This product includes software developed by Xin Peng and the pyDIGGS contributors
 (https://github.com/xinp-hub/pydiggs), licensed under the Apache License, Version 2.0.
 Please retain this notice, and the notices below, in redistributions. If you cite
-pyDIGGS in a report, paper or product, name the version you used.
+pyDIGGS in a report, paper or product, name the version you used (see CITATION.cff in
+the source repository). The Apache License gives no right to the pyDIGGS name beyond
+describing where your software comes from; the project's rules for the name are at
+https://xinp-hub.github.io/pydiggs/latest/credit/.
 
 -----------------------------------------------------------------------------------------
 Third-party material bundled in the pydiggs package
