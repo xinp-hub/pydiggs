@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The container image upgrades glibc (libc6, libc-bin) to the Debian fix for
+  CVE-2026-136270, in which the `OUTPUT_CHARSET` environment variable is not sanitized;
+  the image build fails if the fixed version is not installed. The 1.23.0 image was built
+  before Debian published the fix and has the older glibc. The Python package is not
+  affected.
+
 ## [1.23.0] - 2026-12-04
 
 ### Added
