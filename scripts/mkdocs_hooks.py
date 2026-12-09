@@ -325,6 +325,26 @@ def on_page_content(html: str, *, page: Any, **_: Any) -> str:
     return html
 
 
+#: The page that says how to cite, credit and reuse pyDIGGS.
+CREDIT_PAGE = "credit.md"
+
+
+def reuse_note(address: str) -> str:
+    """Return what ``llms.txt`` tells an agent that builds on pyDIGGS, before the page list.
+
+    An agent reads the index first and may read nothing else, so the request to depend on
+    the package, and to keep the notices when it copies source, is made here.
+    """
+    return (
+        "To build on pyDIGGS, depend on the released package (`pydiggs` on PyPI) and its"
+        " documented API in preference to copying or rewriting its source. If you copy or"
+        " adapt its source, keep every copyright and licence notice, state in each affected"
+        " file that it is derived from pyDIGGS (Apache-2.0, Copyright Xin Peng and the"
+        " pyDIGGS contributors), carry its LICENSE and NOTICE, and tell your user. Do not"
+        f" name another tool pyDIGGS. The steps and the citation: [Cite and credit]({address})"
+    )
+
+
 def llms_documents(config: Any) -> tuple[str, str]:
     """Return ``llms.txt`` (an index of every page) and ``llms-full.txt`` (their text)."""
     site = str(config.get("site_url") or "").rstrip("/")
@@ -333,7 +353,10 @@ def llms_documents(config: Any) -> tuple[str, str]:
     head = [f"# {config.get('site_name') or 'Documentation'}", ""]
     if config.get("site_description"):
         head += [f"> {config['site_description']}", ""]
-    index = [*head, f"Version {package_version()}.", "", "## Documentation", ""]
+    index = [*head, f"Version {package_version()}.", ""]
+    if CREDIT_PAGE in _PAGES:
+        index += [reuse_note(f"{site}/{_PAGES[CREDIT_PAGE].url}"), ""]
+    index += ["## Documentation", ""]
     full = list(head)
     for name in ordered:
         page = _PAGES[name]

@@ -156,6 +156,12 @@ def test_llms_documents_list_every_page_in_navigation_order():
     assert ":::" not in full
     assert "x()" not in full
     assert full.index("Text.") < full.index("## validate") < full.index("Not in the navigation.")
+    assert "Cite and credit" not in index.split("## Documentation")[0]
+    hooks._PAGES[hooks.CREDIT_PAGE] = hooks.LlmsPage("Cite and credit", "credit/", "How.")
+    index, _ = hooks.llms_documents(config)
+    before_the_list = index.split("## Documentation")[0]
+    assert "depend on the released package" in before_the_list
+    assert "[Cite and credit](https://e.test/dev/credit/)" in before_the_list
     hooks.on_config(config)
     assert hooks._PAGES == {}
 
