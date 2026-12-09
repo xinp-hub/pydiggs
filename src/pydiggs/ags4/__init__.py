@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """AGS4 files as tables of strings: read, build and write them.
 
 AGS4 is the quoted, comma-separated exchange format for ground-investigation data

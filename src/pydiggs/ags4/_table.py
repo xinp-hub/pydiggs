@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The AGS4 data model: a :class:`File` of :class:`Group` tables, every value a string.
 
 Pure: no I/O. Nothing is converted here: a number, a date or a yes/no stays the text

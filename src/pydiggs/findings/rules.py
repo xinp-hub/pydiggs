@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Stable rule ids: the grammar, and the tables that name every native check.
 
 A rule id is ``<step>.<name>``: the step a finding belongs to, a dot, then a name that

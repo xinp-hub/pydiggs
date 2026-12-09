@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Deep foundations: piles and their pile driving records, a scenario of the suite.
 
 A seeded, synthetic pier of two or three driven piles beside one test boring: each pile's

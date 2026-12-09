@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The MCP server (``pip install 'pydiggs[mcp]'``), run by ``pydiggs serve --mcp``.
 
 :func:`create_server` builds an MCP server with four read-only tools

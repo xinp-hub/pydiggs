@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """In-situ strength tests: field vane tests and a flat plate dilatometer sounding.
 
 A seeded, synthetic programme of one or two borings with field vane tests (peak and

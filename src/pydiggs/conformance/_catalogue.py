@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The class catalogue: what the suite can test, and what it cannot test yet."""
 
 from __future__ import annotations

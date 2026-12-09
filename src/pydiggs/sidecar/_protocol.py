@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 r"""The sidecar wire protocol: NDJSON framing, JSON-RPC 2.0 messages, errors, schemas.
 
 Pure: no I/O, no threads, no pydiggs imports beyond the service's error codes. The

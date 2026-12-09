@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """``pydiggs convert``: AGS4 to DIGGS 3.0.0, or DIGGS to AGS4, with every loss reported.
 
 ``--to diggs`` (the default) converts an AGS4 file to a DIGGS 3.0.0 document, and

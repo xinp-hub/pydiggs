@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The AGS4 adapter: paths, bytes and streams in, bytes out.
 
 Everything that touches a file, a clock or an encoding is here; the tokenizer, the

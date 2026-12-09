@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The MCP tools and :func:`create_server`.
 
 Eight read-only tools on the official SDK's ``MCPServer``:

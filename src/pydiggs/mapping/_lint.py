@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The static check of a mapping file: its targets, units and codes, with no data.
 
 :func:`check` answers "can this mapping work at all?" before any row is read: every

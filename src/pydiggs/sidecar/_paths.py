@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The sidecar's path policy: ``--allow-path`` roots and open-then-verify reads.
 
 By-path validation is off unless the host passes ``--allow-path DIR`` at launch.

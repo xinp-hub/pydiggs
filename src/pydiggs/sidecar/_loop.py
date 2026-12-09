@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The sidecar's process side: stdio setup, the reader, the executor and the writer.
 
 Three threads share one :class:`Server`:

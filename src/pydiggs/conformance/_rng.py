@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """A small deterministic random source: the same seed gives the same numbers everywhere.
 
 A challenge is a pure function of (suite version, class, seed), on every Python version

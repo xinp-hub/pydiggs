@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The writer's layout data and ``gml:id`` assignment. Pure: no XML, no I/O after load.
 
 ``layout-<version>.toml`` says, for every object element of one DIGGS version, which

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Hardened XML parsing shared by every pydiggs check.
 
 DIGGS files routinely come from third parties, and libxml2 (the C library under

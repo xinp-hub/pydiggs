@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Field, parameter, link and ``extra`` comparison, with the tolerance rules.
 
 A node is flattened to a map from a path (``name``, ``params.hammerType``,

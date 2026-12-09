@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Tables on disk and from a database cursor: CSV files with a Data Package descriptor.
 
 Nothing here imports a database driver or a data-frame library. A folder written by

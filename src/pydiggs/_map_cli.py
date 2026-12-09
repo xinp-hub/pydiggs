@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """``pydiggs map``: test, check, start and measure a vendor's export (preview).
 
 ``pydiggs map test FOLDER`` writes a folder of CSV tables as DIGGS, validates the file,

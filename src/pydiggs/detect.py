@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Detect DIGGS schema version from instance namespace URIs."""
 
 from __future__ import annotations

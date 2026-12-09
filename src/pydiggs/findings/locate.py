@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Locate findings in an lxml tree: line, official xpath, gml:id and source snippet.
 
 The xpath is the official ``diggs:get-path`` form (DIGGSml/validation

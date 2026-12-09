@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """What a delivered DIGGS file of one family must hold: the published acceptance requirements.
 
 Every requirement has an id (``accept.*``), a sentence, and the part of DIGGS 3.0.0 or of

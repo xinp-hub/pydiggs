@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """OpenAPI 3.1 pieces: request and response schemas, and the app's components.
 
 The diggs-findings schemas are derived from the packaged JSON Schema at run time,

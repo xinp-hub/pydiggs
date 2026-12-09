@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Result tables: columns matched by key (else name), rows by the domain index (else number).
 
 When a table's domain index (CPT depth, interval top and base) is unique on both sides,

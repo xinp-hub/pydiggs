@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """A challenge: the files a vendor works from, and the manifest grading starts from.
 
 A challenge is a pure function of the suite version, the class and the seed. The manifest

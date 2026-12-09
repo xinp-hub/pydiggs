@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The minimal DIGGS writer: a diggs-model :class:`~pydiggs.model.Model` to DIGGS XML.
 
 **Internal.** Nothing here is public API or covered by SemVer; the converter

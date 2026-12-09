@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """``pydiggs ags4 check``: the AGS4 rules for one or more files, as text, JSON or SARIF.
 
 Exit codes, as for ``pydiggs validate``: 0 when no finding is at or above ``--fail-on``

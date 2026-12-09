@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Pore pressure dissipation tests, a scenario of the suite.
 
 A seeded, synthetic programme of two piezocone soundings with one or two dissipation tests

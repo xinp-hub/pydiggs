@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Starting a mapping, and measuring one: the scaffold, the coverage and the source readers.
 
 Nothing here imports a database driver. The source schema is plain data: a mapping of

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Mapping files: your own tables and columns to the DIGGS tables profile (**preview**).
 
 A vendor who would rather not write SQL views writes one TOML file, a ``diggs-mapping``

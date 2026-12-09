@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 r"""Writing a command's report to stdout or to a file, never losing it to an encoding.
 
 ``pydiggs validate``, ``pydiggs convert`` and ``pydiggs diff`` write a report built from

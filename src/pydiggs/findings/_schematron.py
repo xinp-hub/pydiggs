@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Locate Schematron failures without lxml's SVRL location strings.
 
 validate() compiles Schematron with ``generate-paths=false``: lxml's ISO skeleton then

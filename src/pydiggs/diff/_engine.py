@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The comparison itself: match, compare each pair, keep exact counts, list a bounded part.
 
 Counts are exact whatever ``max_changes`` says; only the listed changes are bounded, and

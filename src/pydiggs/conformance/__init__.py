@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """An open, reproducible test of how software reads and writes DIGGS 3.
 
 **Preview** in pyDIGGS 1.15: the classes, the checks and the evidence document may still

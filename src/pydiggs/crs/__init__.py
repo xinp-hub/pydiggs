@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Coordinate reference systems: what an ``srsName`` refers to.
 
 pyDIGGS reads coordinates without pyproj. To read a position correctly it still needs a

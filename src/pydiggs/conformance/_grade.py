@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Grading a submission against a challenge, and the evidence document that records it.
 
 Grading is deterministic: it reads no clock and no network, so the same challenge and

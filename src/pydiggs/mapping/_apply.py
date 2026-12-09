@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Applying a mapping: source tables in, profile tables out, and every value accounted for.
 
 The engine is small because its target is the tables profile, not DIGGS: it copies a

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """``pydiggs validate``: findings for many files as text, JSON or SARIF.
 
 Exit codes: 0 when no finding is at or above ``--fail-on`` (default ``error``); 1 when

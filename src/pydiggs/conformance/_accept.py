@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The owner's acceptance check of one delivered DIGGS file (``pydiggs conformance accept``).
 
 A conformance class tests software against a challenge whose content is known. An owner

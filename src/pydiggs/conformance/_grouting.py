@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Stage grouting: grout holes, their stages and injection logs, a scenario of the suite.
 
 A seeded, synthetic curtain of two or three grout holes, rock or permeation grouting,

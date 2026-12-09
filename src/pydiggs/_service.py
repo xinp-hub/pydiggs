@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The one entry point every adapter uses for untrusted input.
 
 ``pydiggs serve --stdio``, ``pydiggs.server`` and ``pydiggs.mcp_server`` validate

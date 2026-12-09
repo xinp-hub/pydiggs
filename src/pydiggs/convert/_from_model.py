@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """A diggs-model :class:`~pydiggs.model.Model` to AGS4, by the mapping table. Pure.
 
 :func:`map_model` is the inverse of :mod:`._to_model`, driven by the same table: each

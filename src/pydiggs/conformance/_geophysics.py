@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Downhole seismic tests: processed travel times and shear wave velocities in a boring.
 
 A seeded, synthetic programme of two borings, each with one downhole seismic test: a

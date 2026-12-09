@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The public DIGGS writer: a :class:`~pydiggs.model.Model` to a DIGGS 3.0.0 document."""
 
 from __future__ import annotations

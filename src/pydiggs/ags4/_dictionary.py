@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """A dictionary view built from an AGS4 DICT group: groups, headings, keys and parents.
 
 Pure: no I/O. An AGS4 data dictionary is itself an AGS4 file whose DICT group lists

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The findings model: one :class:`Finding` per problem, one :class:`Report` per file.
 
 Pure: no lxml, no I/O. Everything here can be built from any source of findings,

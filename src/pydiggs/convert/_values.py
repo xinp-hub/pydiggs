@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """AGS4 values as DIGGS values: numbers, dates and text, read with a strict grammar. Pure.
 
 Nothing here evaluates anything: a number is matched by a regular expression on bounded

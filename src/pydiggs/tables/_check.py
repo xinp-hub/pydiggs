@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The vocabulary check: profile tables against the DIGGS dictionaries, without writing DIGGS.
 
 :func:`check` is what ``pydiggs map check`` runs. It reports what

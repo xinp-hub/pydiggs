@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 r"""The human renderer of a diff. File text is untrusted, so it is escaped.
 
 Control characters and format characters (the escape that moves a terminal cursor, the

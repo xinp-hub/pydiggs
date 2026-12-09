@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """One place that says, for each scenario, how its data, key, reading and file are made.
 
 SPT and CPT share the generic answer key and reader of :mod:`._facts`. The laboratory

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """GIS exports of a model (the ``gis`` extra): transform, GeoDataFrame, GeoPackage, GeoParquet.
 
 The core of pyDIGGS never transforms a coordinate: :func:`pydiggs.read` keeps positions

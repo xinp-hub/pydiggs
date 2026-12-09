@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Scenario challenges: seeded, realistic source data for one conformance class.
 
 A scenario is a :class:`Dataset`: plain tables (project, locations, tests) with a unit

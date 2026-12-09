@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The round-trip check: tables to DIGGS and back, and every value that did not return.
 
 This is the test a vendor runs on their own export: it writes the tables as DIGGS,

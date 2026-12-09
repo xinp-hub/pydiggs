@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The AGS4 writer: a :class:`~pydiggs.ags4.File` to text, the same way every time.
 
 Pure: no I/O. Every field is quoted, a quote inside a value is doubled, each group is

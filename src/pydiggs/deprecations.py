@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The deprecation check: uses of deprecated or removed DIGGS schema items.
 
 A port of DIGGSml/validation ``modules/deprecation-validation.xsl`` to the bundled

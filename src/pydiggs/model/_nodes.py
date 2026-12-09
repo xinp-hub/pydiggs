@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Node classes of diggs-model: every object a DIGGS file describes.
 
 Every node starts with the same header (``key`` … ``extra``); typed fields follow.

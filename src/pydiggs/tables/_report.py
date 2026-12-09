@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """What a tables conversion could not carry: one finding per kind of issue and place.
 
 Every value of the source is either carried into the output or named here. An issue that

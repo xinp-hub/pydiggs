@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The :class:`Model` root: navigation, integrity checks and the JSON codec.
 
 JSON is the dataclasses' fields in declaration order, written with ``ensure_ascii=False``

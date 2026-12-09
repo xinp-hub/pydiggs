@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """``serve_mcp``: the MCP server on stdio (``pydiggs serve --mcp``).
 
 The same descriptor rule as the stdio sidecar: protocol frames go to a private copy

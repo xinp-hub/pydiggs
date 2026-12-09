@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The answer key of a challenge, and what a DIGGS file is observed to hold.
 
 The key is built from the source tables alone, never from pyDIGGS's own DIGGS output, so

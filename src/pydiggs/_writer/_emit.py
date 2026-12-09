@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Build the lxml tree of a DIGGS document from a model, one node kind at a time.
 
 Every element is made through lxml's API and every value is set as text or as an

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Xin Peng and the pyDIGGS contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """The round-trip matrix: which products passed which classes, and which pairs could meet.
 
 Built from evidence documents, each verified first: a document counts only when grading
