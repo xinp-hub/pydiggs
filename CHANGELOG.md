@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **How to cite and credit pyDIGGS.** The repository has a `CITATION.cff`, so GitHub
+  shows **Cite this repository** and reference managers can read who wrote pyDIGGS and
+  which version is current. A new page, [Cite and credit](docs/credit.md), has the
+  citation in plain text and BibTeX, the one line the project asks a product to show
+  ("Built with pyDIGGS"), two badges, the rules for using the pyDIGGS name, and the steps
+  to follow, for people and for AI coding agents, when pyDIGGS source is copied into
+  another tool. `llms.txt` and `AGENTS.md` point agents to it. Nothing in the licence
+  changes: pyDIGGS stays Apache-2.0.
+
 ## [1.23.0] - 2026-12-04
 
 ### Added

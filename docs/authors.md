@@ -19,6 +19,8 @@ Contributions of every size are welcome:
 
 Start with the [Contributing guide](contributing.md).
 
+To cite the authors' work, see [Cite and credit](credit.md).
+
 ## Acknowledgments
 
 Thanks to the [DIGGS](https://diggsml.org/) community for the standard, its schemas,

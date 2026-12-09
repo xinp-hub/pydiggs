@@ -12,7 +12,8 @@ them are not open-source licences (see [Third-party material](#third-party-mater
 They allow ordinary use of pyDIGGS, and the notices below are what they ask for.
 
 This page explains what that means in practice. It is not legal advice; the licence
-texts decide.
+texts decide. How to cite pyDIGGS, credit it in a product and use its name is on
+[Cite and credit](credit.md).
 
 ## What you can do
 
