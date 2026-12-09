@@ -107,10 +107,12 @@ RUN set -eu; \
 #   libzstd1  CVE-2026-124851                  1.5.7+dfsg-1+deb13u1
 #   openssl   CVE-2026-107494, CVE-2026-124709  3.5.10-1~deb13u1
 #             (libssl3t64, openssl, and openssl-provider-legacy where the base has it)
+#   glibc     CVE-2026-136270                  2.41-12+deb13u6
+#             (libc6 and libc-bin)
 RUN set -eu; \
     apt-get update; \
     apt-get install -y --no-install-recommends --only-upgrade zlib1g libzstd1 \
-        libssl3t64 openssl openssl-provider-legacy; \
+        libssl3t64 openssl openssl-provider-legacy libc6 libc-bin; \
     rm -rf /var/lib/apt/lists/*; \
     check() { \
         installed="$(dpkg-query -W -f '${Version}' "$1")"; \
@@ -122,6 +124,8 @@ RUN set -eu; \
     check libzstd1 "1.5.7+dfsg-1+deb13u1"; \
     check libssl3t64 "3.5.10-1~deb13u1"; \
     check openssl "3.5.10-1~deb13u1"; \
+    check libc6 "2.41-12+deb13u6"; \
+    check libc-bin "2.41-12+deb13u6"; \
     if dpkg -s openssl-provider-legacy 2>/dev/null | grep -q '^Status: install ok installed'; then \
         check openssl-provider-legacy "3.5.10-1~deb13u1"; \
     fi
