@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import gc
 import os
 import stat
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -193,15 +195,42 @@ def test_sarif_file_uris_for_posix_and_windows_paths(path, uri):
     assert log["runs"][0]["artifacts"][0]["location"] == {"uri": uri}
 
 
+def _least_cpu_seconds(call: Callable[[], object], repeats: int = 5) -> float:
+    """The least CPU time this thread spends in ``call``, over ``repeats`` calls.
+
+    A budget on one reading of ``time.process_time()`` failed on a busy macOS runner at
+    0.555 s for a call that takes about 2 ms: that clock counts every thread of the
+    process, and a garbage collection of the whole suite's objects can land inside the
+    call. So only this thread is timed, the collector is paused, and the least of several
+    readings is taken: a slow call is slow every time, an interruption is not.
+    """
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        readings = []
+        for _ in range(repeats):
+            start = time.thread_time()
+            call()
+            readings.append(time.thread_time() - start)
+    finally:
+        if was_enabled:
+            gc.enable()
+    return min(readings)
+
+
 def test_snippet_cost_does_not_scale_with_the_subtree():
     from pydiggs.findings.locate import SNIPPET_CHILDREN, SNIPPET_LIMIT
 
     root = etree.fromstring(
         b"<a xmlns:unused='urn:u' k='v'>" + b"<b><c>deep</c></b>" * 20_000 + b"</a>"
     )
-    start = time.process_time()  # CPU time: wall time fails on a loaded machine
-    snippet = Locator(etree.ElementTree(root)).snippet(root)
-    assert time.process_time() - start < 0.5  # serialising the whole subtree is far slower
+    locator = Locator(etree.ElementTree(root))
+    # A guard against a cost that grows faster than the number of children: one pass over
+    # them takes about 2 ms, a quadratic one takes seconds. That nothing below the first
+    # children is serialised is what the assertions after it check. See the helper for why
+    # the budget is not one reading of a clock.
+    assert _least_cpu_seconds(lambda: locator.snippet(root)) < 0.5
+    snippet = locator.snippet(root)
     assert len(snippet.encode()) <= SNIPPET_LIMIT
     assert snippet.count("<b>") == SNIPPET_CHILDREN
     assert "<b>...</b>" in snippet
