@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A `server.json` for the MCP Registry.** The repository describes the pyDIGGS MCP
+  server in the registry's format, under the name `io.github.xinp-hub/pydiggs`:
+  the PyPI package, the release, and the `uvx` command that starts `pydiggs serve --mcp`
+  with the `mcp` extra. The README carries the line the registry uses to check that the
+  package belongs to the server. The server itself does not change. See
+  [MCP server](docs/mcp.md#in-the-mcp-registry-format).
 - **A DOI for pyDIGGS.** Releases from 1.23.1 are archived on Zenodo. The DOI
   [10.5281/zenodo.25060451](https://doi.org/10.5281/zenodo.25060451) stands for pyDIGGS as a whole
   and always leads to the newest archived release; each release also has its own DOI on
