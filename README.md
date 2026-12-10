@@ -9,6 +9,7 @@
 [![GitHub Issues](https://img.shields.io/github/issues/xinp-hub/pydiggs.svg)](https://github.com/xinp-hub/pydiggs/issues)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25060451.svg)](https://doi.org/10.5281/zenodo.25060451)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/xinp-hub/pydiggs/badge)](https://scorecard.dev/viewer/?uri=github.com/xinp-hub/pydiggs)
 
 pyDIGGS validates, reads, writes, converts and compares
 [DIGGS](https://diggsml.org/) files, the open XML standard for geotechnical and
