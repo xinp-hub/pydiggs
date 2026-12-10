@@ -2,8 +2,9 @@
 
 ## Supported versions
 
-Security fixes land on the latest minor release (currently 1.0.x). Older versions are not
-patched, so please upgrade before reporting an issue against one.
+Security fixes land on the latest minor release. Older versions are not patched, so
+please upgrade before reporting an issue against one. [SUPPORT.md](SUPPORT.md) says
+what else to expect.
 
 ## Reporting a vulnerability
 
