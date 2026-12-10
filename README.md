@@ -9,39 +9,82 @@
 [![GitHub Issues](https://img.shields.io/github/issues/xinp-hub/pydiggs.svg)](https://github.com/xinp-hub/pydiggs/issues)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-A Python package for Data Interchange for Geotechnical and Geoenvironmental Specialists (DIGGS).
+pyDIGGS validates, reads, writes, converts and compares
+[DIGGS](https://diggsml.org/) files, the open XML standard for geotechnical and
+geoenvironmental data. It runs offline on your own machine, so project files never leave
+it, and it is free and open source under the Apache License 2.0.
 
-* Licensed under the Apache License 2.0; see [Licence and use](https://xinp-hub.github.io/pydiggs/latest/license/)
-  for redistribution, bundled third-party material and professional use
-* Documentation: [https://xinp-hub.github.io/pydiggs](https://xinp-hub.github.io/pydiggs)
-* GitHub: [https://github.com/xinp-hub/pydiggs](https://github.com/xinp-hub/pydiggs)
-* PyPI: [https://pypi.org/project/pydiggs](https://pypi.org/project/pydiggs)
-* Release updates: **Watch → Custom → Releases** on this repository, the
-  [releases feed](https://github.com/xinp-hub/pydiggs/releases.atom), or email
-  (see [Stay updated](https://xinp-hub.github.io/pydiggs/latest/stay-updated/))
+```bash
+uv tool install pydiggs   # or: python -m pip install pydiggs  (Python 3.11+)
+pydiggs validate BH-01.xml
+```
 
-## Authors
+[Documentation](https://xinp-hub.github.io/pydiggs) ·
+[Quickstart](https://xinp-hub.github.io/pydiggs/latest/quickstart/) ·
+[PyPI](https://pypi.org/project/pydiggs) ·
+[Licence and use](https://xinp-hub.github.io/pydiggs/latest/license/) ·
+[Stay updated](https://xinp-hub.github.io/pydiggs/latest/stay-updated/)
 
-* **Project lead:** Xin Peng (<xin_peng@outlook.com>)
-* **Contributor:** Asitha Senanayake (<asitha.senanayake@utexas.edu>)
+## Who it is for
 
-## Cite and credit
+### Owners and agencies that receive DIGGS deliverables
 
-If pyDIGGS helped produce a report, a paper or a product, please cite it with the version
-you used: **Cite this repository** on GitHub, or [CITATION.cff](CITATION.cff). A product
-that includes pyDIGGS carries its `LICENSE` and `NOTICE`, and the project asks for one
-visible line, "Built with pyDIGGS", where the product names what it is built on.
-[Cite and credit](https://xinp-hub.github.io/pydiggs/latest/credit/) has the wording, the
-badges, the rules for the pyDIGGS name, and what to do (you or your AI coding agent) when
-you copy pyDIGGS source into your own tool. Depending on the released package is the
-better route: it keeps you on current DIGGS rules and credits the project for you.
+* **Check a delivered file.** `pydiggs validate` runs the DIGGS schema, dictionaries and
+  business rules and lists every problem with its line and rule
+  ([findings](https://xinp-hub.github.io/pydiggs/latest/findings/)).
+* **Check that it holds what you asked for** (preview).
+  `pydiggs conformance accept B-030.xml --class spt` reports whether a file delivered as,
+  say, SPT data has the tests, locations and results DIGGS defines for it
+  ([owner acceptance](https://xinp-hub.github.io/pydiggs/latest/conformance/#check-a-delivered-file-owner-acceptance)).
+* **Name it in a requirement.** A requirement that anyone can re-run reads, for example:
+  "DIGGS files shall be DIGGS 3.0.0 and shall pass `pydiggs validate`, version X.Y.Z,
+  with no errors." Every report names the pyDIGGS version that produced it.
+* pyDIGGS checks the file, not the engineering in it
+  ([professional use](https://xinp-hub.github.io/pydiggs/latest/license/#professional-use)).
 
-## Contributing
+### Consulting firms and laboratories that produce and exchange data
 
-Contributions are welcome under the project's Apache-2.0 licence, with each commit signed
-off (`git commit -s`) under the
-[Developer Certificate of Origin](https://developercertificate.org/). See
-[CONTRIBUTING.md](https://github.com/xinp-hub/pydiggs/blob/master/CONTRIBUTING.md).
+* **Validate before you send**: one file or a whole folder, by hand or in CI, as text,
+  JSON or SARIF ([quickstart](https://xinp-hub.github.io/pydiggs/latest/quickstart/)).
+* **Move between AGS4 and DIGGS** with `pydiggs convert`: every value that could not be
+  carried is reported, and no unit is ever converted
+  ([conversion](https://xinp-hub.github.io/pydiggs/latest/convert/)).
+* **See what changed between two issues of a file** with `pydiggs diff`
+  ([comparing two files](https://xinp-hub.github.io/pydiggs/latest/diff/)).
+
+### Software vendors adding DIGGS to a product
+
+* **Export and import without writing DIGGS XML** (preview): shape your database into a
+  few plain tables and pyDIGGS writes and reads the file
+  ([your database to DIGGS](https://xinp-hub.github.io/pydiggs/latest/tables/)).
+* **Embed it where your code runs**: Python, command line, HTTP API, container, a stdio
+  sidecar for desktop apps in any language, the browser, or the `@pydiggs/client` npm
+  package ([choose an integration](https://xinp-hub.github.io/pydiggs/latest/integrations/)).
+* **Show that your product reads and writes DIGGS** (preview): `pydiggs conformance`
+  grades your export and import on your own machine and writes evidence anyone can re-run
+  ([testing DIGGS support](https://xinp-hub.github.io/pydiggs/latest/conformance/)).
+* **Ship it in a closed-source or paid product.** The licence allows it;
+  [Cite and credit](https://xinp-hub.github.io/pydiggs/latest/credit/) says what the
+  project asks for in return.
+
+### Geotechnical engineers and data analysts
+
+* **Read a file as data.** `pydiggs.read()` returns boreholes, samples, tests and their
+  result tables as Python objects or JSON, the same shape for DIGGS 2.5.a, 2.6 and 3.x
+  ([reading files](https://xinp-hub.github.io/pydiggs/latest/model/)).
+* **Take it into your own tools**: pandas or polars data frames, GeoPackage and
+  GeoParquet for GIS
+  ([data frames and GIS](https://xinp-hub.github.io/pydiggs/latest/model/#data-frames-and-gis)).
+* pyDIGGS carries the data and leaves the calculations to you: it does no corrections,
+  correlations or classifications.
+
+### AI assistants and coding agents
+
+* **An MCP server** with read-only tools to validate a document, explain a rule and read
+  what a file holds ([MCP server](https://xinp-hub.github.io/pydiggs/latest/mcp/)).
+* **Documentation made to be read by a model**:
+  [llms.txt](https://xinp-hub.github.io/pydiggs/llms.txt) lists every page, and
+  [AGENTS.md](https://github.com/xinp-hub/pydiggs/blob/master/AGENTS.md) says how to work on, or build on, this repository.
 
 ## Features
 
@@ -205,3 +248,26 @@ overrides, log output options, and [known limits](https://xinp-hub.github.io/pyd
 (dictionary check 12 as WARNING, bundled Schematron subset, and more).
 
 For more detailed information and advanced usage, please see the [documentation](https://xinp-hub.github.io/pydiggs).
+
+## Authors
+
+* **Project lead:** Xin Peng (<xin_peng@outlook.com>)
+* **Contributor:** Asitha Senanayake (<asitha.senanayake@utexas.edu>)
+
+## Cite and credit
+
+If pyDIGGS helped produce a report, a paper or a product, please cite it with the version
+you used: **Cite this repository** on GitHub, or [CITATION.cff](CITATION.cff). A product
+that includes pyDIGGS carries its `LICENSE` and `NOTICE`, and the project asks for one
+visible line, "Built with pyDIGGS", where the product names what it is built on.
+[Cite and credit](https://xinp-hub.github.io/pydiggs/latest/credit/) has the wording, the
+badges, the rules for the pyDIGGS name, and what to do (you or your AI coding agent) when
+you copy pyDIGGS source into your own tool. Depending on the released package is the
+better route: it keeps you on current DIGGS rules and credits the project for you.
+
+## Contributing
+
+Contributions are welcome under the project's Apache-2.0 licence, with each commit signed
+off (`git commit -s`) under the
+[Developer Certificate of Origin](https://developercertificate.org/). See
+[CONTRIBUTING.md](https://github.com/xinp-hub/pydiggs/blob/master/CONTRIBUTING.md).
