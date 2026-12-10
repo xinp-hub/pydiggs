@@ -15,6 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its Zenodo page. `CITATION.cff`, **Cite this repository** on GitHub, the
   [Cite and credit](docs/credit.md) page and a badge in the README carry it.
 
+### Changed
+
+- The package's listing on PyPI describes what pyDIGGS does today: it validates, reads,
+  writes, converts and compares DIGGS files, where it used to mention validation only.
+  The development status is "Production/Stable" (it was "Beta"), Python 3.14, which the
+  tests already run on, is listed, and the audiences, topics and keywords cover
+  developers, GIS, XML and AGS4. A "Citation" link leads to the DOI. Nothing in the
+  package itself changes.
+
 ## [1.23.1] - 2026-12-09
 
 ### Added

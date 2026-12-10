@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 [project]
 name = "pydiggs"
 dynamic = ["version"]
-description = "Offline validation for DIGGS geotechnical XML instances (XSD, dictionary, Schematron)."
+description = "Validate, read, write, convert and compare DIGGS geotechnical and geoenvironmental data files, offline."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0 AND MPL-2.0 AND MIT AND LicenseRef-Energistics-PLA AND LicenseRef-POSC-LA AND LicenseRef-OGC-2001 AND LicenseRef-EPSG-TOU AND LicenseRef-DIGGS-Unstated AND LicenseRef-OASIS"
@@ -24,9 +24,24 @@ license-files = [
 ]
 authors = [{ name = "Xin Peng", email = "xin_peng@outlook.com" }]
 maintainers = [{ name = "Xin Peng", email = "xin_peng@outlook.com" }]
-keywords = ["DIGGS", "geotechnical", "XML", "validation", "schema"]
+keywords = [
+  "DIGGS",
+  "geotechnical",
+  "geoenvironmental",
+  "borehole",
+  "data interchange",
+  "XML",
+  "validation",
+  "schema",
+  "AGS4",
+  "conformance",
+  "MCP",
+]
 classifiers = [
-  "Development Status :: 4 - Beta",
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Information Technology",
   "Intended Audience :: Science/Research",
   "Operating System :: OS Independent",
   "Programming Language :: Python",
@@ -34,7 +49,12 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Scientific/Engineering",
+  "Topic :: Scientific/Engineering :: GIS",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Text Processing :: Markup :: XML",
   "Typing :: Typed",
 ]
 dependencies = [
@@ -86,6 +106,7 @@ Documentation = "https://xinp-hub.github.io/pydiggs/"
 Source = "https://github.com/xinp-hub/pydiggs"
 Issues = "https://github.com/xinp-hub/pydiggs/issues"
 Changelog = "https://github.com/xinp-hub/pydiggs/blob/master/CHANGELOG.md"
+Citation = "https://doi.org/10.5281/zenodo.25060451"
 
 [dependency-groups]
 dev = [
