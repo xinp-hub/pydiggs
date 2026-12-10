@@ -23,8 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Every Python source file in the package starts with its copyright and licence lines
-  (`SPDX-FileCopyrightText`, `SPDX-License-Identifier: Apache-2.0`), so a file copied out
-  of pyDIGGS still says where it came from and under which terms. No behaviour changes.
+  (the two SPDX tags, naming the pyDIGGS contributors and Apache-2.0), so a file copied
+  out of pyDIGGS still says where it came from and under which terms. No behaviour
+  changes.
 - The README, which is also the project page on PyPI, opens with what pyDIGGS does and
   how to install it, then the first things to do for owners and agencies, consulting
   firms and laboratories, software vendors, engineers and data analysts, and AI
