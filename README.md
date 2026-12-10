@@ -8,6 +8,7 @@
 [![Documentation Status](https://github.com/xinp-hub/pydiggs/actions/workflows/docs.yml/badge.svg)](https://xinp-hub.github.io/pydiggs/)
 [![GitHub Issues](https://img.shields.io/github/issues/xinp-hub/pydiggs.svg)](https://github.com/xinp-hub/pydiggs/issues)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25060451.svg)](https://doi.org/10.5281/zenodo.25060451)
 
 pyDIGGS validates, reads, writes, converts and compares
 [DIGGS](https://diggsml.org/) files, the open XML standard for geotechnical and
@@ -257,7 +258,8 @@ For more detailed information and advanced usage, please see the [documentation]
 ## Cite and credit
 
 If pyDIGGS helped produce a report, a paper or a product, please cite it with the version
-you used: **Cite this repository** on GitHub, or [CITATION.cff](CITATION.cff). A product
+you used: **Cite this repository** on GitHub, [CITATION.cff](CITATION.cff), or the DOI
+[10.5281/zenodo.25060451](https://doi.org/10.5281/zenodo.25060451). A product
 that includes pyDIGGS carries its `LICENSE` and `NOTICE`, and the project asks for one
 visible line, "Built with pyDIGGS", where the product names what it is built on.
 [Cite and credit](https://xinp-hub.github.io/pydiggs/latest/credit/) has the wording, the

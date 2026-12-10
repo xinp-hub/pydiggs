@@ -50,6 +50,16 @@ def test_citation_has_what_github_and_zenodo_need():
     assert re.search(r"^authors:\n  - family-names: Peng\n    given-names: Xin$", text, re.M)
 
 
+def test_the_doi_is_the_one_for_all_versions_and_the_docs_carry_it():
+    """The DOI in CITATION.cff is Zenodo's for all versions, so it never changes per release."""
+    doi = _field("doi")
+    assert re.fullmatch(r"10\.5281/zenodo\.\d+", doi)
+    text = CITATION.read_text(encoding="utf-8")
+    assert f"  - type: doi\n    value: {doi}\n" in text
+    for name in ("docs/credit.md", "README.md"):
+        assert f"https://doi.org/{doi}" in (ROOT / name).read_text(encoding="utf-8"), name
+
+
 def test_the_badges_the_credit_page_links_to_exist():
     page = (ROOT / "docs" / "credit.md").read_text(encoding="utf-8")
     names = set(re.findall(r"assets/badges/([\w-]+\.svg)", page))

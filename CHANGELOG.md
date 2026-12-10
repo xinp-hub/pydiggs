@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A DOI for pyDIGGS.** Releases from 1.23.1 are archived on Zenodo. The DOI
+  [10.5281/zenodo.25060451](https://doi.org/10.5281/zenodo.25060451) stands for pyDIGGS as a whole
+  and always leads to the newest archived release; each release also has its own DOI on
+  its Zenodo page. `CITATION.cff`, **Cite this repository** on GitHub, the
+  [Cite and credit](docs/credit.md) page and a badge in the README carry it.
+
 ## [1.23.1] - 2026-12-09
 
 ### Added
