@@ -23,7 +23,7 @@ the version you used (`pydiggs --version`).
 In plain text, with the version you used in place of `X.Y.Z`:
 
 ```text
-Peng, X., Senanayake, A., and the pyDIGGS contributors. pyDIGGS, version X.Y.Z.
+Peng, X., and the pyDIGGS contributors. pyDIGGS, version X.Y.Z.
 https://github.com/xinp-hub/pydiggs
 ```
 
@@ -31,7 +31,7 @@ In BibTeX:
 
 ```bibtex
 @software{pydiggs,
-  author  = {Peng, Xin and Senanayake, Asitha and {the pyDIGGS contributors}},
+  author  = {Peng, Xin and {the pyDIGGS contributors}},
   title   = {{pyDIGGS}},
   version = {X.Y.Z},
   url     = {https://github.com/xinp-hub/pydiggs},

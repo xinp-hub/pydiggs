@@ -17,14 +17,12 @@ authors:
   - family-names: Peng
     given-names: Xin
     email: xin_peng@outlook.com
-  - family-names: Senanayake
-    given-names: Asitha
 contact:
   - family-names: Peng
     given-names: Xin
     email: xin_peng@outlook.com
-version: 1.23.0
-date-released: "2026-12-04"
+version: 1.23.1
+date-released: "2026-12-09"
 license: Apache-2.0
 repository-code: https://github.com/xinp-hub/pydiggs
 url: https://xinp-hub.github.io/pydiggs/
