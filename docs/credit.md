@@ -19,12 +19,16 @@ the version you used (`pydiggs --version`).
 - The same data is in
   [`CITATION.cff`](https://github.com/xinp-hub/pydiggs/blob/master/CITATION.cff), which
   reference managers and archives read.
+- Each release from 1.23.1 is archived on [Zenodo](https://doi.org/10.5281/zenodo.25060451). The DOI
+  `10.5281/zenodo.25060451` stands for pyDIGGS as a whole and always leads to the newest archived
+  release; the Zenodo page of a release also gives that version its own DOI, for
+  when a citation must point at exactly the files you used.
 
 In plain text, with the version you used in place of `X.Y.Z`:
 
 ```text
 Peng, X., and the pyDIGGS contributors. pyDIGGS, version X.Y.Z.
-https://github.com/xinp-hub/pydiggs
+https://doi.org/10.5281/zenodo.25060451
 ```
 
 In BibTeX:
@@ -34,6 +38,7 @@ In BibTeX:
   author  = {Peng, Xin and {the pyDIGGS contributors}},
   title   = {{pyDIGGS}},
   version = {X.Y.Z},
+  doi     = {10.5281/zenodo.25060451},
   url     = {https://github.com/xinp-hub/pydiggs},
   license = {Apache-2.0}
 }

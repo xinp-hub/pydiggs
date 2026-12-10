@@ -2,7 +2,8 @@
 # GitHub shows it as "Cite this repository", and Zenodo reads it when it archives a
 # release. `version` and `date-released` are those of the newest release:
 # tests/test_citation.py fails when they differ from src/pydiggs/__init__.py and
-# CHANGELOG.md, so a release cannot leave them behind.
+# CHANGELOG.md, so a release cannot leave them behind. `doi` is the Zenodo DOI for all
+# versions: it always resolves to the newest archived release and does not change.
 cff-version: 1.2.0
 message: >-
   If you use pyDIGGS in a report, a paper or a product, please cite it and name the
@@ -23,6 +24,11 @@ contact:
     email: xin_peng@outlook.com
 version: 1.23.1
 date-released: "2026-12-09"
+doi: 10.5281/zenodo.25060451
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25060451
+    description: All versions of pyDIGGS on Zenodo; resolves to the newest archived release.
 license: Apache-2.0
 repository-code: https://github.com/xinp-hub/pydiggs
 url: https://xinp-hub.github.io/pydiggs/
