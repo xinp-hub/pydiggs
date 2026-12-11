@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "pydiggs": {
+      "command": "uvx",
+      "args": ["--from", "pydiggs[mcp]", "pydiggs", "serve", "--mcp"]
+    }
+  }
+}
