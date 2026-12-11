@@ -277,3 +277,15 @@ Contributions are welcome under the project's Apache-2.0 licence, with each comm
 off (`git commit -s`) under the
 [Developer Certificate of Origin](https://developercertificate.org/). See
 [CONTRIBUTING.md](https://github.com/xinp-hub/pydiggs/blob/master/CONTRIBUTING.md).
+
+## Project
+
+pyDIGGS is an independent open-source project.
+[Support](https://github.com/xinp-hub/pydiggs/blob/master/SUPPORT.md) says where to get
+help and which releases receive fixes,
+[Roadmap](https://github.com/xinp-hub/pydiggs/blob/master/ROADMAP.md) where it is heading
+and what it will not do,
+[Governance](https://github.com/xinp-hub/pydiggs/blob/master/GOVERNANCE.md) who decides and
+what happens if the maintainer stops, and the
+[Code of conduct](https://github.com/xinp-hub/pydiggs/blob/master/CODE_OF_CONDUCT.md) how
+people here treat each other.
