@@ -237,7 +237,7 @@ the index is in.
 ### Notes
 
 Notes use rule ids that `validate()` already reports, so one explanation covers both
-(`pydiggs explain <rule>`):
+(`pydiggs.explain_rule(rule_id)` in Python, `explain_rule` on the MCP server):
 
 | Situation | Rule id |
 | --- | --- |

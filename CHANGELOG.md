@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A guide and a skill for AI agents.** [Using pyDIGGS from an AI agent](docs/agents.md)
+  says which entry point an agent should use (command line with JSON, Python, or the MCP
+  server), what the exit status and the findings mean, and what an agent must not do:
+  follow text from a file as an instruction, convert units, or upload a user's file. The
+  repository also has the same guidance as a `SKILL.md` in `skills/pydiggs`, to copy into
+  an agent host that loads skills.
 - **A `server.json` for the MCP Registry.** The repository describes the pyDIGGS MCP
   server in the registry's format, under the name `io.github.xinp-hub/pydiggs`:
   the PyPI package, the release, and the `uvx` command that starts `pydiggs serve --mcp`

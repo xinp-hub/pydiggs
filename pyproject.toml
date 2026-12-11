@@ -154,6 +154,7 @@ include = [
   "/CHANGELOG.md",
   "/CITATION.cff",
   "/server.json",
+  "/skills",
   "/LICENSE",
   "/LICENSES",
   "/NOTICE",

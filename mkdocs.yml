@@ -181,6 +181,7 @@ nav:
     - Stdio sidecar (native apps): sidecar.md
     - Host integration: sidecar-hosts.md
     - MCP server (AI assistants): mcp.md
+    - Using pyDIGGS from an AI agent: agents.md
     - Browser (Pyodide): browser.md
     - JavaScript and TypeScript: javascript.md
   - Reference:
