@@ -43,6 +43,7 @@ pydiggs validate BH-01.xml
   with no errors." Every report names the pyDIGGS version that produced it.
 * pyDIGGS checks the file, not the engineering in it
   ([professional use](https://xinp-hub.github.io/pydiggs/latest/license/#professional-use)).
+* **Run it on a sample delivery:** [examples/owner-acceptance](https://github.com/xinp-hub/pydiggs/tree/master/examples/owner-acceptance).
 
 ### Consulting firms and laboratories that produce and exchange data
 
@@ -53,6 +54,7 @@ pydiggs validate BH-01.xml
   ([conversion](https://xinp-hub.github.io/pydiggs/latest/convert/)).
 * **See what changed between two issues of a file** with `pydiggs diff`
   ([comparing two files](https://xinp-hub.github.io/pydiggs/latest/diff/)).
+* **Run it on sample files:** [examples/consultant-validate-convert](https://github.com/xinp-hub/pydiggs/tree/master/examples/consultant-validate-convert).
 
 ### Software vendors adding DIGGS to a product
 
@@ -68,6 +70,7 @@ pydiggs validate BH-01.xml
 * **Ship it in a closed-source or paid product.** The licence allows it;
   [Cite and credit](https://xinp-hub.github.io/pydiggs/latest/credit/) says what the
   project asks for in return.
+* **Run it on a sample export:** [examples/vendor-embed](https://github.com/xinp-hub/pydiggs/tree/master/examples/vendor-embed).
 
 ### Geotechnical engineers and data analysts
 
@@ -79,6 +82,7 @@ pydiggs validate BH-01.xml
   ([data frames and GIS](https://xinp-hub.github.io/pydiggs/latest/model/#data-frames-and-gis)).
 * pyDIGGS carries the data and leaves the calculations to you: it does no corrections,
   correlations or classifications.
+* **Run it on a sample file:** [examples/engineer-dataframes](https://github.com/xinp-hub/pydiggs/tree/master/examples/engineer-dataframes).
 
 ### AI assistants and coding agents
 
@@ -90,6 +94,7 @@ pydiggs validate BH-01.xml
 * **Documentation made to be read by a model**:
   [llms.txt](https://xinp-hub.github.io/pydiggs/llms.txt) lists every page, and
   [AGENTS.md](https://github.com/xinp-hub/pydiggs/blob/master/AGENTS.md) says how to work on, or build on, this repository.
+* **Run the agent loop:** [examples/ai-agent](https://github.com/xinp-hub/pydiggs/tree/master/examples/ai-agent).
 
 ## Features
 

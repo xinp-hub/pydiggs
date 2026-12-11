@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the `mcp` extra. The README carries the line the registry uses to check that the
   package belongs to the server. The server itself does not change. See
   [MCP server](docs/mcp.md#in-the-mcp-registry-format).
+- **Runnable examples for each kind of user.** The `examples/` folder now has one small
+  folder for an owner or agency (check a delivered folder and write a findings report),
+  a consulting firm or laboratory (validate, convert AGS4 to DIGGS, compare two issues of
+  a file), a software vendor (findings as JSON, a CI snippet), an engineer (a file as
+  pandas data frames) and an AI agent (the command line with JSON, the MCP server
+  entry). Each script writes its own made-up data and runs offline; the tests run them,
+  so they stay working.
 - **A DOI for pyDIGGS.** Releases from 1.23.1 are archived on Zenodo. The DOI
   [10.5281/zenodo.25060451](https://doi.org/10.5281/zenodo.25060451) stands for pyDIGGS as a whole
   and always leads to the newest archived release; each release also has its own DOI on
