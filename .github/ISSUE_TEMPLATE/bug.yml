@@ -1,0 +1,72 @@
+name: Bug
+description: pyDIGGS crashed, gave a wrong result, or did not do what its documentation says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this. Two things first:
+
+        - **Security problems do not go here.** Report them privately:
+          https://github.com/xinp-hub/pydiggs/security/advisories/new
+        - **Do not attach confidential project data.** An issue is public. Cut the file down
+          to the smallest part that shows the problem and replace names, coordinates and
+          project details that are not yours to publish.
+  - type: input
+    id: version
+    attributes:
+      label: pyDIGGS version
+      description: The output of `pydiggs --version`.
+      placeholder: 1.23.1
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: How you ran it
+      options:
+        - Command line
+        - Python API
+        - HTTP API (pydiggs serve)
+        - Container image
+        - Stdio sidecar
+        - MCP server (AI assistant)
+        - Browser (Pyodide) or the JavaScript client
+        - Something else (say which below)
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and Python version
+      placeholder: Windows 11, Python 3.13
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did
+      description: The command or the code, and the smallest DIGGS or AGS4 input that shows the problem.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: The full output or traceback, as text.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: diggs-version
+    attributes:
+      label: DIGGS version of the file
+      description: New work targets DIGGS 3.0.0 and later. Files of 2.5.a and 2.6 are validated and read as they are today.
+      placeholder: 3.0.0

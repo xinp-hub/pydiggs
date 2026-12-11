@@ -1,0 +1,45 @@
+name: Feature request
+description: Something pyDIGGS should do and does not.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before you write, two things about what pyDIGGS is for:
+
+        - It does DIGGS data work: validating, reading, writing, converting and comparing
+          files. Engineering calculations, correlations and classifications are a different
+          product and are not added here.
+        - New work targets DIGGS 3.0.0 and later.
+  - type: dropdown
+    id: role
+    attributes:
+      label: Who you are
+      description: It helps to know whose work this would change.
+      options:
+        - An owner or agency that receives DIGGS files
+        - A consulting firm or laboratory that delivers them
+        - A software vendor that reads or writes DIGGS
+        - A geotechnical engineer or data analyst
+        - Someone building an AI assistant or agent
+        - Someone else
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The task, not the solution. What do you do today, and where does it fall short?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like pyDIGGS to do
+      description: A command, a function, an output or a document. A made-up example of how you would call it is welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you have tried instead

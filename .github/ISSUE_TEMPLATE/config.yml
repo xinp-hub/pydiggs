@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/xinp-hub/pydiggs/security/advisories/new
+    about: Privately, never in a public issue. The security policy says what is in scope.
+  - name: Documentation
+    url: https://xinp-hub.github.io/pydiggs/
+    about: Installation, guides for each task, and the reference for every command and function.
+  - name: The DIGGS standard itself
+    url: https://diggsml.org/
+    about: Questions about the DIGGS schema or dictionaries, as opposed to pyDIGGS, go to the DIGGS project.

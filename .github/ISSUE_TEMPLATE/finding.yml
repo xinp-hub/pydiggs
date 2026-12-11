@@ -1,0 +1,60 @@
+name: A finding looks wrong
+description: pyDIGGS reported a problem in a file that is valid, or missed one in a file that is not.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this when a validation result, and not pyDIGGS itself, is in question: a finding
+        on a file you believe is valid, or no finding on a file you believe is not.
+
+        **Do not attach confidential project data.** An issue is public. A few lines of XML
+        around the element are usually enough, with names and coordinates replaced.
+  - type: input
+    id: version
+    attributes:
+      label: pyDIGGS version
+      description: The output of `pydiggs --version`.
+      placeholder: 1.23.1
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong
+      options:
+        - A finding was reported on a file that is valid
+        - No finding was reported on a file that is not valid
+        - The finding is right but its message, location or severity is not
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: Rule or check
+      description: The rule id of the finding (the `rule_id` field of the JSON report), or the check, such as schema, dictionary or schematron.
+    validations:
+      required: true
+  - type: textarea
+    id: snippet
+    attributes:
+      label: The smallest input that shows it
+      description: The element and enough around it to validate, with the DIGGS version of the file.
+      render: xml
+    validations:
+      required: true
+  - type: textarea
+    id: finding
+    attributes:
+      label: What pyDIGGS reported
+      description: The finding as text, or the part of the JSON report (`pydiggs validate FILE --format json`).
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: basis
+    attributes:
+      label: Why you believe it is wrong
+      description: The part of the DIGGS schema, dictionary or documentation you rely on, or what another DIGGS validator reports for the same file.
+    validations:
+      required: true

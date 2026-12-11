@@ -1,0 +1,23 @@
+name: Question
+description: How to do something with pyDIGGS, or what a result means.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The documentation may already answer it: https://xinp-hub.github.io/pydiggs/
+
+        **Do not attach confidential project data.** An issue is public.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you are trying to do, what you ran, and what you saw.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: pyDIGGS version
+      description: The output of `pydiggs --version`, if you have it installed.
+      placeholder: 1.23.1
