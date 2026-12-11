@@ -95,6 +95,8 @@ pydiggs validate BH-01.xml
   [llms.txt](https://xinp-hub.github.io/pydiggs/llms.txt) lists every page, and
   [AGENTS.md](https://github.com/xinp-hub/pydiggs/blob/master/AGENTS.md) says how to work on, or build on, this repository.
 * **Run the agent loop:** [examples/ai-agent](https://github.com/xinp-hub/pydiggs/tree/master/examples/ai-agent).
+* **A guide and a skill for agents:** [Using pyDIGGS from an AI agent](https://xinp-hub.github.io/pydiggs/dev/agents/) says which entry point to use and what an agent must not do, and
+  [skills/pydiggs](https://github.com/xinp-hub/pydiggs/tree/master/skills/pydiggs) is the same as a `SKILL.md` to copy into an agent host.
 
 ## Features
 

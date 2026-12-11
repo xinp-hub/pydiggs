@@ -11,7 +11,7 @@ another later. Pick by where your code runs:
 | A web app or API in any language | the [HTTP API](http-api.md) | `pydiggs[server]` | `pydiggs serve --http` |
 | A deployment on Docker or Kubernetes | the [container image](container.md) | `ghcr.io/xinp-hub/pydiggs:X.Y.Z` | `docker run` |
 | A desktop or native app (Electron, Tauri, .NET, Java, Rust, …) | the [stdio sidecar](sidecar.md) | `pydiggs` | `pydiggs serve --stdio` |
-| An AI assistant or agent | the [MCP server](mcp.md) | `pydiggs[mcp]` | `pydiggs serve --mcp` |
+| An AI assistant or agent | the [MCP server](mcp.md), or the command line: see [Using pyDIGGS from an AI agent](agents.md) | `pydiggs[mcp]` | `pydiggs serve --mcp` |
 | A web page where files must stay on the user's machine | [Pyodide in the browser](browser.md) | `pydiggs` in Pyodide | a Web Worker |
 
 Building in JavaScript or TypeScript? The [`@pydiggs/client`](javascript.md) npm package
