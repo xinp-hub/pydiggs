@@ -25,6 +25,7 @@ PAGES = (GUIDE, SKILL)
 pytestmark = pytest.mark.skipif(not SKILL.is_file(), reason="not a repository checkout")
 
 COMMAND = re.compile(r"`{1,3}(?:bash\n)?[^`]*`{1,3}", re.S)
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
 SUBCOMMANDS = ("ags4 check", "validate", "convert", "diff", "serve", "capabilities")
 
 
@@ -47,7 +48,8 @@ def _help(*words: str) -> str:
         check=False,
     )
     assert done.returncode == 0, f"pydiggs {' '.join(words)} --help failed: {done.stderr}"
-    return done.stdout
+    # Python 3.14 colours argparse help when FORCE_COLOR is set, as it is in CI.
+    return ANSI.sub("", done.stdout)
 
 
 @pytest.mark.parametrize("page", PAGES, ids=lambda p: p.name)
