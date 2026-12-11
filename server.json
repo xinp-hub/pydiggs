@@ -1,0 +1,41 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.xinp-hub/pydiggs",
+  "title": "pyDIGGS",
+  "description": "Validate DIGGS geotechnical data files offline, explain each rule, and read boreholes and tests.",
+  "version": "1.23.1",
+  "websiteUrl": "https://xinp-hub.github.io/pydiggs/latest/mcp/",
+  "repository": {
+    "url": "https://github.com/xinp-hub/pydiggs",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "pydiggs",
+      "version": "1.23.1",
+      "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--with",
+          "value": "pydiggs[mcp]==1.23.1",
+          "description": "The MCP server needs the package's mcp extra."
+        }
+      ],
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "serve"
+        },
+        {
+          "type": "named",
+          "name": "--mcp"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

@@ -83,6 +83,9 @@ pydiggs validate BH-01.xml
 
 * **An MCP server** with read-only tools to validate a document, explain a rule and read
   what a file holds ([MCP server](https://xinp-hub.github.io/pydiggs/latest/mcp/)).
+
+<!-- mcp-name: io.github.xinp-hub/pydiggs -->
+
 * **Documentation made to be read by a model**:
   [llms.txt](https://xinp-hub.github.io/pydiggs/llms.txt) lists every page, and
   [AGENTS.md](https://github.com/xinp-hub/pydiggs/blob/master/AGENTS.md) says how to work on, or build on, this repository.

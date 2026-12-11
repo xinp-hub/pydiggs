@@ -153,6 +153,7 @@ include = [
   "/README.md",
   "/CHANGELOG.md",
   "/CITATION.cff",
+  "/server.json",
   "/LICENSE",
   "/LICENSES",
   "/NOTICE",

@@ -84,6 +84,10 @@ gets a line in [CHANGELOG.md](CHANGELOG.md) under "Unreleased", written for user
   data is written for the purpose: never project or client data.
 - **The citation follows the release.** `CITATION.cff` holds the newest release's version
   and date; `tests/test_citation.py` fails when a release bump leaves it behind.
+- **So does the MCP Registry entry.** `server.json` names the newest release in three
+  places (`version`, the package's `version` and the `--with` pin), and the README
+  carries the `mcp-name:` line the registry checks; `tests/test_mcp_registry.py` fails
+  when a release bump leaves the file behind or the line goes missing.
 - **No secrets.** Publishing uses PyPI Trusted Publishing. If you think you need a token,
   the setup is wrong.
 

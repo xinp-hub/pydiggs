@@ -68,6 +68,15 @@ Options go after `--mcp`:
 Exit status: 0 when the host closes stdin or the process is interrupted; 2 for bad
 arguments, a missing `[mcp]` extra, or stdin/stdout that are not usable.
 
+### In the MCP Registry format
+
+[`server.json`](https://github.com/xinp-hub/pydiggs/blob/master/server.json) in the
+repository describes this server in the format of the
+[MCP Registry](https://modelcontextprotocol.io/registry/about), under the name
+`io.github.xinp-hub/pydiggs`: the PyPI package, the release, and the `uvx` command above
+with the release pinned. A host or a catalogue that reads that format can set the server
+up from it. The file names the newest release.
+
 ## Tools
 
 All eight tools are read-only, with the annotations `readOnlyHint: true`,
