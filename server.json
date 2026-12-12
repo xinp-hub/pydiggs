@@ -3,7 +3,7 @@
   "name": "io.github.xinp-hub/pydiggs",
   "title": "pyDIGGS",
   "description": "Validate DIGGS geotechnical data files offline, explain each rule, and read boreholes and tests.",
-  "version": "1.23.1",
+  "version": "1.23.2",
   "websiteUrl": "https://xinp-hub.github.io/pydiggs/latest/mcp/",
   "repository": {
     "url": "https://github.com/xinp-hub/pydiggs",
@@ -13,13 +13,13 @@
     {
       "registryType": "pypi",
       "identifier": "pydiggs",
-      "version": "1.23.1",
+      "version": "1.23.2",
       "runtimeHint": "uvx",
       "runtimeArguments": [
         {
           "type": "named",
           "name": "--with",
-          "value": "pydiggs[mcp]==1.23.1",
+          "value": "pydiggs[mcp]==1.23.2",
           "description": "The MCP server needs the package's mcp extra."
         }
       ],

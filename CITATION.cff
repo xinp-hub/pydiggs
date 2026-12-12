@@ -22,8 +22,8 @@ contact:
   - family-names: Peng
     given-names: Xin
     email: xin_peng@outlook.com
-version: 1.23.1
-date-released: "2026-12-09"
+version: 1.23.2
+date-released: "2026-12-11"
 doi: 10.5281/zenodo.25060451
 identifiers:
   - type: doi
