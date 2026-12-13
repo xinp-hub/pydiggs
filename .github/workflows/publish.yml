@@ -457,3 +457,104 @@ jobs:
               "--signer-workflow xinp-hub/pydiggs/.github/workflows/publish.yml" \
               "--source-ref refs/tags/v$VERSION --deny-self-hosted-runners"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # The MCP Registry lists the server from server.json and does not follow PyPI by
+  # itself, so each release is published there once PyPI serves it: the registry reads
+  # the README of this exact version on PyPI and looks for the mcp-name line. No secret:
+  # the registry accepts this job's GitHub OIDC token for the io.github.xinp-hub/
+  # namespace. A registry version cannot be changed afterwards.
+  # A failure here does not undo the release. Recover with "Re-run failed jobs"; a full
+  # re-run finds the release on PyPI (already_published=true) and skips this job, and
+  # `mcp-publisher login github && mcp-publisher publish` from a checkout of the tag
+  # does the same by hand. A version the registry already lists is left alone.
+  mcp-registry:
+    name: MCP Registry
+    needs: [guard, pypi]
+    if: needs.guard.outputs.already_published != 'true' && github.ref_type == 'tag'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REGISTRY: https://registry.modelcontextprotocol.io
+      SERVER_NAME: io.github.xinp-hub/pydiggs
+      # mcp-publisher is installed from its release (modelcontextprotocol/registry),
+      # checked against the sha256 below: the digest GitHub reports for the asset
+      # mcp-publisher_linux_amd64.tar.gz. Bump both together.
+      MCP_PUBLISHER_VERSION: "1.8.26"
+      MCP_PUBLISHER_SHA256: 0236fbded8db89b856ac1497158895350e29343e57d6106647ee30cd570af2e6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: server.json names this release
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          server = json.load(open("server.json", encoding="utf-8"))
+          want = os.environ["TAG"].removeprefix("v")
+          (package,) = server["packages"]
+          got = {server["version"], package["version"]}
+          assert server["name"] == os.environ["SERVER_NAME"], server["name"]
+          assert got == {want}, f"server.json names {sorted(got)}, the tag is {want}"
+          PY
+      - name: Is this version already listed?
+        id: listed
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --get --data-urlencode "search=$SERVER_NAME" \
+            -o "$RUNNER_TEMP/listed.json" "$REGISTRY/v0/servers"
+          python3 - "$RUNNER_TEMP/listed.json" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, sys
+          want = os.environ["TAG"].removeprefix("v")
+          entries = json.load(open(sys.argv[1], encoding="utf-8")).get("servers", [])
+          servers = [entry.get("server", entry) for entry in entries]
+          found = any(
+              s.get("name") == os.environ["SERVER_NAME"] and s.get("version") == want
+              for s in servers
+          )
+          print(f"found={'true' if found else 'false'}")
+          PY
+      - name: Install mcp-publisher (checksum-verified)
+        if: steps.listed.outputs.found != 'true'
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/v${MCP_PUBLISHER_VERSION}/${archive}"
+          echo "${MCP_PUBLISHER_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" mcp-publisher
+      - name: Publish server.json
+        if: steps.listed.outputs.found != 'true'
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          # PyPI can take a moment to serve a new release's README to the registry.
+          for attempt in 1 2 3 4 5; do
+            if "$RUNNER_TEMP/mcp-publisher" publish server.json; then
+              exit 0
+            fi
+            echo "attempt $attempt failed; waiting before the next" >&2
+            sleep 30
+          done
+          exit 1
+      - name: Summary
+        env:
+          FOUND: ${{ steps.listed.outputs.found }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          {
+            echo "### MCP Registry"
+            echo
+            if [ "$FOUND" = "true" ]; then
+              echo "$SERVER_NAME ${TAG#v} was already listed; nothing was published."
+            else
+              echo "Published $SERVER_NAME ${TAG#v} to $REGISTRY."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
