@@ -126,7 +126,9 @@ have is null, so filter by `procedure` (or `measurement`) for one tidy table. `s
 gives values in SI units where the unit converts. Units are not in the frame: they are in
 the model (`table.column("tip_resistance").uom`). The columns `position`, `top`, `base`,
 `time` and `elapsed_time` say where a row is; a result column with one of those names
-(a dissipation test's measured `elapsed_time`, say) is always `<name>_value`.
+(a dissipation test's measured `elapsed_time`, say) is always `<name>_value`. A test
+measured at one depth or over one interval (a blow count, a water content) has that
+place on every row: `position` for one depth, `top` and `base` for an interval.
 
 **Coordinates.** `pydiggs.read()` never transforms a coordinate. `gis.transform(model,
 to="EPSG:4326")` returns a copy in which every position whose `srsName` names an EPSG or
