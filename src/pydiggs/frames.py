@@ -31,7 +31,9 @@ Every function takes a :class:`pydiggs.Model` and a **view**:
     ``table`` (its number within the measurement) and ``row``; then where the row is
     (``position``, ``top`` and ``base``, ``time`` or ``elapsed_time``, when the table
     says) and one column per result, named by its dictionary key (``tip_resistance``)
-    or, without one, its name. A result column named like a place (``position``,
+    or, without one, its name. A table measured at one depth or over one interval (a
+    blow count, a water content) has that place on every row: ``position``, or ``top``
+    and ``base``. A result column named like a place (``position``,
     ``top``, ``base``, ``time``, ``elapsed_time``) is always ``<name>_value``, so a place
     and a measured value never share a column. Tables with different columns share
     the frame; a cell a table does not have is null. Filters: ``feature``,

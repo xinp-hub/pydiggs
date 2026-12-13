@@ -10,10 +10,13 @@ shape pandas, polars and geopandas all build a frame from. Nothing here imports 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from functools import cache
 from typing import TYPE_CHECKING, Any, Final
 
+from pydiggs.units import UnitConverter
+
 if TYPE_CHECKING:
-    from pydiggs.model import Column, Interval, Model, Position, Quantity
+    from pydiggs.model import Column, Interval, Model, Position, Quantity, ResultTable
 
 __all__ = ["VIEWS", "columns", "require"]
 
@@ -195,13 +198,48 @@ def _cells(column: Column, *, si: bool) -> tuple[Any, ...]:
     )
 
 
+@cache
+def _converter() -> UnitConverter:
+    return UnitConverter()
+
+
+def _table_place(model: Model, table: ResultTable, *, si: bool) -> Row:
+    """The one place a whole table was measured at: ``position``, or ``top`` and ``base``.
+
+    A table whose rows have no place of their own (a penetration test's blow count, a
+    water content) has one for all of them: a point along its feature (``location``), or
+    an interval (``extent``; one with no base is a point). The values are as the file
+    states them; with ``si`` they are in metres where the unit converts.
+    """
+    place: Row = {}
+    extent, location = table.extent, table.location
+    if extent is not None:
+        ends = {"top": extent.top, "base": extent.base}
+        if extent.base is None:
+            ends = {"position": extent.top}
+        for name, end in ends.items():
+            if end is None or end.value is None:
+                continue
+            place[name] = end.si.value if si and end.si is not None else end.value
+    if location is not None and location.dim == 1 and "position" not in place:
+        value = location.coordinates[0]
+        ref = model.crs.get(location.crs or "")
+        if si and ref is not None and ref.unit:
+            converted = _converter().to_base(value, ref.unit)
+            value = value if converted is None else converted
+        place["position"] = value
+    return place
+
+
 def _results(model: Model, filters: Row) -> Iterator[Row]:
-    """One row per row of every result table: its place (index columns), then its values.
+    """One row per row of every result table: its place, then its values.
 
     Index columns (``position``, ``top``, ``base``, ``time``, ``elapsed_time``) keep
     their names; a result column named like one of them is always ``<name>_value``,
     whatever else is in the frame, so a place and a measured value never share a frame
-    column and a column's name does not depend on the filters.
+    column and a column's name does not depend on the filters. A table measured at one
+    depth or over one interval has that place on every row, in ``position`` or in
+    ``top`` and ``base``, unless its rows have their own.
     """
     si = bool(filters.get("si"))
     chosen = [
@@ -221,6 +259,8 @@ def _results(model: Model, filters: Row) -> Iterator[Row]:
                 while name in named or name in _RESULT_KEYS:
                     name += "_value"
                 named[name] = _cells(column, si=si)
+            for name, value in _table_place(model, table, si=si).items():
+                named.setdefault(name, (value,) * table.row_count)
             for column in table.columns:
                 name = column.key or column.name
                 while name in named or name in _RESULT_KEYS or name in _PLACE_NAMES:

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The `results` frame says where a single-depth test was made.** A test whose result
+  table has no depth per row (a penetration test's blow count, a vane test, a water
+  content) has one place for the whole table. `pydiggs.frames.to_pandas(model)` and
+  `to_polars` now give it on every row: `position` for a test at one depth, `top` and
+  `base` for a test over one interval. Before, those cells were null and the depth had
+  to be read from the model (`table.location`, `table.extent`). Tables whose rows have
+  their own position keep it, and no column is renamed. The value is the one the file
+  states; `si=True` gives it in metres where the unit converts.
+
 ## [1.23.2] - 2026-12-11
 
 ### Added

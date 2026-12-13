@@ -20,6 +20,7 @@ CPT = OFFICIAL / "2.6" / "CPT_and_PorePressureDissipation.xml"  # one sounding, 
 ODOT = OFFICIAL / "2.5.a" / "ODOT_600304_20180702.xml"  # six boreholes in EPSG:4326
 LITHO = OFFICIAL / "2.5.a" / "LithoGrading.xml"  # eight features, layers, a state plane CRS
 SCPT = "StaticConePenetrationTest"
+SUITE = ROOT / "tests" / "fixtures" / "conformance" / "suite-1.0-beta.3"
 
 
 @pytest.fixture(scope="module")
@@ -96,6 +97,49 @@ def test_measurements_and_results_views(cpt):
     assert tuple(results["tip_resistance"][: table.row_count]) == tip.values
     assert tuple(results["position"][: table.row_count]) == table.domain.index[0].values
     assert _views.columns(cpt, "results", measurement=test.key) == results
+
+
+def _measurement(model, key):
+    return next(m for m in model.measurements if m.key == key)
+
+
+def test_a_test_at_one_depth_has_it_on_every_result_row():
+    """A table with no row index has its own place: a point is ``position``."""
+    model = pydiggs.read(SUITE / "in-situ-strength-export.xml")
+    table = _measurement(model, "vane-1").results[0]
+    assert not table.domain.index
+    assert table.location.coordinates == (15.0,)
+    results = _views.columns(model, "results", measurement="vane-1")
+    assert list(results)[:6] == ["measurement", "feature", "procedure", "table", "row", "position"]
+    assert results["position"] == [15.0] * table.row_count
+    # The reference system's unit is ft; only si=True converts it.
+    si = _views.columns(model, "results", measurement="vane-1", si=True)
+    assert si["position"] == [pytest.approx(4.572)] * table.row_count
+
+
+def test_a_test_over_one_interval_has_top_and_base_on_every_result_row(odot):
+    key = "SPT_B-001-0-16_1"
+    table = _measurement(odot, key).results[0]
+    assert not table.domain.index
+    assert table.location is None
+    results = _views.columns(odot, "results", measurement=key)
+    assert results["top"] == [table.extent.top.value] * table.row_count == [1.0]
+    assert results["base"] == [table.extent.base.value] * table.row_count == [2.5]
+    assert "position" not in results
+    si = _views.columns(odot, "results", measurement=key, si=True)
+    assert si["top"] == [pytest.approx(0.3048)]
+    assert si["base"] == [pytest.approx(0.762)]
+
+
+def test_a_row_index_is_not_replaced_by_the_place_of_the_table(cpt):
+    """Rows with their own position keep it, and no result column is renamed."""
+    test = next(m for m in cpt.measurements if m.procedure and m.procedure.type == SCPT)
+    table = test.results[0]
+    results = _views.columns(cpt, "results", measurement=test.key)
+    assert tuple(results["position"][: table.row_count]) == table.domain.index[0].values
+    mwd = _views.columns(pydiggs.read(OFFICIAL / "3.0" / "MWDExample.xml"), "results")
+    assert "depth" in mwd
+    assert "depth_value" not in mwd
 
 
 def test_results_in_si(cpt):
