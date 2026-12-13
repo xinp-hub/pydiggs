@@ -9,7 +9,7 @@ license: Apache-2.0
 pyDIGGS validates, reads, writes, converts and compares DIGGS data files. It runs offline
 and does no engineering calculation and no unit conversion.
 
-Documentation: https://xinp-hub.github.io/pydiggs/dev/agents/ (every page as text:
+Documentation: https://xinp-hub.github.io/pydiggs/latest/agents/ (every page as text:
 https://xinp-hub.github.io/pydiggs/llms.txt).
 
 ## Set up
