@@ -75,7 +75,8 @@ repository describes this server in the format of the
 [MCP Registry](https://modelcontextprotocol.io/registry/about), under the name
 `io.github.xinp-hub/pydiggs`: the PyPI package, the release, and the `uvx` command above
 with the release pinned. A host or a catalogue that reads that format can set the server
-up from it. The file names the newest release.
+up from it. The file names the newest release, and each release is published to the
+registry under that name.
 
 ## Tools
 

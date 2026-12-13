@@ -87,7 +87,9 @@ gets a line in [CHANGELOG.md](CHANGELOG.md) under "Unreleased", written for user
 - **So does the MCP Registry entry.** `server.json` names the newest release in three
   places (`version`, the package's `version` and the `--with` pin), and the README
   carries the `mcp-name:` line the registry checks; `tests/test_mcp_registry.py` fails
-  when a release bump leaves the file behind or the line goes missing.
+  when a release bump leaves the file behind or the line goes missing. The release
+  workflow's `MCP Registry` job publishes the file after PyPI has the release; nobody
+  runs `mcp-publisher` by hand.
 - **No secrets.** Publishing uses PyPI Trusted Publishing. If you think you need a token,
   the setup is wrong.
 

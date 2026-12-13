@@ -77,3 +77,21 @@ def test_the_readme_carries_the_ownership_line() -> None:
     # The registry wants the token followed by a boundary: whitespace or the comment close.
     assert re.search(rf"^<!-- mcp-name: {re.escape(NAME)} -->$", readme, re.M)
     assert readme.count("mcp-name:") == 1
+
+
+def test_the_release_workflow_publishes_to_the_registry_without_a_secret() -> None:
+    yaml = pytest.importorskip("yaml")
+    workflow = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "publish.yml").read_text(encoding="utf-8")
+    )
+    job = workflow["jobs"]["mcp-registry"]
+    # Only after PyPI has the release: the registry reads this version's README there.
+    assert "pypi" in job["needs"]
+    assert "github.ref_type == 'tag'" in job["if"]
+    assert job["permissions"] == {"contents": "read", "id-token": "write"}
+    assert job["env"]["SERVER_NAME"] == NAME
+    assert re.fullmatch(r"[0-9a-f]{64}", job["env"]["MCP_PUBLISHER_SHA256"])
+    text = "\n".join(str(step.get("run", "")) for step in job["steps"])
+    assert "sha256sum -c -" in text
+    assert "login github-oidc" in text
+    assert "secrets." not in str(job)
