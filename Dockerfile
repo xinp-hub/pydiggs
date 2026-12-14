@@ -16,7 +16,7 @@
 # these comments: the tags and digests below are the record, and Dependabot keeps them.
 
 # The uv builder image: uv on Python 3.14, Debian trixie.
-FROM ghcr.io/astral-sh/uv:0.13.9-python3.14-trixie-slim@sha256:da0f1f04404173d7d2fa158112e09624d5a80262efa86c89882b68389dfd44eb AS builder
+FROM ghcr.io/astral-sh/uv:0.13.15-python3.14-trixie-slim@sha256:7e6ab7c586d3c3f04c87402afbd6ff91173fc7b127f4ee76e89c57e95a7cfca6 AS builder
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -61,7 +61,7 @@ RUN set -eu; \
 
 
 # The runtime image: Python 3.14 on Debian trixie, the same minor as the builder.
-FROM python:3.14-slim-trixie@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f AS runtime
+FROM python:3.14-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS runtime
 
 ARG VERSION=""
 ARG REVISION=""
