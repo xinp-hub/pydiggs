@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Release emails lead with the news.** The subject names the release's main change,
+  the first line (what an inbox shows as the preview) lists the other changes, every
+  link says where it goes, and each email says why it was sent. See
+  [Stay updated](docs/stay-updated.md).
+
 ## [1.24.0] - 2026-12-13
 
 ### Added

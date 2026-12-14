@@ -21,7 +21,8 @@ Add either feed to an RSS reader, a chat integration or your own tooling:
 ## Email updates
 
 A short email for each feature release (1.6.0, 1.7.0, …): what changed for people who
-integrate pyDIGGS, and what is coming next. Patch releases are not emailed.
+integrate pyDIGGS, the command to upgrade, and links to the full release notes. Patch
+releases are not emailed.
 
 <!-- pydiggs:newsletter-form -->
 
