@@ -90,6 +90,13 @@ gets a line in [CHANGELOG.md](CHANGELOG.md) under "Unreleased", written for user
   when a release bump leaves the file behind or the line goes missing. The release
   workflow's `MCP Registry` job publishes the file after PyPI has the release; nobody
   runs `mcp-publisher` by hand.
+- **The npm client follows each release by pull request.** After a pyDIGGS release, the
+  `npm package follows pyDIGGS` workflow opens one pull request from
+  `follow/pydiggs-<version>` that pins the new wheel and bumps `@pydiggs/client`
+  (`node js/scripts/follow-pydiggs.mjs --release` does the same by hand). It is not ready
+  as opened: a maintainer closes and reopens it to start its checks, and its changelog
+  section says only which pyDIGGS it runs, so add what that release changes for users of
+  the client. Merging it and the signed `js-vX.Y.Z` tag stay with the maintainer.
 - **No secrets.** Publishing uses PyPI Trusted Publishing. If you think you need a token,
   the setup is wrong.
 

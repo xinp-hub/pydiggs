@@ -22,8 +22,13 @@ from dataclasses import dataclass
 # Dependabot authors its own commits. The merge-policy App (merge-policy.yml) approves and
 # merges but writes none in a pull request; it is listed so that stays true if it ever
 # does. Its slug is not in the workflow (it comes from vars.AUTOMERGE_APP_CLIENT_ID), so
-# keep this name in step with the App installed on the repository.
-EXEMPT_BOTS: frozenset[str] = frozenset({"dependabot[bot]", "xinp-merge-policy[bot]"})
+# keep this name in step with the App installed on the repository. github-actions[bot]
+# is the author of the one commit js-follow-pydiggs.yml makes through GitHub's API: the
+# npm client's release that follows a pyDIGGS release, written by a script from version
+# numbers and PyPI's record, and merged by a person.
+EXEMPT_BOTS: frozenset[str] = frozenset(
+    {"dependabot[bot]", "github-actions[bot]", "xinp-merge-policy[bot]"}
+)
 
 # A bot's commits carry the address GitHub gives it: <account id>+<login>@users.noreply...
 _BOT_EMAIL = re.compile(r"\d+\+(?P<login>[^@]+)@users\.noreply\.github\.com")

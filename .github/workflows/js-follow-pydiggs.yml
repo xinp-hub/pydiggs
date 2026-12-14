@@ -1,13 +1,30 @@
 # Notices when @pydiggs/client lags pyDIGGS: PyPI has a newer pyDIGGS than the client
 # targets, or the client targets a release whose wheel is not pinned yet. It then opens
 # one issue with the steps, unless that issue is already open, and closes its own issues
-# once they no longer hold; it never commits, pushes or opens a pull request. A person runs `node js/scripts/follow-pydiggs.mjs`, reviews the
-# pin, and releases the client the usual way.
+# once they no longer hold.
+#
+# When the repository already targets PyPI's latest pyDIGGS and only the pin is behind (the
+# state right after a pyDIGGS release), it also prepares the client release and opens one
+# pull request for it: `node js/scripts/follow-pydiggs.mjs --release` writes the pin, the
+# client version, a changelog section and the wheel name in the README, and nothing else
+# may be in the commit (js/scripts/follow-release.mjs lists the files). The commit is made
+# through GitHub's API with the workflow's own token, so GitHub signs it as
+# github-actions[bot]; no key or other secret is involved. Three things follow from that:
+#   - GitHub starts no checks on a pull request its own token opens. A maintainer closes
+#     and reopens it, which starts them;
+#   - the pull request changes the client version and is labelled `release`, so the merge
+#     policy holds it for a person, who also completes the changelog section;
+#   - the DCO check exempts github-actions[bot] (.github/scripts/dco_check.py).
+# Releasing the client stays as it was: a person merges, then pushes the signed tag.
+# One pull request is opened per pyDIGGS release, ever: if it was closed, it stays closed.
 name: npm package follows pyDIGGS
 
 on:
   # As soon as a pyDIGGS release run finishes, and daily in case that was missed.
-  workflow_run:
+  # Safe here: the Release workflow runs only for a signed release tag, and every job
+  # below checks out the default branch (never the run that triggered it) and uses
+  # nothing that run produced.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: ["Release"]
     types: [completed]
   schedule:
@@ -31,6 +48,9 @@ jobs:
     permissions:
       contents: read
       issues: write
+    outputs:
+      ready: ${{ steps.status.outputs.ready }}
+      latest: ${{ steps.status.outputs.latest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -49,6 +69,15 @@ jobs:
           cat status.json
           if [ "$code" -eq 3 ]; then
             echo "lags=true" >> "$GITHUB_OUTPUT"
+            # Ready for a release pull request: the repository targets PyPI's latest
+            # and only the pinned wheel is behind.
+            node -e '
+              const s = JSON.parse(require("fs").readFileSync("status.json", "utf8"));
+              const plain = /^[0-9]+\.[0-9]+\.[0-9]+$/.test(s.pypi_latest);
+              const ready = plain && s.pypi_latest === s.client_targets && s.wheel_pinned !== null && s.wheel_pinned !== s.client_targets;
+              console.log(`ready=${ready}`);
+              if (ready) console.log(`latest=${s.pypi_latest}`);
+            ' >> "$GITHUB_OUTPUT"
           elif [ "$code" -ne 0 ]; then
             exit "$code"
           fi
@@ -72,8 +101,9 @@ jobs:
             echo '```'
             echo
             echo "1. If \`examples/browser-worker/worker.mjs\` does not name $latest yet, the pyDIGGS release PR has not merged."
-            echo "2. \`node js/scripts/follow-pydiggs.mjs\` pins the wheel from PyPI's record and regenerates \`js/src/generated/pins.ts\`."
-            echo "3. Release the client as usual: version bump and changelog PR, then the signed \`js-vX.Y.Z\` tag."
+            echo "2. Once it has, this workflow opens the client's release pull request from the branch \`follow/pydiggs-$latest\`, once. Close and reopen that pull request to start its checks, and complete its changelog section."
+            echo "3. By hand instead: \`node js/scripts/follow-pydiggs.mjs --release\` pins the wheel from PyPI's record, regenerates \`js/src/generated/pins.ts\`, and writes the version bump, a changelog section and the wheel name in the README."
+            echo "4. After the merge, release the client as usual: the signed \`js-vX.Y.Z\` tag."
             echo
             echo "\`not_in_client_yet\` above lists pyDIGGS operations \`js/capabilities-coverage.json\` plans for the client; each is its own change, not part of following the pin."
           } > body.md
@@ -120,3 +150,79 @@ jobs:
                 --comment "The client follows pyDIGGS $targets, PyPI's latest ($latest), with its wheel pinned. Closed by this workflow."
             fi
           done < open.tsv
+
+  prepare:
+    name: open the client release pull request
+    needs: check
+    # Only from the default branch: the pull request is cut from the commit checked out.
+    if: >-
+      needs.check.outputs.ready == 'true'
+      && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write        # create the branch and its one commit, through the API
+      pull-requests: write   # open the pull request
+    env:
+      LATEST: ${{ needs.check.outputs.latest }}
+      BRANCH: follow/pydiggs-${{ needs.check.outputs.latest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: "24"
+      - name: Was a pull request for this release opened before?
+        id: before
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          case "$LATEST" in
+            *[!0-9.]*|"") echo "unexpected version: $LATEST"; exit 1 ;;
+          esac
+          opened=$(gh pr list --state all --head "$BRANCH" --json number --jq 'length')
+          if [ "$opened" -ne 0 ]; then
+            echo "a pull request from $BRANCH exists or existed: nothing to do"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif gh api "repos/$GH_REPO/git/ref/heads/$BRANCH" > /dev/null 2>&1; then
+            echo "the branch $BRANCH exists: nothing to do"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      # No token in this step: it runs the repository's scripts and asks PyPI for the
+      # wheel's record, and it writes files only.
+      - name: Prepare the release
+        id: release
+        if: steps.before.outputs.skip != 'true'
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          node js/scripts/follow-pydiggs.mjs --release || exit 1
+          mkdir -p "$RUNNER_TEMP/follow"
+          code=0
+          HEAD="$(git rev-parse HEAD)" node js/scripts/follow-commit.mjs "$RUNNER_TEMP/follow" || code=$?
+          if [ "$code" -eq 4 ]; then
+            echo "nothing to release"
+          elif [ "$code" -ne 0 ]; then
+            exit "$code"
+          else
+            echo "commit=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Commit through the API and open the pull request
+        if: steps.release.outputs.commit == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/follow"
+          gh api "repos/$GH_REPO/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$(git rev-parse HEAD)" > /dev/null
+          # A branch with no pull request would stop every later run: remove it on failure.
+          trap 'gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" > /dev/null 2>&1 || true' ERR
+          gh api graphql --input "$out/request.json" --jq '.data.createCommitOnBranch.commit.url'
+          gh pr create --base "$BASE" --head "$BRANCH" --label release \
+            --title "$(cat "$out/title.txt")" --body-file "$out/body.md"
