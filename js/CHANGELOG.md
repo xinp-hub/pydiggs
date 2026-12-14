@@ -8,6 +8,17 @@ matching pyDIGGS version number.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-14
+
+### Changed
+
+- Runs pyDIGGS 1.24.0 (`PYDIGGS_VERSION`), its wheel pinned by sha256 from PyPI's
+  record. 0.18.0 ran 1.23.0, so this also takes in 1.23.1 and 1.23.2, which changed no
+  behaviour (licence lines in the source, metadata and documentation). pyDIGGS 1.24.0 adds the place of a
+  single-depth test to the rows of its Python data frames; no client method returns
+  those frames, so every method answers as in 0.18.0 and the client gains no method.
+  The README's examples of a self-hosted wheel name `pydiggs-1.24.0-py3-none-any.whl`.
+
 ## [0.18.0] - 2026-12-04
 
 ### Changed
