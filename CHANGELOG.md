@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-12-13
+
 ### Added
 
 - **The `results` frame says where a single-depth test was made.** A test whose result
@@ -2173,7 +2175,8 @@ Stable release of the DIGGS 3.0 and packaging work first shipped as 1.0.0a1.
 ### Changed
 - License Apache-2.0; optional log output CLI control; docs updates.
 
-[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.23.2...HEAD
+[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.24.0...HEAD
+[1.24.0]: https://github.com/xinp-hub/pydiggs/compare/v1.23.2...v1.24.0
 [1.23.2]: https://github.com/xinp-hub/pydiggs/compare/v1.23.1...v1.23.2
 [1.23.1]: https://github.com/xinp-hub/pydiggs/compare/v1.23.0...v1.23.1
 [1.23.0]: https://github.com/xinp-hub/pydiggs/compare/v1.22.0...v1.23.0
