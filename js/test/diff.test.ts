@@ -294,7 +294,7 @@ test("the worker core passes both files to the glue, each held to the limit", as
   const callable = (fn: (...args: any[]) => unknown): PyCallable =>
     Object.assign(fn, { callKwargs: async (...args: unknown[]) => fn(...args) });
   const pyodide: PyodideLike = {
-    version: "314.0.7",
+    version: "314.0.8",
     loadPackage: async () => {},
     pyimport: () => ({}),
     runPython: () => {},

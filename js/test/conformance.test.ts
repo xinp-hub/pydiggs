@@ -181,7 +181,7 @@ test("the worker core passes conformance requests to the glue, with the evidence
     return `D${JSON.stringify(GRADED)}`;
   };
   const pyodide: PyodideLike = {
-    version: "314.0.7",
+    version: "314.0.8",
     loadPackage: async () => {},
     pyimport: () => ({}),
     runPython: () => {},

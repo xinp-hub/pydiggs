@@ -47,7 +47,7 @@ function fakePyodide(log: string[], extra: Partial<PyodideLike> = {}): PyodideLi
     }),
   };
   return {
-    version: "314.0.7",
+    version: "314.0.8",
     loadPackage: async (names) => void log.push(`loadPackage ${names.join(",")}`),
     pyimport: (name) => ({
       install: callable((spec: string, kwargs: object) => void log.push(`${name}.install ${spec} ${JSON.stringify(kwargs)}`)),
@@ -92,7 +92,7 @@ test("init unpacks the pinned wheel, without micropip, and reports ready", async
   assert.deepEqual(fetched, [PIN.url]);
   assert.deepEqual(log, ["loadPackage lxml", `unpackArchive ${WHEEL.byteLength} wheel`, "runPython"]);
   assert.deepEqual(replies, [
-    { type: "ready", versions: { pyodide: "314.0.7", pydiggs: "1.7.0", lxml: "6.1.3" } },
+    { type: "ready", versions: { pyodide: "314.0.8", pydiggs: "1.7.0", lxml: "6.1.3" } },
   ]);
 });
 

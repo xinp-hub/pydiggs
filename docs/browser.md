@@ -53,7 +53,7 @@ The worker accepts only a same-origin URL to a pure pydiggs wheel there.
 The worker ([`worker.mjs`](https://github.com/xinp-hub/pydiggs/blob/master/examples/browser-worker/worker.mjs))
 does the slow part once, when the page opens:
 
-1. imports Pyodide 314.0.7's loader, checked against a Subresource Integrity hash;
+1. imports Pyodide 314.0.8's loader, checked against a Subresource Integrity hash;
 2. `loadPackage(["lxml", "micropip"])`: Pyodide's own lxml 6.1.3 build;
 3. `micropip.install("pydiggs==…", deps=False)`: the pure pydiggs wheel, without `rich`
    or any extra, which the browser does not need;
@@ -107,13 +107,13 @@ So the CDN (and PyPI) stay in your trust base. Compute the hash from the file yo
 reference:
 
 ```bash
-curl -sSf https://cdn.jsdelivr.net/pyodide/v314.0.7/full/pyodide.mjs \
+curl -sSf https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs \
   | openssl dgst -sha384 -binary | openssl base64 -A
 ```
 
-**Self-hosted.** Download `pyodide-314.0.7.tar.bz2` (or the smaller
-`pyodide-core-314.0.7.tar.bz2` plus the `lxml` and `micropip` wheels named in its
-`pyodide-lock.json`) from the [Pyodide release](https://github.com/pyodide/pyodide/releases/tag/314.0.7),
+**Self-hosted.** Download `pyodide-314.0.8.tar.bz2` (or the smaller
+`pyodide-core-314.0.8.tar.bz2` plus the `lxml` and `micropip` wheels named in its
+`pyodide-lock.json`) from the [Pyodide release](https://github.com/pyodide/pyodide/releases/tag/314.0.8),
 serve it from your own origin, and set
 `PYODIDE_BASE = new URL("./pyodide/", import.meta.url).href`. The integrity hash stays
 valid (the file is the same) and every file now comes from servers you control. Serve
@@ -158,7 +158,7 @@ header with `frame-ancestors 'none'` added (a `<meta>` policy cannot carry it).
 
 ## Versions and what CI checks
 
-The tested Pyodide is pinned exactly: npm `pyodide@314.0.7` in `tests/pyodide`
+The tested Pyodide is pinned exactly: npm `pyodide@314.0.8` in `tests/pyodide`
 (CPython 3.14.2, lxml 6.1.3). On every change, CI builds the wheel, installs it into
 that Pyodide under Node with `deps=False`, and checks that:
 

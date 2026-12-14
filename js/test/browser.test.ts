@@ -30,7 +30,7 @@ function start(options: object = {}): { worker: FakeWorker; client: PydiggsBrows
   return { worker, client };
 }
 
-const VERSIONS = { pyodide: "314.0.7", pydiggs: "1.7.0", lxml: "6.1.3" };
+const VERSIONS = { pyodide: "314.0.8", pydiggs: "1.7.0", lxml: "6.1.3" };
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 test("the worker is configured first, and ready resolves with its versions", async () => {

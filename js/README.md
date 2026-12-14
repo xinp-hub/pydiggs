@@ -529,7 +529,7 @@ keep every request on your own origin, let the package's command assemble the fi
 build time and serve the folder:
 
 ```bash
-npm install -D pyodide@314.0.7
+npm install -D pyodide@314.0.8
 npx pydiggs-client vendor public/pydiggs
 ```
 
@@ -657,7 +657,7 @@ in the [browser guide](https://xinp-hub.github.io/pydiggs/browser/#content-secur
 Python to install, and the same answers as the browser and as CPython.
 
 ```bash
-npm install @pydiggs/client pyodide@314.0.7
+npm install @pydiggs/client pyodide@314.0.8
 ```
 
 ```ts

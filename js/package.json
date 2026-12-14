@@ -79,7 +79,7 @@
     "prepublishOnly": "npm run check"
   },
   "peerDependencies": {
-    "pyodide": "314.0.7"
+    "pyodide": "314.0.8"
   },
   "peerDependenciesMeta": {
     "pyodide": {
