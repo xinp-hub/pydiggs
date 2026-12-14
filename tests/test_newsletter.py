@@ -197,6 +197,23 @@ def test_a_subject_too_long_for_an_inbox_or_without_a_lead_is_the_plain_one(
     assert len(draft.subject("1.6.0", NOTES)) <= draft.SUBJECT_LIMIT
 
 
+def test_a_first_entry_without_a_lead_keeps_the_plain_subject(draft: ModuleType) -> None:
+    notes = "### Added\n\n- `x` (preview): no lead.\n\n### Changed\n\n- **A later change.** y\n"
+    email = draft.build_email("1.6.0", notes)
+    assert email["subject"] == "pyDIGGS 1.6.0 released"
+    # The lead the subject does not name is in the preview instead.
+    assert email["body"].startswith(
+        "pyDIGGS 1.6.0 is on PyPI. Also in this release: a later change."
+    )
+
+
+def test_a_lead_too_long_for_the_subject_goes_in_the_preview(draft: ModuleType) -> None:
+    lead = "Word " + "word " * 25
+    assert draft.opening("1.6.0", f"- **{lead}.** Detail.") == (
+        f"pyDIGGS 1.6.0 is on PyPI. Also in this release: {draft.plain(lead.lower())}."
+    )
+
+
 def test_the_preview_line_adds_the_other_changes_without_markdown(draft: ModuleType) -> None:
     first = draft.build_email("1.6.0", NOTES)["body"].split("\n\n", 1)[0]
     assert first == (

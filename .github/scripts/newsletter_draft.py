@@ -121,12 +121,19 @@ def plain(text: str) -> str:
     and the final full stop is dropped.
     """
     text = _TEXT_LINK.sub(r"\1", text).replace("`", "")
-    return " ".join(text.split()).removesuffix(".")
+    return " ".join(text.split()).removesuffix(".").rstrip()
 
 
 def leads(notes: str) -> list[str]:
     """Return the bold lead of each entry in ``notes``, as plain text, in order."""
     return [plain(match["lead"]) for match in _LEAD.finditer(notes)]
+
+
+def first_lead(notes: str) -> str | None:
+    """Return the bold lead of the first entry in ``notes``; None when it has none."""
+    entry = re.search(r"^- ", notes, re.MULTILINE)
+    lead = None if entry is None else _LEAD.match(notes, entry.start())
+    return None if lead is None else plain(lead["lead"])
 
 
 def legacy_subject(version: str) -> str:
@@ -135,10 +142,14 @@ def legacy_subject(version: str) -> str:
 
 
 def subject(version: str, notes: str) -> str:
-    """Return the subject announcing ``version``: its first change, when it fits."""
-    found = leads(notes)
-    if found:
-        named = f"pyDIGGS {version}: {found[0]}"
+    """Return the subject announcing ``version``: its first entry's lead, when it fits.
+
+    The plain subject when the first entry has no lead: another entry's lead would name
+    something other than what the release leads with.
+    """
+    lead = first_lead(notes)
+    if lead is not None:
+        named = f"pyDIGGS {version}: {lead}"
         if len(named) <= SUBJECT_LIMIT:
             return named
     return legacy_subject(version)
@@ -147,10 +158,13 @@ def subject(version: str, notes: str) -> str:
 def opening(version: str, notes: str) -> str:
     """Return the first sentence, which inboxes show as the preview after the subject.
 
-    It adds to the subject rather than repeating it: the other changes, when there are
-    any. Plain text only, so no Markdown shows up in the preview.
+    It adds to the subject rather than repeating it: every lead the subject does not
+    name. Plain text only, so no Markdown shows up in the preview.
     """
-    others = [_mid_sentence(lead) for lead in leads(notes)[1:]]
+    found = leads(notes)
+    if subject(version, notes) != legacy_subject(version):
+        found = found[1:]
+    others = [_mid_sentence(lead) for lead in found]
     sentence = f"pyDIGGS {version} is on PyPI."
     if others:
         sentence += f" Also in this release: {'; '.join(others)}."
