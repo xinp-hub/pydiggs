@@ -10,11 +10,19 @@
 //                                             report also lists the pyDIGGS operations
 //                                             capabilities-coverage.json plans for the
 //                                             client but it does not offer yet.
+//   node scripts/follow-pydiggs.mjs --release also prepare the client release that
+//                                             follows the new pin: the next version in
+//                                             package.json and package-lock.json, a dated
+//                                             CHANGELOG.md section, and the wheel name in
+//                                             README.md. Nothing more when the pin did
+//                                             not move. --date YYYY-MM-DD sets the date
+//                                             of the section (default: today, UTC).
 //
 // The sha256 comes from PyPI's JSON API for that exact release. The wheel URL must be on
-// files.pythonhosted.org and name a pure wheel, or nothing is written. Releasing the
-// client afterwards (a version bump, a changelog entry, the signed tag) stays a human
-// step, as for every release.
+// files.pythonhosted.org and name a pure wheel, or nothing is written. --release writes
+// only what follows from the two version numbers; what the pyDIGGS release changes for
+// users of the client is for a person to add to the changelog section, and merging the
+// release and the signed tag stay human steps, as for every release.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -22,12 +30,27 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
+import {
+  nextClientVersion,
+  withChangelogSection,
+  withLockVersion,
+  withPackageVersion,
+  withWheelName,
+} from "./follow-release.mjs";
+
 const JS_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WORKER = join(JS_ROOT, "..", "examples", "browser-worker", "worker.mjs");
 const PIN = join(JS_ROOT, "pydiggs-wheel.json");
 const COVERAGE = join(JS_ROOT, "capabilities-coverage.json");
 
-const { values: args } = parseArgs({ options: { check: { type: "boolean", default: false } } });
+const { values: args } = parseArgs({
+  options: {
+    check: { type: "boolean", default: false },
+    release: { type: "boolean", default: false },
+    date: { type: "string" },
+  },
+});
+if (args.check && args.release) throw new Error("--check and --release do not go together");
 
 const workerVersion = /^const PYDIGGS_VERSION = "([0-9A-Za-z.+-]+)";/m.exec(readFileSync(WORKER, "utf8"))?.[1];
 if (!workerVersion) throw new Error(`${WORKER}: cannot find const PYDIGGS_VERSION`);
@@ -83,3 +106,31 @@ if (pinned && pinned.version === wheel.version && pinned.sha256 === wheel.sha256
   console.log(`pinned pydiggs ${wheel.version}: ${wheel.sha256}`);
 }
 execFileSync(process.execPath, [join(JS_ROOT, "scripts", "generate.mjs")], { stdio: "inherit" });
+
+if (args.release) {
+  const previous = pinned?.version;
+  if (!previous || previous === wheel.version) {
+    console.log(`the pin did not move (pydiggs ${wheel.version}): no client release to prepare`);
+  } else {
+    const edit = (name, change) => {
+      const path = join(JS_ROOT, name);
+      writeFileSync(path, change(readFileSync(path, "utf8")));
+    };
+    const client = JSON.parse(readFileSync(join(JS_ROOT, "package.json"), "utf8")).version;
+    const next = nextClientVersion(client, previous, wheel.version);
+    const date = args.date ?? new Date().toISOString().slice(0, 10);
+    edit("package.json", (text) => withPackageVersion(text, client, next));
+    edit("package-lock.json", (text) => withLockVersion(text, client, next));
+    edit("CHANGELOG.md", (text) =>
+      withChangelogSection(text, {
+        client: next,
+        previousClient: client,
+        pydiggs: wheel.version,
+        previousPydiggs: previous,
+        date,
+      }),
+    );
+    edit("README.md", (text) => withWheelName(text, previous, wheel.version));
+    console.log(`prepared @pydiggs/client ${next}, running pydiggs ${wheel.version} (${client} ran ${previous})`);
+  }
+}

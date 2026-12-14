@@ -50,7 +50,9 @@ git commit --amend --signoff --no-edit    # the last commit
 git rebase --signoff master               # every commit on your branch
 ```
 
-then force-push your branch. Merge commits and Dependabot's commits are exempt.
+then force-push your branch. Merge commits and Dependabot's commits are exempt, and so is
+the one commit a workflow of this repository writes (`github-actions[bot]`: the npm
+client's release that follows a pyDIGGS release, which a maintainer reviews and merges).
 
 A sign-off is not a cryptographic signature. `master` also requires commits that GitHub
 shows as **Verified** (`git commit -S`, capital S); the

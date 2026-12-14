@@ -124,6 +124,17 @@ def test_dependabot_commits_are_exempt(dco: ModuleType) -> None:
     assert dco.missing([commit]) == []
 
 
+def test_the_workflow_commit_that_follows_pydiggs_is_exempt(dco: ModuleType) -> None:
+    # js-follow-pydiggs.yml commits through GitHub's API as github-actions[bot].
+    actions = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
+    commit = _commit(dco, "release(js): @pydiggs/client 0.19.0\n", author=actions, committer=GITHUB)
+    assert not dco.is_signed_off(commit)
+    assert dco.is_exempt(commit)
+    # The name with someone's own address is not the bot.
+    forged = ("github-actions[bot]", "alice@example.org")
+    assert not dco.is_exempt(_commit(dco, "chore: x\n", author=forged))
+
+
 def test_every_listed_bot_is_exempt_with_its_github_address(dco: ModuleType) -> None:
     assert "dependabot[bot]" in dco.EXEMPT_BOTS
     for login in dco.EXEMPT_BOTS:
