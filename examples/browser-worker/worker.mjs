@@ -13,10 +13,10 @@
 // --- Pinned versions. A pydiggs release bumps PYDIGGS_VERSION (a test holds it to
 // pydiggs.__version__); a Pyodide bump changes PYODIDE_VERSION and PYODIDE_SRI together
 // with tests/pyodide. ----------------------------------------------------------------
-const PYODIDE_VERSION = "314.0.7";
-// sha384 of https://cdn.jsdelivr.net/pyodide/v314.0.7/full/pyodide.mjs, byte-identical to
-// pyodide.mjs in npm pyodide@314.0.7.
-const PYODIDE_SRI = "sha384-Lp79fMwxa4n2BLtugpUAoQMlbxIdg8iCUiP1r3h7nJLkQjwlXT1JzZTeHVL+f4Dg";
+const PYODIDE_VERSION = "314.0.8";
+// sha384 of https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs, byte-identical to
+// pyodide.mjs in npm pyodide@314.0.8.
+const PYODIDE_SRI = "sha384-VR+eYp8LZKGhhQ7Nql3TONJIMizM0VRxz87k6V7IyuQHElicjy7ULmkOuB2LFR3b";
 // The CDN, or a self-hosted copy of the Pyodide "full" distribution, for example
 // new URL("./pyodide/", import.meta.url).href. The SRI check above applies either way.
 const PYODIDE_BASE = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;

@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the first line (what an inbox shows as the preview) lists the other changes, every
   link says where it goes, and each email says why it was sent. See
   [Stay updated](docs/stay-updated.md).
+- **The browser set-up runs on Pyodide 314.0.8** (was 314.0.7). The example worker, the
+  [browser page](docs/browser.md) and the tests pin 314.0.8 and its loader's Subresource
+  Integrity hash. Pyodide 314.0.8 ships the same Python (3.14.2) and lxml (6.1.3), and
+  reports are byte-identical to CPython's as before. If you copied the worker, change
+  its version and hash together.
 
 ## [1.24.0] - 2026-12-13
 

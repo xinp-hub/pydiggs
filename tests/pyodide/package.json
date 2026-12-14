@@ -10,6 +10,6 @@
     "smoke": "node smoke.mjs"
   },
   "dependencies": {
-    "pyodide": "314.0.7"
+    "pyodide": "314.0.8"
   }
 }

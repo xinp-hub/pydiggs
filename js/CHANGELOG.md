@@ -8,6 +8,15 @@ matching pyDIGGS version number.
 
 ## [Unreleased]
 
+### Changed
+
+- Runs on Pyodide 314.0.8 (was 314.0.7): the optional peer dependency is now
+  `pyodide@314.0.8`, and the worker checks the loader against that release's
+  Subresource Integrity hash. If you install `pyodide` yourself or host its files, move
+  to 314.0.8 with this version: `npm install pyodide@314.0.8`, and vendor again if you
+  self-host. Pyodide 314.0.8 ships the same Python (3.14.2) and the same lxml (6.1.3),
+  and every method answers as before.
+
 ## [0.19.0] - 2026-12-14
 
 ### Changed
