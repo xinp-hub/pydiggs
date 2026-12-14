@@ -169,6 +169,103 @@ def test_email_has_no_relative_links(draft: ModuleType) -> None:
     assert "](docs/" not in body
 
 
+NOTES = """\
+### Added
+
+- **The `results` frame says where a
+  test was made.** Detail.
+- **A [guide](docs/agents.md) for agents.** Detail.
+- **AGS4 files read faster.** Detail.
+
+### Fixed
+
+- A fix without a lead.
+"""
+
+
+def test_the_subject_names_the_first_change_as_plain_text(draft: ModuleType) -> None:
+    email = draft.build_email("1.6.0", NOTES)
+    assert email["subject"] == "pyDIGGS 1.6.0: The results frame says where a test was made"
+
+
+def test_a_subject_too_long_for_an_inbox_or_without_a_lead_is_the_plain_one(
+    draft: ModuleType,
+) -> None:
+    long = f"- **{'word ' * 30}.** Detail."
+    assert draft.subject("1.6.0", long) == "pyDIGGS 1.6.0 released"
+    assert draft.subject("1.6.0", "### Added\n- Read API.") == "pyDIGGS 1.6.0 released"
+    assert len(draft.subject("1.6.0", NOTES)) <= draft.SUBJECT_LIMIT
+
+
+def test_a_first_entry_without_a_lead_keeps_the_plain_subject(draft: ModuleType) -> None:
+    notes = "### Added\n\n- `x` (preview): no lead.\n\n### Changed\n\n- **A later change.** y\n"
+    email = draft.build_email("1.6.0", notes)
+    assert email["subject"] == "pyDIGGS 1.6.0 released"
+    # The lead the subject does not name is in the preview instead.
+    assert email["body"].startswith(
+        "pyDIGGS 1.6.0 is on PyPI. Also in this release: a later change."
+    )
+
+
+def test_a_lead_too_long_for_the_subject_goes_in_the_preview(draft: ModuleType) -> None:
+    lead = "Word " + "word " * 25
+    assert draft.opening("1.6.0", f"- **{lead}.** Detail.") == (
+        f"pyDIGGS 1.6.0 is on PyPI. Also in this release: {draft.plain(lead.lower())}."
+    )
+
+
+def test_the_preview_line_adds_the_other_changes_without_markdown(draft: ModuleType) -> None:
+    first = draft.build_email("1.6.0", NOTES)["body"].split("\n\n", 1)[0]
+    assert first == (
+        "pyDIGGS 1.6.0 is on PyPI. Also in this release: "
+        "a guide for agents; AGS4 files read faster."
+    )
+    assert draft.opening("1.6.0", "### Added\n- Read API.") == "pyDIGGS 1.6.0 is on PyPI."
+
+
+def test_the_body_reads_as_news_not_a_changelog(draft: ModuleType) -> None:
+    body = draft.build_email("1.6.0", NOTES)["body"]
+    assert "```\npip install --upgrade pydiggs==1.6.0\n```" in body
+    assert "## What changed in 1.6.0" in body
+    assert "### New\n" in body
+    assert "### Added" not in body
+    assert "### Fixed\n" in body
+    assert "[guide](https://xinp-hub.github.io/pydiggs/agents/)" in body
+
+
+def test_the_footer_links_say_where_they_go_and_why_the_email_came(draft: ModuleType) -> None:
+    footer = draft.build_email("1.6.0", NOTES)["body"].rsplit("---\n", 1)[1]
+    assert (
+        "[Release notes for pyDIGGS 1.6.0 on GitHub]"
+        "(https://github.com/xinp-hub/pydiggs/releases/tag/v1.6.0)"
+    ) in footer
+    assert "[pyDIGGS documentation](https://xinp-hub.github.io/pydiggs/)" in footer
+    assert (
+        "[Ask a question or report a problem](https://github.com/xinp-hub/pydiggs/issues)"
+    ) in footer
+    # No URL stands as its own link text.
+    assert ": https://" not in footer
+    assert "because you signed up for pyDIGGS release emails" in footer
+    assert "unsubscribe" in footer
+
+
+@pytest.mark.parametrize(
+    "earlier", ["pyDIGGS 1.6.0 released", "pyDIGGS 1.6.0: The results frame says where"]
+)
+def test_a_rerun_finds_the_announcement_under_either_subject(
+    draft: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, earlier: str
+) -> None:
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text(
+        "## [1.6.0] - 2027-01-01\n\n### Added\n\n- **The results frame says where.** x\n",
+        encoding="utf-8",
+    )
+    page = {"results": [{"subject": earlier}], "next": None}
+    sent = _buttondown(monkeypatch, draft, [], [page])
+    assert draft.main(["v1.6.0", "--send-after", "12", "--changelog", str(changelog)]) == 0
+    assert sent == []
+
+
 def test_patch_and_pre_releases_are_skipped(
     draft: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

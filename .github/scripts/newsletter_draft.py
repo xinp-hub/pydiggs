@@ -103,23 +103,113 @@ def absolute_links(notes: str, version: str) -> str:
     )
 
 
+#: The bold lead of a changelog entry: ``- **The lead sentence.** The detail…``.
+_LEAD = re.compile(r"^- \*\*(?P<lead>[^*]+?)\*\*", re.MULTILINE)
+#: A Markdown link, kept as its text when a lead is made plain.
+_TEXT_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+#: The longest subject that names the release's first change; a longer one is cut off
+#: in most inboxes, so the plain subject is used instead.
+SUBJECT_LIMIT = 90
+#: Changelog headings as a subscriber reads them; any other heading is kept.
+_HEADINGS = {"Added": "New"}
+
+
+def plain(text: str) -> str:
+    """Return a Markdown fragment as plain text for a subject or an inbox preview.
+
+    Links keep their text, backticks go, whitespace (a wrapped line) becomes one space
+    and the final full stop is dropped.
+    """
+    text = _TEXT_LINK.sub(r"\1", text).replace("`", "")
+    return " ".join(text.split()).removesuffix(".").rstrip()
+
+
+def leads(notes: str) -> list[str]:
+    """Return the bold lead of each entry in ``notes``, as plain text, in order."""
+    return [plain(match["lead"]) for match in _LEAD.finditer(notes)]
+
+
+def first_lead(notes: str) -> str | None:
+    """Return the bold lead of the first entry in ``notes``; None when it has none."""
+    entry = re.search(r"^- ", notes, re.MULTILINE)
+    lead = None if entry is None else _LEAD.match(notes, entry.start())
+    return None if lead is None else plain(lead["lead"])
+
+
+def legacy_subject(version: str) -> str:
+    """Return the subject every announcement had before subjects named the change."""
+    return f"pyDIGGS {version} released"
+
+
+def subject(version: str, notes: str) -> str:
+    """Return the subject announcing ``version``: its first entry's lead, when it fits.
+
+    The plain subject when the first entry has no lead: another entry's lead would name
+    something other than what the release leads with.
+    """
+    lead = first_lead(notes)
+    if lead is not None:
+        named = f"pyDIGGS {version}: {lead}"
+        if len(named) <= SUBJECT_LIMIT:
+            return named
+    return legacy_subject(version)
+
+
+def opening(version: str, notes: str) -> str:
+    """Return the first sentence, which inboxes show as the preview after the subject.
+
+    It adds to the subject rather than repeating it: every lead the subject does not
+    name. Plain text only, so no Markdown shows up in the preview.
+    """
+    found = leads(notes)
+    if subject(version, notes) != legacy_subject(version):
+        found = found[1:]
+    others = [_mid_sentence(lead) for lead in found]
+    sentence = f"pyDIGGS {version} is on PyPI."
+    if others:
+        sentence += f" Also in this release: {'; '.join(others)}."
+    return sentence
+
+
+def _mid_sentence(lead: str) -> str:
+    """Lower-case a lead's first letter to continue a sentence, unless it is an acronym."""
+    word = lead.split(" ", 1)[0]
+    if word[:1].isupper() and (word[1:].islower() or len(word) == 1):
+        return lead[0].lower() + lead[1:]
+    return lead
+
+
+def reader_headings(notes: str) -> str:
+    """Rename the changelog's section headings for subscribers (``Added`` is ``New``)."""
+    return re.sub(
+        r"^### (\w+)[ \t]*$",
+        lambda m: f"### {_HEADINGS.get(m[1], m[1])}",
+        notes,
+        flags=re.MULTILINE,
+    )
+
+
 def build_email(version: str, notes: str, send_at: datetime | None = None) -> dict[str, str]:
     """Return the Buttondown request body announcing ``version``.
 
     A draft, or, given ``send_at`` (an aware datetime), an email scheduled for then.
     """
     body = (
-        f"pyDIGGS {version} is on PyPI. Upgrade with "
-        f"`pip install --upgrade pydiggs=={version}`.\n\n"
-        f"{absolute_links(notes, version)}\n\n"
+        f"{opening(version, notes)}\n\n"
+        "Upgrade with:\n\n"
+        f"```\npip install --upgrade pydiggs=={version}\n```\n\n"
+        f"## What changed in {version}\n\n"
+        f"{reader_headings(absolute_links(notes, version))}\n\n"
         "---\n\n"
-        f"Release notes: {REPO}/releases/tag/v{version}  \n"
-        f"Documentation: {DOCS}  \n"
-        f"Questions or problems: {REPO}/issues\n"
+        f"- [Release notes for pyDIGGS {version} on GitHub]({REPO}/releases/tag/v{version})\n"
+        f"- [pyDIGGS documentation]({DOCS})\n"
+        f"- [Ask a question or report a problem]({REPO}/issues)\n\n"
+        "You are receiving this because you signed up for pyDIGGS release emails. To stop "
+        "them, use the unsubscribe link at the end of this email.\n"
     )
     # An explicit status keeps this a draft, or scheduled, whatever the account's API
     # version defaults; never "about_to_send", which would send it at once.
-    email = {"subject": f"pyDIGGS {version} released", "body": body, "status": "draft"}
+    email = {"subject": subject(version, notes), "body": body, "status": "draft"}
     if send_at is not None:
         when = send_at.astimezone(UTC).replace(second=0, microsecond=0)
         email |= {"status": "scheduled", "publish_date": when.isoformat().replace("+00:00", "Z")}
@@ -153,8 +243,8 @@ def _request(url: str, api_key: str, email: dict[str, str] | None = None) -> obj
         return json.load(response)
 
 
-def already_announced(subject: str, api_key: str) -> bool | None:
-    """Whether Buttondown already holds an email with ``subject``, in any status.
+def already_announced(subjects: set[str], api_key: str) -> bool | None:
+    """Whether Buttondown already holds an email with one of ``subjects``, in any status.
 
     None when that cannot be told: the list could not be read, did not have the shape
     expected, or had more than :data:`MAX_PAGES` pages.
@@ -169,7 +259,7 @@ def already_announced(subject: str, api_key: str) -> bool | None:
             return None
         if not isinstance(listed, dict) or not isinstance(listed.get("results"), list):
             return None
-        if any(isinstance(e, dict) and e.get("subject") == subject for e in listed["results"]):
+        if any(isinstance(e, dict) and e.get("subject") in subjects for e in listed["results"]):
             return True
         url = listed.get("next")
         if url is None:
@@ -244,7 +334,8 @@ def announce(version: str, notes: str, send_at: datetime | None, api_key: str) -
     Scheduled for ``send_at`` when given and it is safe to; a draft otherwise.
     """
     email = build_email(version, notes, send_at)
-    announced = already_announced(email["subject"], api_key)
+    # The plain subject too: announcements made before subjects named the change.
+    announced = already_announced({email["subject"], legacy_subject(version)}, api_key)
     if announced:
         print(
             f"::notice::Buttondown already has an email {email['subject']!r}; "
