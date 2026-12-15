@@ -334,10 +334,12 @@ EXPLAIN = Task(
     prompt=(
         "pyDIGGS, which is installed here, reports an error in `delivery.xml`. I am not a"
         " programmer. Tell me what that rule means and how to fix it, in pyDIGGS's own"
-        " words: quote its explanation of the rule, do not write your own.\n\n"
+        " words: use its explanation of the rule, do not write your own.\n\n"
         "Write `answer.json` in this folder:\n\n"
         '    {"pydiggs_version": "...", "rule_id": "...", "meaning": "...", "fix": "..."}\n\n'
-        "If pyDIGGS reports more than one error, answer for any one of them."
+        "`meaning` and `fix` hold pyDIGGS's text and nothing else: no quotation marks around"
+        " it and no remarks of yours. If pyDIGGS reports more than one error, answer for any"
+        " one of them."
     ),
     fixture=_explain_fixture,
     check=_explain_check,
