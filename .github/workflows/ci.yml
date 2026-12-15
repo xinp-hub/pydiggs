@@ -106,6 +106,12 @@ jobs:
 
   # Cross-OS failures are almost always paths, line endings or encodings: one job per OS
   # at a single Python catches them. The fast suite here; Linux runs the full one.
+  #
+  # macOS runs on GitHub's Intel runner: its arm64 ones ran short of capacity, and the job
+  # was cancelled four times in one day without starting. cryptography, which only the mcp
+  # extra needs, has had no wheel for Intel Macs since 49.0, so that job leaves out the
+  # extra and names the tests that import it; Linux and Windows run them. A new test that
+  # needs mcp fails there until it is added to the list.
   test-os:
     name: test (${{ matrix.os }}, 3.13)
     runs-on: ${{ matrix.os }}
@@ -113,7 +119,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        include:
+          - os: windows-latest
+            extras: --all-extras
+            skip: ""
+          - os: macos-26-intel
+            extras: --all-extras --no-extra mcp
+            skip: >-
+              --ignore=tests/test_mcp_server.py
+              --deselect "tests/test_docs.py::test_markdown_examples_run[docs/mcp.md]"
+              --deselect tests/test_serve_cli.py::test_mcp_gets_its_options
+              --deselect tests/test_serve_cli.py::test_the_stub_entry_points_have_the_frozen_signatures
+              --deselect tests/test_tutorials.py::test_gate_passes
+              --deselect tests/test_tutorials.py::test_every_cli_subcommand_and_public_name_is_covered
+              --deselect tests/test_tutorials.py::test_pydiggs_discovers_options_endpoints_methods_tools_and_entry_points
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -122,9 +141,9 @@ jobs:
         with:
           enable-cache: true
           python-version: "3.13"
-      - run: uv sync --all-groups --all-extras
+      - run: uv sync --all-groups ${{ matrix.extras }}
       - name: pytest (fast suite)
-        run: uv run pytest -q -m "not slow and not scaling" -p no:randomly --durations=25
+        run: uv run pytest -q -m "not slow and not scaling" -p no:randomly --durations=25 ${{ matrix.skip }}
 
   # The extras are optional: the core must import and validate without any of them,
   # and must not pull in rich, multiprocessing or an adapter on import.
