@@ -63,9 +63,12 @@ def test_cli_schema_check_failure():
         (["my site.xml"], "pydiggs validate FILE"),  # would need quoting
         (["a\x1b[31m\u202e.xml"], "pydiggs validate FILE"),  # never sent to a terminal again
         (["$(id).xml"], "pydiggs validate FILE"),
+        (["data\\delivery.xml"], "pydiggs validate FILE"),  # a POSIX shell drops the backslash
     ],
 )
-def test_cli_file_without_a_command_says_what_to_type(arguments, command, capsys):
+def test_cli_file_without_a_command_says_what_to_type(arguments, command, capsys, monkeypatch):
+    # Python 3.14 colours argparse's text when FORCE_COLOR is set, as it is in CI.
+    monkeypatch.delenv("FORCE_COLOR", raising=False)
     with pytest.raises(SystemExit) as exc:
         main(arguments)
     assert exc.value.code == 2
@@ -80,7 +83,17 @@ def test_cli_file_without_a_command_says_what_to_type(arguments, command, capsys
 
 @pytest.mark.parametrize(
     "arguments",
-    [["validate_everything", "x.xml"], ["rules"], ["--no-output_log"], ["schema_check"], ["\0"]],
+    [
+        ["validate_everything", "x.xml"],
+        ["rules"],
+        ["--no-output_log"],
+        ["schema_check"],
+        ["--schema_path=custom.xml", "schema_check"],
+        ["--no-output_log", "delivery.xml"],
+        ["\0"],
+        [""],
+        [],
+    ],
 )
 def test_cli_other_mistakes_get_no_hint(arguments, capsys):
     # tests/test_legacy_goldens.py records this output: it does not change.

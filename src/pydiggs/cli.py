@@ -81,12 +81,15 @@ _SUBCOMMANDS = {
 
 #: File name endings that show a file was given where a command belongs.
 _FILE_SUFFIXES = frozenset({".xml", ".diggs", ".gml", ".ags"})
-#: A name that can be repeated in a command as it is: no space, quote or control character.
-_PLAIN_NAME = re.compile(r"[\w.:/\\][\w.:/\\-]*")
+#: A name that can be repeated in a command as it is, in any shell: no space, quote or
+#: control character, and no backslash, which a POSIX shell drops.
+_PLAIN_NAME = re.compile(r"[\w.:/-]+")
 
 
 def _file_hint(first: str) -> str | None:
     """What to type instead of ``pydiggs FILE``; None when ``first`` is not a file or folder."""
+    if not first or first.startswith("-"):  # an option, such as --schema_path=custom.xml
+        return None
     path = Path(first)
     suffix = path.suffix.lower()
     if suffix not in _FILE_SUFFIXES:
