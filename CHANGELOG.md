@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Integrity hash. Pyodide 314.0.8 ships the same Python (3.14.2) and lxml (6.1.3), and
   reports are byte-identical to CPython's as before. If you copied the worker, change
   its version and hash together.
+- **`pydiggs delivery.xml` says what to type.** A file name with no command is still an
+  error (exit status 2), and the message now ends with the command that checks the file,
+  `pydiggs validate delivery.xml` (for an AGS4 file, `pydiggs ags4 check`), and the list
+  of commands. Before, it named only the four older `*_check` commands.
 
 ### Fixed
 

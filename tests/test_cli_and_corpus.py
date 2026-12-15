@@ -51,6 +51,58 @@ def test_cli_schema_check_failure():
     assert code == 1
 
 
+@pytest.mark.parametrize(
+    ("arguments", "command"),
+    [
+        (["delivery.xml"], "pydiggs validate delivery.xml"),
+        (["data/My-Site_1.DIGGS"], "pydiggs validate data/My-Site_1.DIGGS"),
+        (["delivery.xml", "--no-output_log"], "pydiggs validate delivery.xml"),
+        (["delivery.xml", "--help"], "pydiggs validate delivery.xml"),
+        (["site.ags"], "pydiggs ags4 check site.ags"),
+        (["tests"], "pydiggs validate tests"),  # a folder that is there
+        (["my site.xml"], "pydiggs validate FILE"),  # would need quoting
+        (["a\x1b[31m\u202e.xml"], "pydiggs validate FILE"),  # never sent to a terminal again
+        (["$(id).xml"], "pydiggs validate FILE"),
+        (["data\\delivery.xml"], "pydiggs validate FILE"),  # a POSIX shell drops the backslash
+    ],
+)
+def test_cli_file_without_a_command_says_what_to_type(arguments, command, capsys, monkeypatch):
+    # Python 3.14 colours argparse's text when FORCE_COLOR is set, as it is in CI.
+    monkeypatch.delenv("FORCE_COLOR", raising=False)
+    with pytest.raises(SystemExit) as exc:
+        main(arguments)
+    assert exc.value.code == 2
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err.startswith("usage:")
+    error, hint = err.split("\n\n", 1)
+    assert "invalid choice" in error
+    assert hint.splitlines()[0].endswith(f": {command}")
+    assert "validate, serve, ags4, convert, diff" in hint
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["validate_everything", "x.xml"],
+        ["rules"],
+        ["--no-output_log"],
+        ["schema_check"],
+        ["--schema_path=custom.xml", "schema_check"],
+        ["--no-output_log", "delivery.xml"],
+        ["\0"],
+        [""],
+        [],
+    ],
+)
+def test_cli_other_mistakes_get_no_hint(arguments, capsys):
+    # tests/test_legacy_goldens.py records this output: it does not change.
+    with pytest.raises(SystemExit) as exc:
+        main(arguments)
+    assert exc.value.code == 2
+    assert "pydiggs validate" not in capsys.readouterr().err
+
+
 def test_cli_dictionary_and_schematron():
     assert (
         main(
