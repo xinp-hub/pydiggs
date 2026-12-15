@@ -150,24 +150,34 @@ const slowDoc = (() => {
   parts.push("</Diggs>\n");
   return Buffer.from(parts.join(""));
 })();
-const timed = new PydiggsNode({
+const timedOptions = {
   workerUrl: new URL("../../js/src/node-worker.ts", import.meta.url),
   pyodideModule: join(here, "node_modules", "pyodide", "pyodide.mjs"),
   pydiggsWheelPath: resolve(args.wheel),
   packageCacheDir: cache,
   timeoutMs: 1000,
-});
+};
+const sample = () => readFileSync(join(here, "fixtures", FIXTURES[0]));
+// The read stops some 30 ms after it is asked to, but a CI machine that stalled once took
+// longer than the default grace period of 2 s, and the thread was replaced. A long grace
+// period takes the machine's speed out of it and hides nothing: a read that is not
+// interrupted runs to its end and answers, and then there is no "timeout" to catch.
+const patient = new PydiggsNode({ ...timedOptions, interruptGraceMs: 120_000 });
 try {
-  await timed.ready;
-  assert.equal(timed.interruptible, true);
-  const sample = () => readFileSync(join(here, "fixtures", FIXTURES[0]));
-  const slowRead = timed.read(slowDoc, { name: "slow.xml" });
-  const afterRead = timed.validate(sample(), { name: FIXTURES[0] });
-  await assert.rejects(slowRead, (error) => error.code === "timeout");
-  assert.equal(timed.restarts, 0, "an interrupted read keeps its worker thread");
+  await patient.ready;
+  assert.equal(patient.interruptible, true);
+  const slowRead = patient.read(slowDoc, { name: "slow.xml" });
+  const afterRead = patient.validate(sample(), { name: FIXTURES[0] });
+  await assert.rejects(slowRead, (error) => error.code === "timeout", "the read was not interrupted");
+  assert.equal(patient.restarts, 0, "an interrupted read keeps its worker thread");
   assert.deepEqual(await afterRead, JSON.parse(goldens[FIXTURES[0]]));
   console.log(`ok  a read past timeoutMs was interrupted; the same thread answered the next document (${elapsed()})`);
-
+} finally {
+  patient.terminate();
+}
+const timed = new PydiggsNode(timedOptions); // the default grace period
+try {
+  await timed.ready;
   const slow = timed.validate(slowDoc, { name: "slow.xml" });
   const after = timed.validate(sample(), { name: FIXTURES[0] });
   await assert.rejects(slow, (error) => error.code === "timeout");
