@@ -18,6 +18,7 @@ import type {
   RuntimeVersions,
   ServiceProblem,
 } from "./protocol.ts";
+import { INTERRUPT_BYTES } from "./protocol.ts";
 
 /** A Python function as Pyodide hands it to JavaScript. */
 export interface PyCallable {
@@ -209,6 +210,8 @@ interface Loaded {
   maxBytes: number;
   run: PyCallable;
   interrupt: Uint8Array | undefined;
+  /** The id of the last request the page asked to stop; none from an older client. */
+  stopped: Int32Array | undefined;
 }
 
 /**
@@ -344,8 +347,10 @@ async function load(init: InitMessage, options: WorkerCoreOptions): Promise<Load
   stage("warm-up");
   pyodide.runPython(PYTHON_SETUP);
   let interrupt: Uint8Array | undefined;
+  let stopped: Int32Array | undefined;
   if (init.interruptBuffer && pyodide.setInterruptBuffer) {
-    interrupt = new Uint8Array(init.interruptBuffer);
+    interrupt = new Uint8Array(init.interruptBuffer, 0, 1);
+    if (init.interruptBuffer.byteLength >= INTERRUPT_BYTES) stopped = new Int32Array(init.interruptBuffer, 4, 1);
     pyodide.setInterruptBuffer(interrupt);
   }
   const versions = JSON.parse(pyodide.globals.get("versions") as string) as Omit<RuntimeVersions, "pyodide">;
@@ -356,6 +361,7 @@ async function load(init: InitMessage, options: WorkerCoreOptions): Promise<Load
     maxBytes: Math.min(limit, ABSOLUTE_MAX_BYTES),
     run: pyodide.globals.get("run") as PyCallable,
     interrupt,
+    stopped,
   };
   options.post({ type: "ready", versions: { pyodide: pyodide.version, ...versions } });
   return loaded;
@@ -425,8 +431,16 @@ function answer(loaded: Loaded, request: RequestMessage): ReplyMessage {
   const newBytes = request.newData instanceof ArrayBuffer ? new Uint8Array(request.newData) : undefined;
   const newName = typeof request.newName === "string" && request.newName !== "" ? request.newName : "input.xml";
   const evidence = request.evidence instanceof ArrayBuffer ? new Uint8Array(request.evidence) : undefined;
-  // A stop meant for an earlier request that finished first must not stop this one.
+  // A stop meant for an earlier request that finished first must not stop this one, so the
+  // signal is cleared. One meant for this request may have come before it started: the id
+  // is read after the clearing, so a stop is either seen here or still to reach Python. Ids
+  // go up and requests are answered in order, so when a later request was stopped, this one
+  // had been given up before it.
   if (loaded.interrupt) Atomics.store(loaded.interrupt, 0, 0);
+  if (loaded.stopped && id <= Atomics.load(loaded.stopped, 0)) {
+    const problem: ServiceProblem = { code: "cancelled", detail: "The request was cancelled." };
+    return { id, type: "error", message: "The request was cancelled.", problem };
+  }
   const result = loaded.run(type, bytes, name, loaded.maxBytes, parameters, dictionary, newBytes, newName, evidence) as string;
   if (result.startsWith("D")) return { id, type: "result", document: JSON.parse(result.slice(1)) };
   const problem = JSON.parse(result.slice(1)) as ServiceProblem;
