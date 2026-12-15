@@ -171,3 +171,35 @@ def test_dev_notice_links_to_the_site_root_from_every_page():
     override = (ROOT / "overrides" / "main.html").read_text(encoding="utf-8")
     assert "{{ base_url.rstrip('/') }}/../" in override
     assert "'../' ~ base_url" not in override
+
+
+@pytest.mark.parametrize(
+    ("edit_url", "view_url"),
+    [
+        (
+            "https://github.com/o/r/edit/master/docs/credit.md",
+            "https://github.com/o/r/raw/master/docs/credit.md",
+        ),
+        (
+            "https://github.com/o/r/blob/master/docs/blobs/edit.md",
+            "https://github.com/o/r/raw/master/docs/blobs/edit.md",
+        ),
+    ],
+)
+def test_view_source_link_keeps_the_page_name(edit_url: str, view_url: str):
+    """Only the path segment changes: "credit.md" holds "edit" and must stay as it is."""
+    from types import SimpleNamespace
+
+    import jinja2
+
+    icons = jinja2.FunctionLoader(lambda name: "" if name.startswith(".icons/") else None)
+    files = jinja2.FileSystemLoader(ROOT / "overrides")
+    env = jinja2.Environment(loader=jinja2.ChoiceLoader([files, icons]), autoescape=True)
+    html = env.get_template("partials/actions.html").render(
+        page=SimpleNamespace(edit_url=edit_url),
+        features=["content.action.edit", "content.action.view"],
+        lang=SimpleNamespace(t=lambda key: key),
+        config=SimpleNamespace(theme=SimpleNamespace(icon=SimpleNamespace(edit="", view=""))),
+    )
+    assert f'href="{edit_url}"' in html
+    assert f'href="{view_url}"' in html

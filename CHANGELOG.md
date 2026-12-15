@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reports are byte-identical to CPython's as before. If you copied the worker, change
   its version and hash together.
 
+### Fixed
+
+- **The "view source" button on the [Cite and credit](docs/credit.md) page opens the
+  page's source.** It led to a page that does not exist, because the link was made by
+  replacing every "edit" in the address, including the one inside "credit".
+
 ## [1.24.0] - 2026-12-13
 
 ### Added
