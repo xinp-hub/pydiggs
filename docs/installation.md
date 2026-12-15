@@ -53,6 +53,38 @@ Install an extra only for the integration you use:
 The [stdio sidecar](sidecar.md) (`pydiggs serve --stdio`) needs no extra, and the
 [container image](container.md) already contains the `server` extra.
 
+### The `mcp` extra on an Intel Mac
+
+The MCP SDK needs [cryptography](https://cryptography.io/), which has published no wheels
+for Intel Macs since version 49. The installer then builds it from source, and stops with
+`Could not find directory of OpenSSL installation` when OpenSSL is missing. Everything
+else in pyDIGGS installs on an Intel Mac as usual.
+
+To build it, install Apple's command line tools (`xcode-select --install`),
+[Rust](https://rust-lang.org/tools/install/) and OpenSSL from [Homebrew](https://brew.sh/),
+and say where OpenSSL is:
+
+=== "uv"
+
+    ```bash
+    brew install openssl@3
+    OPENSSL_DIR="$(brew --prefix openssl@3)" uv add "pydiggs[mcp]"
+    ```
+
+=== "pip"
+
+    ```bash
+    brew install openssl@3
+    OPENSSL_DIR="$(brew --prefix openssl@3)" python -m pip install "pydiggs[mcp]"
+    ```
+
+Rust is needed only for the build; keep OpenSSL installed. Do not pin cryptography to
+version 48 to get a wheel: it has known security vulnerabilities that later versions fix.
+
+On a Mac with Apple silicon, the same error means that Python itself is an Intel build.
+`python -c "import platform; print(platform.machine())"` prints `arm64` for a native one;
+use that, and the wheel installs.
+
 ## Exact, tested dependency versions
 
 Every [GitHub release](https://github.com/xinp-hub/pydiggs/releases) has a
