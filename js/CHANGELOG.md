@@ -8,6 +8,10 @@ matching pyDIGGS version number.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-15
+
+Runs pyDIGGS 1.24.0, as 0.19.0 does.
+
 ### Changed
 
 - Runs on Pyodide 314.0.8 (was 314.0.7): the optional peer dependency is now
