@@ -173,6 +173,24 @@ def test_a_converted_file_must_hold_the_data_of_the_file_that_was_given(tmp_path
     assert task.grade(files, work).passed
 
 
+def test_the_explanation_must_be_the_text_alone_and_the_prompt_says_so(tmp_path: Path) -> None:
+    # In a trial an agent gave the right text in quotation marks, with a remark after it. It
+    # had been asked to "quote" it, so the prompt now says what the grader compares.
+    task = tasks.TASKS["explain"]
+    assert "no quotation marks" in task.prompt
+    assert "quote" not in task.prompt
+    files = task.fixture("5f0c2a9d41b7e386")
+    work = _work(tmp_path, files)
+    task.reference(work)
+    path = work / tasks.ANSWER
+    answer = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({**answer, "meaning": answer["meaning"] + "\n"}), encoding="utf-8")
+    assert task.grade(files, work).passed  # space around the text does not matter
+    for meaning in (f'"{answer["meaning"]}"', f"{answer['meaning']} (On line 42.)"):
+        path.write_text(json.dumps({**answer, "meaning": meaning}), encoding="utf-8")
+        assert not task.grade(files, work).passed
+
+
 def test_pick_depends_on_the_seed_and_the_label_only() -> None:
     assert tasks.pick("ab", "x", 1000) == tasks.pick("ab", "x", 1000)
     assert tasks.pick("ab", "x", 10**9) != tasks.pick("ab", "y", 10**9)
