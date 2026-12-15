@@ -113,6 +113,19 @@ updates:
       container-bases:
         patterns: ["*"]
 
+  # The image an agent under test works in (tools/agent_eval/Dockerfile), pinned by
+  # digest. It is built in CI and never published.
+  - package-ecosystem: docker
+    directory: /tools/agent_eval
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: "ci"
+
   # The images that build the release container (.github/builder-images/Dockerfile,
   # read by publish.yml): binfmt, BuildKit and the SBOM scanner. They build and attest
   # what ships, so each bump waits out the cooldown and gets its own reviewed PR.
