@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e  # v10.4.1
       - run: make export-samples   # your step: write sample exports into exports/
       - run: uvx --from pydiggs==X.Y.Z pydiggs validate exports/ --format sarif --output pydiggs.sarif
       # The step above exits 1 on an error (add --fail-on warning to fail on warnings too),
