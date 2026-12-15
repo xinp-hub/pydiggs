@@ -1,0 +1,14 @@
+# Read in place of the root .dockerignore when this Dockerfile is built. The image needs
+# the lock, the project metadata, the wheel and the two scripts; nothing else is sent.
+*
+!pyproject.toml
+!uv.lock
+!dist/
+dist/*
+!dist/pydiggs-*-py3-none-any.whl
+!tools/
+tools/*
+!tools/agent_eval/
+tools/agent_eval/*
+!tools/agent_eval/shim.py
+!tools/agent_eval/proxy.py

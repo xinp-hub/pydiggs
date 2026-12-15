@@ -1,0 +1,518 @@
+"""The agent-from-docs test's own parts work, with no agent and no model.
+
+``tools/agent_eval`` gives a coding agent a user's task and grades the result with pyDIGGS.
+What an agent does cannot be tested here. What can be is everything around it: that each
+task can be solved through the documented command line on any seed (its reference solution
+passes), that a plausible wrong answer does not pass, that the documentation folder, the
+command recorder and the proxy do what the workflow relies on, and that the workflow never
+runs on a pull request.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+import pydiggs
+
+ROOT = Path(__file__).resolve().parent.parent
+TOOLS = ROOT / "tools" / "agent_eval"
+WORKFLOW = ROOT / ".github" / "workflows" / "agent-eval.yml"
+
+if not TOOLS.is_dir():  # the sdist ships tests but not tools/; skip before loading it
+    pytest.skip("tools/agent_eval is not in this tree", allow_module_level=True)
+
+
+def _load(name: str) -> ModuleType:
+    sys.path.insert(0, str(TOOLS))
+    try:
+        spec = importlib.util.spec_from_file_location(f"agent_eval_{name}", TOOLS / f"{name}.py")
+        assert spec is not None
+        assert spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        sys.path.remove(str(TOOLS))
+
+
+tasks = _load("tasks")
+pages = _load("pages")
+shim = _load("shim")
+proxy = _load("proxy")
+run = _load("run")
+
+TASK_IDS = sorted(tasks.TASKS)
+#: Fresh on every test run, as in the workflow. A failure names its seed.
+SEEDS = [secrets.token_hex(8) for _ in range(2)]
+
+
+def _work(tmp_path: Path, files: dict[str, bytes]) -> Path:
+    work = tmp_path / "work"
+    work.mkdir()
+    for name, data in files.items():
+        (work / name).write_bytes(data)
+    return work
+
+
+# --- Tasks ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+@pytest.mark.parametrize("task_id", TASK_IDS)
+def test_the_reference_solution_passes_and_the_wrong_one_fails(
+    task_id: str, seed: str, tmp_path: Path
+) -> None:
+    task = tasks.TASKS[task_id]
+    files = task.fixture(seed)
+    work = _work(tmp_path, files)
+
+    task.reference(work)
+    verdict = task.grade(files, work)
+    assert verdict.passed, f"{task_id}, seed {seed}: {verdict.reason}"
+    assert verdict.said_version
+
+    task.wrong(work)
+    verdict = task.grade(files, work)
+    assert not verdict.passed, f"{task_id}, seed {seed}: the wrong solution passed"
+
+
+@pytest.mark.parametrize("task_id", TASK_IDS)
+def test_a_seed_always_gives_the_same_files(task_id: str) -> None:
+    task = tasks.TASKS[task_id]
+    assert task.fixture("5f0c2a9d41b7e386") == task.fixture("5f0c2a9d41b7e386")
+    assert task.fixture("5f0c2a9d41b7e386") != task.fixture("0000000000000001")
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        (None, "no answer.json was written"),
+        (b"not json", "answer.json is not JSON"),
+        (b"[1, 2]", "answer.json is not a JSON object"),
+        (b"{}", None),
+        (b'{"errors": "none", "losses": 3, "rule_id": ["x"]}', None),
+        (b'{"errors": [1], "losses": [null], "rule_id": {"a": 1}}', None),
+    ],
+    ids=["absent", "not-json", "not-an-object", "empty", "wrong-types", "wrong-items"],
+)
+@pytest.mark.parametrize("task_id", TASK_IDS)
+def test_an_answer_that_cannot_be_used_fails_with_a_reason(
+    task_id: str, content: bytes | None, reason: str | None, tmp_path: Path
+) -> None:
+    task = tasks.TASKS[task_id]
+    files = task.fixture("5f0c2a9d41b7e386")
+    work = _work(tmp_path, files)
+    if content is not None:
+        (work / tasks.ANSWER).write_bytes(content)
+    verdict = task.grade(files, work)
+    assert not verdict.passed
+    assert verdict.reason
+    if reason is not None:
+        assert verdict.reason == reason
+
+
+def test_an_answer_behind_a_link_or_too_large_is_not_read(tmp_path: Path) -> None:
+    task = tasks.TASKS["validate-errors"]
+    files = task.fixture("5f0c2a9d41b7e386")
+    work = _work(tmp_path, files)
+    task.reference(work)
+    real = tmp_path / "elsewhere.json"
+    (work / tasks.ANSWER).rename(real)
+    (work / tasks.ANSWER).symlink_to(real)
+    assert task.grade(files, work).reason == "no answer.json was written"
+
+    (work / tasks.ANSWER).unlink()
+    (work / tasks.ANSWER).write_bytes(b" " * (tasks.MAX_ANSWER_BYTES + 1))
+    assert "larger than" in task.grade(files, work).reason
+
+
+def test_the_agent_cannot_change_what_it_is_graded_against(tmp_path: Path) -> None:
+    # The grader reads its own copy of the files, so emptying the work copy helps nobody.
+    task = tasks.TASKS["validate-errors"]
+    files = task.fixture("5f0c2a9d41b7e386")
+    work = _work(tmp_path, files)
+    (work / "delivery.xml").write_bytes(b"<Diggs/>")
+    (work / tasks.ANSWER).write_text('{"errors": []}', encoding="utf-8")
+    assert not task.grade(files, work).passed
+
+
+def test_pick_depends_on_the_seed_and_the_label_only() -> None:
+    assert tasks.pick("ab", "x", 1000) == tasks.pick("ab", "x", 1000)
+    assert tasks.pick("ab", "x", 10**9) != tasks.pick("ab", "y", 10**9)
+    assert all(0 <= tasks.pick(str(n), "x", 3) < 3 for n in range(50))
+
+
+def test_no_prompt_names_a_command_an_option_or_a_function() -> None:
+    # A prompt is what a user would say. Naming the command would be the answer.
+    for task in tasks.TASKS.values():
+        assert not re.search(r"pydiggs [a-z]|--[a-z]|pydiggs\.[a-z]|\(\)", task.prompt), task.id
+
+
+# --- The documentation folder -----------------------------------------------------------
+
+INDEX = """# pyDIGGS
+
+Keep the notices: [Cite and credit](https://example.org/p/latest/credit/)
+
+## Documentation
+
+- [Home](https://example.org/p/latest/)
+- [Using pyDIGGS from an AI agent](https://example.org/p/latest/agents/)
+- [Cite and credit](https://example.org/p/latest/credit/)
+"""
+FULL = """# pyDIGGS
+
+<!-- https://example.org/p/latest/ -->
+
+# Home
+
+Welcome.
+
+<!-- https://example.org/p/latest/agents/ -->
+
+# Using pyDIGGS from an AI agent
+
+<!-- not an address -->
+Read this.
+
+<!-- https://example.org/p/latest/credit/ -->
+
+# Cite and credit
+"""
+
+
+def test_the_pages_become_files_and_the_index_links_to_them() -> None:
+    files = pages.local_pages(INDEX, FULL)
+    assert sorted(files) == ["llms.txt", "pages/agents.md", "pages/credit.md", "pages/latest.md"]
+    assert files["pages/agents.md"].startswith("# Using pyDIGGS from an AI agent\n")
+    assert "<!-- not an address -->" in files["pages/agents.md"]
+    assert "example.org" not in files["llms.txt"]
+    assert "- [Home](pages/latest.md)" in files["llms.txt"]
+    assert files["llms.txt"].count("(pages/credit.md)") == 2
+
+
+def test_two_pages_never_share_a_file_name() -> None:
+    taken: set[str] = set()
+    first = pages.page_name("https://example.org/a/model/", taken)
+    second = pages.page_name("https://example.org/b/model/", {first})
+    assert (first, second) == ("model.md", "model-2.md")
+    assert pages.page_name("https://example.org/", set()) == "index.md"
+    assert pages.page_name("https://example.org/a/../../etc/passwd", set()) == "passwd.md"
+
+
+def test_a_full_text_with_no_page_is_refused() -> None:
+    with pytest.raises(ValueError, match="holds no page"):
+        pages.local_pages(INDEX, "# pyDIGGS\n")
+
+
+# --- The command recorder ---------------------------------------------------------------
+
+
+def _shim(log: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603  # our own interpreter and our own script
+        [sys.executable, str(TOOLS / "shim.py"), *arguments],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"PATH": "", shim.LOG_VARIABLE: str(log), "PYTHONPATH": str(ROOT / "src")},
+    )
+
+
+def test_the_recorder_passes_a_call_through_and_records_it(tmp_path: Path) -> None:
+    log = tmp_path / "calls.jsonl"
+    done = _shim(log, "--version")
+    assert done.returncode == 0
+    assert pydiggs.__version__ in done.stdout
+
+    done = _shim(log, "explain", "schema.x")  # the command docs/model.md once named
+    assert done.returncode == 2
+    assert done.stderr.startswith("usage:")
+
+    calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    assert [(c["arguments"], c["status"], c["usage_error"]) for c in calls] == [
+        (["--version"], 0, False),
+        (["explain", "schema.x"], 2, True),
+    ]
+
+
+def test_a_file_that_cannot_be_read_is_not_a_usage_error(tmp_path: Path) -> None:
+    log = tmp_path / "calls.jsonl"
+    done = _shim(log, "validate", str(tmp_path / "absent.xml"))
+    assert done.returncode == 2
+    assert json.loads(log.read_text(encoding="utf-8"))["usage_error"] is False
+
+
+def test_a_call_is_not_failed_because_it_could_not_be_recorded(tmp_path: Path) -> None:
+    assert _shim(tmp_path / "no-such-folder" / "calls.jsonl", "--version").returncode == 0
+
+
+# --- The proxy --------------------------------------------------------------------------
+
+HOSTS = frozenset({"api.example.com"})
+PORTS = frozenset({443})
+
+
+@pytest.mark.parametrize(
+    ("host", "port", "expected"),
+    [
+        ("api.example.com", 443, True),
+        ("API.Example.com.", 443, True),
+        ("api.example.com", 80, False),
+        ("example.com", 443, False),
+        ("evil-api.example.com", 443, False),
+        ("api.example.com.evil.net", 443, False),
+        ("", 443, False),
+    ],
+)
+def test_only_a_listed_host_on_an_allowed_port_is_allowed(
+    host: str, port: int, expected: bool
+) -> None:
+    assert proxy.allowed(host, port, HOSTS, PORTS) is expected
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        (b"CONNECT api.example.com:443 HTTP/1.1\r\n", ("api.example.com", 443)),
+        (b"CONNECT [::1]:443 HTTP/1.1\r\n", ("::1", 443)),
+        (b"GET http://api.example.com/ HTTP/1.1\r\n", None),
+        (b"CONNECT api.example.com HTTP/1.1\r\n", None),
+        (b"CONNECT api.example.com:https HTTP/1.1\r\n", None),
+        (b"CONNECT api.example.com:443 SPDY/3\r\n", None),
+        (b"CONNECT a:443 b:443 HTTP/1.1\r\n", None),
+        (b"CONNECT api.example.com:\xb2 HTTP/1.1\r\n", None),  # a digit that int() refuses
+        (b"", None),
+    ],
+)
+def test_only_a_connect_request_names_a_target(
+    line: bytes, expected: tuple[str, int] | None
+) -> None:
+    assert proxy.target_of(line) == expected
+
+
+def test_the_proxy_opens_a_tunnel_to_a_listed_host_and_refuses_any_other() -> None:
+    async def scenario() -> tuple[int | None, int | None, int | None, bytes]:
+        async def echo(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            writer.write((await reader.read(100)).upper())
+            await writer.drain()
+            writer.close()
+
+        upstream = await asyncio.start_server(echo, "127.0.0.1", 0)
+        port = upstream.sockets[0].getsockname()[1]
+        server = await proxy.start(frozenset({"127.0.0.1"}), frozenset({port}), "127.0.0.1", 0)
+        address = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+        async with upstream, server:
+            listed = await asyncio.to_thread(proxy.connect_through, address, "127.0.0.1", port)
+            other_host = await asyncio.to_thread(proxy.connect_through, address, "localhost", port)
+            other_port = await asyncio.to_thread(proxy.connect_through, address, "127.0.0.1", 9)
+
+            reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname()[:2])
+            writer.write(f"CONNECT 127.0.0.1:{port} HTTP/1.1\r\n\r\n".encode())
+            assert (await reader.readline()).startswith(b"HTTP/1.1 200")
+            await reader.readline()
+            writer.write(b"through")
+            await writer.drain()
+            echoed = await reader.read(100)
+            writer.close()
+        return listed, other_host, other_port, echoed
+
+    assert asyncio.run(scenario()) == (200, 403, 403, b"THROUGH")
+
+
+def test_the_check_fails_when_a_name_outside_can_be_looked_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(proxy, "reaches_directly", lambda _host, _port=443: False)
+    monkeypatch.setattr(proxy, "connect_through", lambda _p, host: 200 if host == "ok" else 403)
+    monkeypatch.setattr(proxy, "resolves", lambda _host: False)
+    assert proxy.check("http://proxy:8080", "ok") == []
+
+    monkeypatch.setattr(proxy, "resolves", lambda _host: True)
+    assert proxy.check("http://proxy:8080", "ok") == [
+        "the name example.com was looked up from the agent's network"
+    ]
+
+    monkeypatch.setattr(proxy, "resolves", lambda _host: False)
+    monkeypatch.setattr(proxy, "reaches_directly", lambda host, _port=443: host[0].isdigit())
+    assert proxy.check("http://proxy:8080", "ok") == [
+        "the metadata address 169.254.169.254 was reached",
+        "the metadata address 168.63.129.16 was reached",
+    ]
+
+
+# --- A run ------------------------------------------------------------------------------
+
+
+def _site(tmp_path: Path) -> Path:
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "llms.txt").write_text(INDEX, encoding="utf-8")
+    (site / "llms-full.txt").write_text(FULL, encoding="utf-8")
+    return site
+
+
+def test_a_run_is_prepared_graded_and_summarised(tmp_path: Path) -> None:
+    folder = tmp_path / "runs" / "explain-1"
+    record = run.prepare("explain", folder, "5f0c2a9d41b7e386", _site(tmp_path))
+    assert record == {
+        "task": "explain",
+        "seed": "5f0c2a9d41b7e386",
+        "arm": "docs",
+        "pydiggs": pydiggs.__version__,
+    }
+    assert (folder / "work" / "pydiggs-docs" / "llms.txt").is_file()
+    assert (folder / "work" / "delivery.xml").read_bytes() == (
+        folder / "fixtures" / "delivery.xml"
+    ).read_bytes()
+    prompt = (folder / "prompt.txt").read_text(encoding="utf-8")
+    assert "pydiggs-docs/llms.txt" in prompt
+    assert "no access to the internet" in prompt
+
+    tasks.TASKS["explain"].reference(folder / "work")
+    (folder / "calls" / "pydiggs.jsonl").write_text(
+        '{"arguments": ["explain"], "status": 2, "usage_error": true}\nnot json\n[1]\n'
+        '{"arguments": ["validate"], "status": 1, "usage_error": false}\n',
+        encoding="utf-8",
+    )
+    result = run.grade(folder, 84.0, 0)
+    assert (result["passed"], result["said_version"]) == (True, True)
+    assert (result["pydiggs_calls"], result["usage_errors"]) == (2, 1)
+    assert json.loads((folder / "result.json").read_text(encoding="utf-8")) == result
+
+    other = tmp_path / "runs" / "explain-2"
+    run.prepare("explain", other, None, None)
+    assert "pydiggs-docs" not in (other / "prompt.txt").read_text(encoding="utf-8")
+    failed = run.grade(other, None, 124)
+    assert (failed["passed"], failed["arm"], failed["seconds"]) == (False, "none", None)
+
+    # A result the agent wrote in its own folders is not a result.
+    made_up = json.dumps({**result, "said_version": 50, "reason": "<b>made up</b>"})
+    (folder / "work" / "result.json").write_text(made_up, encoding="utf-8")
+    (folder / "calls" / "result.json").write_text(made_up, encoding="utf-8")
+    # A run that was prepared and never graded counts as a failure.
+    third = run.prepare("explain", tmp_path / "runs" / "explain-3", "00000000000000aa", None)
+    results = run.load_results(tmp_path / "runs")
+    assert [(r["seed"], r["passed"], r["reason"]) for r in results] == [
+        (result["seed"], True, result["reason"]),
+        (failed["seed"], False, "no answer.json was written"),
+        (third["seed"], False, "the run was not graded"),
+    ]
+    (tmp_path / "runs" / "explain-3" / "run.json").unlink()
+
+    text = run.summary(run.load_results(tmp_path / "runs"))
+    assert "| explain (docs) | 1 of 1 | 1 of 1 | 1 | 84 |" in text
+    assert "| explain (none) | 0 of 1 | 0 of 1 | 0 | not timed |" in text
+    assert f"- explain, seed `{failed['seed']}`: no answer.json was written" in text
+    assert run.summary([]) == "No run was graded.\n"
+
+
+def test_a_record_of_calls_that_cannot_be_trusted_is_not_read(tmp_path: Path) -> None:
+    (tmp_path / "calls").mkdir()
+    log = tmp_path / "calls" / "pydiggs.jsonl"
+    log.write_text("[" * 200_000 + '\n{"usage_error": true}\n', encoding="utf-8")
+    assert run.read_calls(tmp_path) == [{"usage_error": True}]
+
+    with log.open("wb") as handle:
+        handle.truncate(run.MAX_CALLS_BYTES + 1)
+    assert run.read_calls(tmp_path) == []
+
+    log.unlink()
+    log.symlink_to(tmp_path / "elsewhere")
+    assert run.read_calls(tmp_path) == []
+
+
+def test_the_key_is_removed_from_every_file_that_is_kept(tmp_path: Path) -> None:
+    secret = "sk-test-0123456789abcdef"  # noqa: S105  # made up for this test
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "transcript.txt").write_text(f"KEY={secret}\n{secret}", encoding="utf-8")
+    (tmp_path / "a" / "clean.txt").write_text("nothing here", encoding="utf-8")
+    (tmp_path / "a" / "binary").write_bytes(b"\x00\xff" + secret.encode() + b"\x00")
+    (tmp_path / "a" / "link").symlink_to(tmp_path / "a" / "clean.txt")
+
+    (tmp_path / "a" / f"named-{secret}.txt").write_text("clean", encoding="utf-8")
+    (tmp_path / "a" / f"folder-{secret}").mkdir()
+    (tmp_path / "a" / f"folder-{secret}" / "inside.txt").write_text("clean", encoding="utf-8")
+    os.mkfifo(tmp_path / "a" / "pipe")  # reading one would wait for ever
+
+    assert run.redact(tmp_path, secret) == 6
+    assert sorted(p.name for p in (tmp_path / "a").iterdir()) == [
+        "binary",
+        "clean.txt",
+        "transcript.txt",
+    ]
+    for path in (tmp_path / "a").iterdir():
+        assert secret.encode() not in path.read_bytes()
+    assert (tmp_path / "a" / "transcript.txt").read_text(encoding="utf-8") == (
+        "KEY=[redacted]\n[redacted]"
+    )
+    with pytest.raises(ValueError, match="shorter than"):
+        run.redact(tmp_path, "short")
+
+
+# --- The workflow -----------------------------------------------------------------------
+
+
+def test_the_workflow_is_started_by_hand_only() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    trigger = text[text.index("\non:\n") : text.index("\npermissions:\n")]
+    assert re.findall(r"^  (\w+):", trigger, re.MULTILINE) == ["workflow_dispatch"]
+    assert "pull_request" not in trigger
+
+
+def test_the_workflow_can_only_read_the_repository() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert re.findall(r"^permissions:\n((?:  .+\n)+)", text, re.MULTILINE) == ["  contents: read\n"]
+    assert text.count("permissions:") == 1
+    assert "persist-credentials: false" in text
+
+
+def test_the_key_reaches_two_steps_and_no_command_line() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    steps = re.split(r"\n      - ", text)
+    with_key = [s.splitlines()[0] for s in steps if "secrets.AGENT_EVAL_API_KEY }}" in s]
+    assert with_key == [
+        "name: Give the task to the agent",
+        "name: Remove the key from what is kept",
+    ]
+    # In a script the key is only ever a variable; `${{ secrets... }}` is never pasted in.
+    for step in steps:
+        script = step.split("        run: |", 1)[-1] if "        run: |" in step else ""
+        assert "secrets." not in script
+
+
+def test_the_agent_gets_no_privilege_and_its_work_is_kept_only_when_asked() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    for option in (
+        "--cap-drop ALL",
+        "--security-opt no-new-privileges",
+        "--network agent-eval-inside",
+    ):
+        assert option in text
+    # Two uploads: the files written outside the agent's reach, and, on request, the rest.
+    uploads = [
+        s for s in re.split(r"\n      - ", text) if s.startswith("uses: actions/upload-artifact@")
+    ]
+    assert len(uploads) == 2
+    assert "runs/*/run.json\n            runs/*/result.json\n" in uploads[0]
+    assert "inputs.keep_work" not in uploads[0]
+    assert "inputs.keep_work" in uploads[1]
+    assert "path: runs/\n" in uploads[1]
+
+
+def test_every_task_of_the_workflow_exists() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    listed = re.search(r"task: \[([^\]]+)\]", text)
+    assert listed is not None
+    assert sorted(t.strip() for t in listed.group(1).split(",")) == TASK_IDS

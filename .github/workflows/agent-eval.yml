@@ -1,0 +1,200 @@
+# The agent-from-docs test: can a coding agent that is given only this commit's
+# documentation do a user's task with pyDIGGS? (tools/agent_eval/README.md)
+#
+# Started by hand only, and it reports: it never runs on a pull request and never decides a
+# merge. A pull request's documentation is text from anywhere, and this workflow hands the
+# documentation to a process that holds a key.
+#
+# The agent is not named here. Four repository or environment variables describe it:
+#   AGENT_EVAL_INSTALL  shell lines that install the agent's command-line program in the image
+#   AGENT_EVAL_COMMAND  the command that reads a task on standard input and works in the
+#                       current folder
+#   AGENT_EVAL_KEY_ENV  the name of the variable the program reads its key from
+#   AGENT_EVAL_HOSTS    the hosts it must reach, separated by commas; nothing else is reachable
+# and one secret of the `agent-eval` environment, AGENT_EVAL_API_KEY.
+name: Agent from docs
+
+on:
+  workflow_dispatch:
+    inputs:
+      repeats:
+        description: How many times each task is given to the agent (1 to 20)
+        default: "10"
+      keep_work:
+        description: Also keep what the agent wrote (transcripts, work folders). Read the README first.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-eval
+  cancel-in-progress: false
+
+env:
+  UV_FROZEN: "1"
+  UV_PYTHON_PREFERENCE: only-managed
+
+# Named, so that every step runs with pipefail: a failed check must fail its step.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  run:
+    name: ${{ matrix.task }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    environment: agent-eval
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [validate-errors, explain, convert-losses]
+    env:
+      PROXY: http://agent-eval-proxy:8080
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the settings
+        env:
+          COMMAND: ${{ vars.AGENT_EVAL_COMMAND }}
+          KEY_ENV: ${{ vars.AGENT_EVAL_KEY_ENV }}
+          HOSTS: ${{ vars.AGENT_EVAL_HOSTS }}
+          REPEATS: ${{ inputs.repeats }}
+          HAS_KEY: ${{ secrets.AGENT_EVAL_API_KEY != '' }}
+        run: |
+          problem=0
+          for name in COMMAND KEY_ENV HOSTS; do
+            if [ -z "${!name}" ]; then echo "::error::the variable AGENT_EVAL_$name is not set"; problem=1; fi
+          done
+          if [ "$HAS_KEY" != "true" ]; then echo "::error::the secret AGENT_EVAL_API_KEY is not set"; problem=1; fi
+          if ! [[ "$KEY_ENV" =~ ^[A-Z][A-Z0-9_]*$ ]]; then echo "::error::AGENT_EVAL_KEY_ENV is not a variable name"; problem=1; fi
+          if ! [[ "$HOSTS" =~ ^[A-Za-z0-9.-]+(,[A-Za-z0-9.-]+)*$ ]]; then echo "::error::AGENT_EVAL_HOSTS is not a list of host names"; problem=1; fi
+          if ! [[ "$REPEATS" =~ ^[0-9]+$ ]] || [ "$REPEATS" -lt 1 ] || [ "$REPEATS" -gt 20 ]; then
+            echo "::error::repeats must be a number from 1 to 20"; problem=1
+          fi
+          exit "$problem"
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - run: uv sync --group docs --group dev
+      - name: Build the wheel of this commit
+        run: uv build --wheel
+      - name: Build the documentation of this commit
+        run: uv run --group docs mkdocs build --strict
+      - name: Build the agent's image
+        env:
+          INSTALL: ${{ vars.AGENT_EVAL_INSTALL }}
+        # The agent's user gets this runner user's id, so the files it writes in the two
+        # mounted folders belong to the runner user.
+        run: |
+          docker build --file tools/agent_eval/Dockerfile --tag agent-eval \
+            --build-arg INSTALL --build-arg AGENT_UID="$(id -u)" .
+      # The agent's network has no route out. The proxy is on the default network and on it,
+      # and opens a tunnel only to the listed hosts. The check runs where an agent will run,
+      # before any key is used, and stops the job unless the limit holds.
+      - name: Start the proxy and check the network limit
+        env:
+          HOSTS: ${{ vars.AGENT_EVAL_HOSTS }}
+        run: |
+          docker network create --internal agent-eval-inside
+          docker run --detach --name agent-eval-proxy \
+            agent-eval python /opt/agent-eval/proxy.py serve --host "$HOSTS"
+          docker network connect agent-eval-inside agent-eval-proxy
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            if docker logs agent-eval-proxy 2>&1 | grep -q '^listening'; then break; fi
+            sleep 1
+          done
+          docker run --rm --network agent-eval-inside agent-eval \
+            python /opt/agent-eval/proxy.py check --proxy "$PROXY" --allowed "${HOSTS%%,*}" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Give the task to the agent
+        env:
+          COMMAND: ${{ vars.AGENT_EVAL_COMMAND }}
+          KEY_ENV: ${{ vars.AGENT_EVAL_KEY_ENV }}
+          TASK: ${{ matrix.task }}
+          REPEATS: ${{ inputs.repeats }}
+          AGENT_EVAL_API_KEY: ${{ secrets.AGENT_EVAL_API_KEY }}
+        run: |
+          for i in $(seq 1 "$REPEATS"); do
+            run="runs/$TASK-$i"
+            env --unset=AGENT_EVAL_API_KEY \
+              uv run python tools/agent_eval/run.py prepare --task "$TASK" --run "$run" --docs site
+            started=$(date +%s)
+            status=0
+            # Ten minutes a task, and at most 50 MiB of output. The key is set for this one
+            # command and goes into the container by name, so its value is on no command line.
+            env "$KEY_ENV=$AGENT_EVAL_API_KEY" \
+              timeout --signal=TERM --kill-after=30 600 \
+              docker run --rm --interactive --name "agent-$i" \
+                --network agent-eval-inside \
+                --memory 4g --cpus 2 --pids-limit 512 \
+                --cap-drop ALL --security-opt no-new-privileges \
+                --env "$KEY_ENV" \
+                --env HTTPS_PROXY="$PROXY" --env https_proxy="$PROXY" \
+                --env HTTP_PROXY="$PROXY" --env http_proxy="$PROXY" \
+                --volume "$PWD/$run/work:/work" --volume "$PWD/$run/calls:/calls" \
+                agent-eval sh -c "$COMMAND" \
+                < "$run/prompt.txt" 2>&1 | head -c 52428800 > "$run/transcript.txt" || status=$?
+            docker rm --force "agent-$i" > /dev/null 2>&1 || true
+            # The agent's user has this runner user's id, so what it left can be opened here.
+            chmod -R u+rwX "$run" || true
+            echo "$(( $(date +%s) - started )) $status" > "$run/outcome.txt"
+          done
+      # Grading reads what the agent wrote, so it runs in a step that has no key.
+      - name: Grade
+        if: always()
+        run: |
+          for run in runs/*/; do
+            run="${run%/}"
+            read -r seconds status < "$run/outcome.txt" || continue
+            timeout 300 uv run python tools/agent_eval/run.py grade --run "$run" \
+              --seconds "$seconds" --status "$status" || true
+          done
+      # Catches the key as it is, in a file or a file name. It cannot catch a key that was
+      # encoded, which is why what the agent wrote is kept only when asked for (below).
+      - name: Remove the key from what is kept
+        id: redact
+        if: always()
+        env:
+          AGENT_EVAL_SECRET: ${{ secrets.AGENT_EVAL_API_KEY }}
+        run: |
+          rm -rf runs/*/work/pydiggs-docs
+          docker logs agent-eval-proxy 2>&1 | tail -c 20971520 > runs/proxy.txt || true
+          uv run python tools/agent_eval/run.py redact runs
+      # Of the proxy's record, the summary shows the hosts it let through and a count of
+      # what it refused: a refused request line is text the agent chose.
+      - name: Summarise
+        if: always() && steps.redact.outcome == 'success'
+        run: |
+          {
+            uv run python tools/agent_eval/run.py summary runs
+            echo
+            echo "Tunnels the proxy opened, and requests it refused:"
+            echo
+            echo '```text'
+            grep '^allowed [A-Za-z0-9.:-]*$' runs/proxy.txt | sort | uniq -c || true
+            echo "$(grep -c '^refused' runs/proxy.txt || true) refused"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Always kept: the two files of each run that are written here, where the agent
+      # cannot write.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always() && steps.redact.outcome == 'success'
+        with:
+          name: agent-eval-${{ matrix.task }}
+          path: |
+            runs/*/run.json
+            runs/*/result.json
+          retention-days: 30
+      # Kept only when asked for: the transcripts, the work folders and the proxy's record.
+      # Anyone signed in to GitHub can download an artifact of a public repository.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always() && steps.redact.outcome == 'success' && inputs.keep_work
+        with:
+          name: agent-eval-${{ matrix.task }}-work
+          path: runs/
+          retention-days: 7

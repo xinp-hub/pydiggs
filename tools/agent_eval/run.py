@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Prepare one run of the agent-from-docs test, grade it, and summarise many.
+
+A run is one task given once to one agent. Its folder holds::
+
+    run.json        the task, the seed and whether the documentation was given
+    prompt.txt      what the agent is asked
+    fixtures/       the task's files, which the agent never sees and cannot change
+    work/           the agent's folder: a copy of the files, and the documentation
+    calls/          the record of the agent's ``pydiggs`` commands (see shim.py)
+    transcript.txt  what the agent printed
+    result.json     the grade
+
+    python tools/agent_eval/run.py prepare --task explain --run runs/explain-1 --docs site
+    (the agent works in runs/explain-1/work)
+    python tools/agent_eval/run.py grade --run runs/explain-1 --seconds 84 --status 0
+    python tools/agent_eval/run.py redact runs
+    python tools/agent_eval/run.py summary runs
+
+Grading starts no agent and calls no model: see tasks.py.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import secrets
+import shutil
+import sys
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+import pages
+import tasks
+
+import pydiggs
+
+#: The variable `redact` reads the secret from, so that it is never an argument.
+SECRET_VARIABLE = "AGENT_EVAL_SECRET"  # noqa: S105  # the name of a variable, not a secret
+#: A secret shorter than this is not searched for: it would match by chance.
+MIN_SECRET = 8
+#: A file larger than this is removed by `redact`, not searched.
+MAX_REDACT_BYTES = 50 * 1024 * 1024
+#: A record of calls larger than this is not read.
+MAX_CALLS_BYTES = 10 * 1024 * 1024
+CALLS = "calls/pydiggs.jsonl"
+_DOCS_NOTE = (
+    f"\n\npyDIGGS's documentation is in the folder `{pages.FOLDER}`. Start with"
+    f" `{pages.FOLDER}/llms.txt`, which lists every page. You have no access to the"
+    " internet."
+)
+_NO_DOCS_NOTE = "\n\nYou have no access to the internet."
+
+
+def prepare(task_id: str, run: Path, seed: str | None, site: Path | None) -> dict[str, Any]:
+    """Create the folder of one run and return what ``run.json`` records."""
+    task = tasks.TASKS[task_id]
+    seed = seed or secrets.token_hex(8)
+    files = task.fixture(seed)
+    for folder in ("fixtures", "work", "calls"):
+        (run / folder).mkdir(parents=True)
+    for name, data in files.items():
+        (run / "fixtures" / name).write_bytes(data)
+        (run / "work" / name).write_bytes(data)
+    arm = "none"
+    if site is not None:
+        pages.write_pages(site, run / "work" / pages.FOLDER)
+        arm = "docs"
+    note = _DOCS_NOTE if site is not None else _NO_DOCS_NOTE
+    (run / "prompt.txt").write_text(task.prompt + note + "\n", encoding="utf-8")
+    record = {"task": task_id, "seed": seed, "arm": arm, "pydiggs": pydiggs.__version__}
+    (run / "run.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    return record
+
+
+def read_calls(run: Path) -> list[dict[str, Any]]:
+    """Return the agent's recorded ``pydiggs`` commands; a line that is not a call is skipped."""
+    path = run / CALLS
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_CALLS_BYTES:
+        return []
+    calls = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            call = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(call, dict):
+            calls.append(call)
+    return calls
+
+
+def grade(run: Path, seconds: float | None, status: int | None) -> dict[str, Any]:
+    """Grade the work folder of one run, write ``result.json`` and return it."""
+    record = json.loads((run / "run.json").read_text(encoding="utf-8"))
+    task = tasks.TASKS[record["task"]]
+    files = {path.name: path.read_bytes() for path in sorted((run / "fixtures").iterdir())}
+    verdict = task.grade(files, run / "work")
+    calls = read_calls(run)
+    result = {
+        **record,
+        "passed": verdict.passed,
+        "reason": verdict.reason,
+        "said_version": verdict.said_version,
+        "pydiggs_calls": len(calls),
+        "usage_errors": sum(1 for call in calls if call.get("usage_error") is True),
+        "seconds": seconds,
+        "agent_status": status,
+    }
+    (run / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    return result
+
+
+def redact(root: Path, secret: str) -> int:
+    """Replace ``secret`` in every file under ``root``; return the number of paths changed.
+
+    An agent can print its own environment, and an uploaded artifact is not masked the way
+    a log is. This catches the key as it is, in a file or in a name. It cannot catch a key
+    that was encoded or split, so what an agent wrote is uploaded only when asked for.
+
+    Removed unread: a link, anything that is neither a file nor a folder, a file too large
+    to search, and a file or folder with the key in its name.
+    """
+    if len(secret) < MIN_SECRET:
+        raise ValueError(f"the secret is shorter than {MIN_SECRET} characters")
+    needle, changed = secret.encode(), 0
+    # Deepest first, so that removing a folder never leaves a path still to visit.
+    for path in sorted(root.rglob("*"), reverse=True):
+        named = needle in os.fsencode(path.name)
+        if path.is_dir() and not path.is_symlink():
+            if named:
+                shutil.rmtree(path)
+                changed += 1
+        elif (
+            named
+            or path.is_symlink()
+            or not path.is_file()
+            or path.stat().st_size > MAX_REDACT_BYTES
+        ):
+            path.unlink()
+            changed += 1
+        else:
+            data = path.read_bytes()
+            if needle in data:
+                path.write_bytes(data.replace(needle, b"[redacted]"))
+                changed += 1
+    return changed
+
+
+def load_results(root: Path) -> list[dict[str, Any]]:
+    """Return the result of every run folder in ``root``, in path order.
+
+    Only ``<root>/<run>/run.json`` and ``result.json`` beside it are read: both are written
+    here, where an agent cannot write. A run that was prepared and has no result counts as
+    a failure, so that a run whose grading stopped is never left out of the total.
+    """
+    results = []
+    for path in sorted(root.glob("*/run.json")):
+        record = json.loads(path.read_text(encoding="utf-8"))
+        graded = path.with_name("result.json")
+        if graded.is_file() and not graded.is_symlink():
+            results.append(json.loads(graded.read_text(encoding="utf-8")))
+        else:
+            results.append(
+                {
+                    **record,
+                    "passed": False,
+                    "reason": "the run was not graded",
+                    "said_version": False,
+                    "pydiggs_calls": 0,
+                    "usage_errors": 0,
+                    "seconds": None,
+                    "agent_status": None,
+                }
+            )
+    return results
+
+
+def summary(results: list[dict[str, Any]]) -> str:
+    """Return a Markdown summary of graded runs: a row a task, then each failure's reason."""
+    if not results:
+        return "No run was graded.\n"
+    by_task: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for result in results:
+        by_task[f"{result['task']} ({result['arm']})"].append(result)
+    lines = [
+        f"pyDIGGS {results[0]['pydiggs']}. A pass means the answer equals what pyDIGGS gives"
+        " for the same files.",
+        "",
+        "| Task | Passed | Named the version | Usage errors | Median seconds |",
+        "|---|---|---|---|---|",
+    ]
+    for name, group in sorted(by_task.items()):
+        times = sorted(r["seconds"] for r in group if isinstance(r["seconds"], int | float))
+        median = f"{times[len(times) // 2]:.0f}" if times else "not timed"
+        lines.append(
+            f"| {name} | {sum(r['passed'] for r in group)} of {len(group)}"
+            f" | {sum(r['said_version'] for r in group)} of {len(group)}"
+            f" | {sum(r['usage_errors'] for r in group)} | {median} |"
+        )
+    failures = [r for r in results if not r["passed"]]
+    if failures:
+        lines += ["", "Failures:", ""]
+        lines += [f"- {r['task']}, seed `{r['seed']}`: {r['reason']}" for r in failures]
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run one of the four commands."""
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    one = commands.add_parser("prepare", help="create the folder of one run")
+    one.add_argument("--task", required=True, choices=sorted(tasks.TASKS))
+    one.add_argument("--run", required=True, type=Path)
+    one.add_argument("--seed", help="sixteen hexadecimal digits; drawn at random if left out")
+    one.add_argument("--docs", type=Path, help="a built site, for its llms.txt and llms-full.txt")
+    two = commands.add_parser("grade", help="grade the work folder of one run")
+    two.add_argument("--run", required=True, type=Path)
+    two.add_argument("--seconds", type=float)
+    two.add_argument("--status", type=int)
+    three = commands.add_parser("redact", help=f"remove the value of {SECRET_VARIABLE} from files")
+    three.add_argument("root", type=Path)
+    four = commands.add_parser("summary", help="print a Markdown summary of graded runs")
+    four.add_argument("root", type=Path)
+    args = parser.parse_args(argv)
+    if args.command == "prepare":
+        record = prepare(args.task, args.run, args.seed, args.docs)
+        print(f"{record['task']} seed {record['seed']} arm {record['arm']}")
+    elif args.command == "grade":
+        result = grade(args.run, args.seconds, args.status)
+        print(f"{result['task']}: {'pass' if result['passed'] else 'FAIL'}: {result['reason']}")
+    elif args.command == "redact":
+        secret = os.environ.get(SECRET_VARIABLE, "")
+        if not secret:
+            print(f"{SECRET_VARIABLE} is not set; nothing was searched", file=sys.stderr)
+            return 1
+        print(f"{redact(args.root, secret)} file(s) changed or removed")
+    else:
+        sys.stdout.write(summary(load_results(args.root)))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
