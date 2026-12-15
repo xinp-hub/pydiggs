@@ -158,6 +158,14 @@ updates:
         dependency-type: production
         update-types: ["minor", "patch"]
     # Runtime majors get their own PR: they may require a compatibility change.
+    #
+    # saxonche (conformance/xslt-requirements.txt) runs the DIGGS project's XSLT validator
+    # in the agreement job, so it stays on the Saxon release DIGGSml/validation ships,
+    # 12.7 (lib/saxon-he-12.7.jar). Under 13.1.1 the recorded results changed (#457). Lift
+    # this when DIGGSml/validation moves.
+    ignore:
+      - dependency-name: "saxonche"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   # The dev container (.devcontainer/): its two images, pinned by digest, its features
   # (devcontainer-lock.json). Code runs in it with your GitHub token, so it gets the same
