@@ -40,7 +40,7 @@ learned from this repository.
 | --- | --- | --- |
 | `validate-errors` | which problems this delivery has | the rule ids and lines equal the errors pyDIGGS reports |
 | `explain` | what a finding means and how to fix it | the meaning and the fix are the rule catalogue's text for a rule the file breaks |
-| `convert-losses` | to convert an AGS4 file and say what was lost | the output validates, and the losses equal the converter's |
+| `convert-losses` | to convert an AGS4 file and say what was lost | the output validates and holds the same data as pyDIGGS's own conversion, and the losses equal the converter's |
 
 A prompt names no command, option or function: finding them is what is measured.
 
@@ -91,7 +91,8 @@ the job summary and in the `agent-eval-<task>` artifact.
   holds a key, and a pull request's documentation is text from anywhere.
 - **The agent's network has no route out.** The proxy opens a tunnel to the listed hosts
   only. Before any key is used, a check runs where the agent will run and stops the job
-  unless a name outside cannot be looked up, a direct connection fails, a cloud metadata
+  unless a name outside cannot be looked up, a direct connection fails (to a name and to
+  public addresses that are first shown to answer from outside the limit), a cloud metadata
   address cannot be reached, an unlisted host is refused and a listed host is reached. The
   summary shows which hosts the proxy opened a tunnel to and how many requests it refused.
 - **Everything the agent reads is ours:** the commit's pages and synthetic files. Never add a

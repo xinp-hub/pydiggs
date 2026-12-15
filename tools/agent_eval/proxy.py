@@ -9,9 +9,13 @@ other host, any other port. Each decision is printed, so a run shows what was as
     python proxy.py serve --host api.example.com
     python proxy.py check --proxy http://proxy:8080 --allowed api.example.com
 
+    python proxy.py control
+
 ``check`` is run from the agent's side before any agent starts. It passes only when a
-direct connection fails, a host that is not on the list is refused, and a host on the list
-is reached. Standard library only.
+direct connection fails, by name and by address, a host that is not on the list is
+refused, and a host on the list is reached. ``control`` is run from a network that has a
+route out, and passes only when one of the same addresses is reached there: if none
+answers anywhere, that ``check`` did not reach them proves nothing. Standard library only.
 """
 
 from __future__ import annotations
@@ -29,6 +33,9 @@ HTTPS = 443
 TIMEOUT = 15
 #: A host that must never be reachable from the agent's side.
 CONTROL_HOST = "example.com"
+#: Public servers that answer on port 443, by address. Without a name there is nothing to
+#: look up, so these show whether a direct connection is possible when lookups are not.
+PUBLIC_ADDRESSES = ("1.1.1.1", "8.8.8.8", "2606:4700:4700::1111")
 #: Addresses a cloud gives its machines for their own settings and credentials.
 METADATA_ADDRESSES = ("169.254.169.254", "168.63.129.16")
 _MAX_HEADER_LINES = 100
@@ -150,6 +157,11 @@ def check(proxy: str, allowed_host: str) -> list[str]:
     if reaches_directly(CONTROL_HOST):
         problems.append(f"{CONTROL_HOST} was reached without the proxy")
     problems += [
+        f"the public address {address} was reached without the proxy"
+        for address in PUBLIC_ADDRESSES
+        if reaches_directly(address)
+    ]
+    problems += [
         f"the metadata address {address} was reached"
         for address in METADATA_ADDRESSES
         if reaches_directly(address, 80)
@@ -173,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     checker = commands.add_parser("check", help="fail unless the limit holds")
     checker.add_argument("--proxy", required=True)
     checker.add_argument("--allowed", required=True, help="a host on the proxy's list")
+    commands.add_parser("control", help="fail unless a public address is reached directly")
     args = parser.parse_args(argv)
     if args.command == "serve":
         hosts = frozenset(
@@ -180,6 +193,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         asyncio.run(_serve(hosts, frozenset(args.port or [HTTPS]), args.bind, args.listen))
         return 0
+    if args.command == "control":
+        if any(reaches_directly(address) for address in PUBLIC_ADDRESSES):
+            print("control: a public address is reached from a network with a route out")
+            return 0
+        print("control: no public address answers, so the limit cannot be checked", file=sys.stderr)
+        return 1
     problems = check(args.proxy, args.allowed)
     for problem in problems:
         print(f"network limit: {problem}", file=sys.stderr)

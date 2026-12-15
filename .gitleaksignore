@@ -3,3 +3,6 @@
 # Publishing now uses Trusted Publishing only. Ignore exactly these findings, nothing else.
 2b99a799a8bfb5a69d2c51f9c83b92498503ff28:.travis.yml:pypi-upload-token:12
 97ee6eb3adbfba5683dba93b31263052a859361a:.travis.yml:pypi-upload-token:12
+# Not a key: a value made up for a test of key removal (pull request 533), in a shape the
+# scanner takes for one. The next commit replaced it; the scan reads every commit.
+78cf4404831aa46123e5f5b10ea1dc07a896db37:tests/test_agent_eval.py:generic-api-key:437

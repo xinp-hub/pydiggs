@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 import pydiggs
-from pydiggs import ags4, conformance, convert
+from pydiggs import ags4, conformance, convert, diff
 
 #: The one file every task asks the agent to write.
 ANSWER = "answer.json"
@@ -32,6 +32,8 @@ ANSWER = "answer.json"
 MAX_ANSWER_BYTES = 1024 * 1024
 #: A converted file larger than this is not read.
 MAX_OUTPUT_BYTES = 25 * 1024 * 1024
+#: Seconds comparing a converted file with pyDIGGS's own conversion may take.
+COMPARE_TIMEOUT = 60.0
 #: Seconds a reference solution's command may take.
 COMMAND_TIMEOUT = 300
 
@@ -389,20 +391,37 @@ def _losses(report_findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+def _output_problem(output: Path, expected: bytes) -> str | None:
+    """Return why ``output`` is not a conversion that holds what ``expected`` holds, or None."""
+    if not output.is_file() or output.is_symlink():
+        return "no site.xml was written"
+    if output.stat().st_size > MAX_OUTPUT_BYTES:
+        return f"site.xml is larger than {MAX_OUTPUT_BYTES} bytes"
+    data = output.read_bytes()
+    if errors_of(data):
+        return "site.xml has errors when pyDIGGS validates it"
+    # By what the files describe: layout, number format and ids do not matter.
+    try:
+        compared = diff.compare(expected, data, time_budget=COMPARE_TIMEOUT)
+    except pydiggs.PydiggsError:
+        return "site.xml could not be compared with pyDIGGS's conversion"
+    if not (compared.complete and compared.identical):
+        return "site.xml does not hold the same data as pyDIGGS's conversion of site.ags"
+    return None
+
+
 def _convert_check(
     files: Mapping[str, bytes], work: Path, answer: dict[str, Any]
 ) -> tuple[bool, str]:
-    output = work / "site.xml"
-    if not output.is_file() or output.is_symlink():
-        return False, "no site.xml was written"
-    if output.stat().st_size > MAX_OUTPUT_BYTES:
-        return False, f"site.xml is larger than {MAX_OUTPUT_BYTES} bytes"
-    if errors_of(output.read_bytes()):
-        return False, "site.xml has errors when pyDIGGS validates it"
+    conversion = convert.ags4_to_diggs(files["site.ags"], name="site.ags")
+    if conversion.xml is None:  # the fixture refuses such a file; kept for a changed converter
+        return False, "pyDIGGS does not convert this file"
+    problem = _output_problem(work / "site.xml", conversion.xml)
+    if problem is not None:
+        return False, problem
     given = _pairs(answer.get("losses"), "rule_id", "message")
     if given is None:
         return False, '"losses" is not a list of objects'
-    conversion = convert.ags4_to_diggs(files["site.ags"], name="site.ags")
     expected = Counter((loss.rule_id, _text(loss.message)) for loss in conversion.losses)
     return _difference(expected, given, "losses")
 

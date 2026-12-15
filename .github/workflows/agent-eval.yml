@@ -108,6 +108,7 @@ jobs:
             if docker logs agent-eval-proxy 2>&1 | grep -q '^listening'; then break; fi
             sleep 1
           done
+          docker run --rm agent-eval python /opt/agent-eval/proxy.py control
           docker run --rm --network agent-eval-inside agent-eval \
             python /opt/agent-eval/proxy.py check --proxy "$PROXY" --allowed "${HOSTS%%,*}" \
             | tee -a "$GITHUB_STEP_SUMMARY"

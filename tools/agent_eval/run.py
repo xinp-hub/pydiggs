@@ -27,6 +27,7 @@ import json
 import os
 import secrets
 import shutil
+import statistics
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -37,8 +38,8 @@ import tasks
 
 import pydiggs
 
-#: The variable `redact` reads the secret from, so that it is never an argument.
-SECRET_VARIABLE = "AGENT_EVAL_SECRET"  # noqa: S105  # the name of a variable, not a secret
+#: The variable `redact` reads the key from, so that it is never an argument.
+REDACT_VARIABLE = "AGENT_EVAL_SECRET"
 #: A secret shorter than this is not searched for: it would match by chance.
 MIN_SECRET = 8
 #: A file larger than this is removed by `redact`, not searched.
@@ -193,7 +194,7 @@ def summary(results: list[dict[str, Any]]) -> str:
     ]
     for name, group in sorted(by_task.items()):
         times = sorted(r["seconds"] for r in group if isinstance(r["seconds"], int | float))
-        median = f"{times[len(times) // 2]:.0f}" if times else "not timed"
+        median = f"{statistics.median(times):.0f}" if times else "not timed"
         lines.append(
             f"| {name} | {sum(r['passed'] for r in group)} of {len(group)}"
             f" | {sum(r['said_version'] for r in group)} of {len(group)}"
@@ -219,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
     two.add_argument("--run", required=True, type=Path)
     two.add_argument("--seconds", type=float)
     two.add_argument("--status", type=int)
-    three = commands.add_parser("redact", help=f"remove the value of {SECRET_VARIABLE} from files")
+    three = commands.add_parser("redact", help=f"remove the value of {REDACT_VARIABLE} from files")
     three.add_argument("root", type=Path)
     four = commands.add_parser("summary", help="print a Markdown summary of graded runs")
     four.add_argument("root", type=Path)
@@ -231,9 +232,9 @@ def main(argv: list[str] | None = None) -> int:
         result = grade(args.run, args.seconds, args.status)
         print(f"{result['task']}: {'pass' if result['passed'] else 'FAIL'}: {result['reason']}")
     elif args.command == "redact":
-        secret = os.environ.get(SECRET_VARIABLE, "")
+        secret = os.environ.get(REDACT_VARIABLE, "")
         if not secret:
-            print(f"{SECRET_VARIABLE} is not set; nothing was searched", file=sys.stderr)
+            print(f"{REDACT_VARIABLE} is not set; nothing was searched", file=sys.stderr)
             return 1
         print(f"{redact(args.root, secret)} file(s) changed or removed")
     else:

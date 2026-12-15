@@ -148,6 +148,31 @@ def test_the_agent_cannot_change_what_it_is_graded_against(tmp_path: Path) -> No
     assert not task.grade(files, work).passed
 
 
+def test_a_converted_file_must_hold_the_data_of_the_file_that_was_given(tmp_path: Path) -> None:
+    # The losses are right every time; only the DIGGS file differs.
+    task = tasks.TASKS["convert-losses"]
+    files = task.fixture("5f0c2a9d41b7e386")
+    work = _work(tmp_path, files)
+    task.reference(work)
+    output = work / "site.xml"
+    converted = output.read_text(encoding="utf-8")
+
+    other = tasks.convert.ags4_to_diggs(task.fixture("0000000000000001")["site.ags"]).xml
+    depth = re.compile(r'(<totalMeasuredDepth uom="[^"]+">)[^<]+')
+    altered = depth.sub(r"\g<1>98.7", converted, count=1)
+    assert altered != converted
+    for data in (other, altered.encode("utf-8")):
+        assert tasks.errors_of(data) == []
+        output.write_bytes(data)
+        verdict = task.grade(files, work)
+        assert not verdict.passed
+        assert "does not hold the same data" in verdict.reason
+
+    # Written another way, the same data still passes.
+    output.write_text(re.sub(r">\s+<", "><", converted), encoding="utf-8")
+    assert task.grade(files, work).passed
+
+
 def test_pick_depends_on_the_seed_and_the_label_only() -> None:
     assert tasks.pick("ab", "x", 1000) == tasks.pick("ab", "x", 1000)
     assert tasks.pick("ab", "x", 10**9) != tasks.pick("ab", "y", 10**9)
@@ -338,6 +363,7 @@ def test_the_check_fails_when_a_name_outside_can_be_looked_up(
     monkeypatch.setattr(proxy, "connect_through", lambda _p, host: 200 if host == "ok" else 403)
     monkeypatch.setattr(proxy, "resolves", lambda _host: False)
     assert proxy.check("http://proxy:8080", "ok") == []
+    assert proxy.main(["control"]) == 1  # nothing answers anywhere: the check proves nothing
 
     monkeypatch.setattr(proxy, "resolves", lambda _host: True)
     assert proxy.check("http://proxy:8080", "ok") == [
@@ -346,7 +372,11 @@ def test_the_check_fails_when_a_name_outside_can_be_looked_up(
 
     monkeypatch.setattr(proxy, "resolves", lambda _host: False)
     monkeypatch.setattr(proxy, "reaches_directly", lambda host, _port=443: host[0].isdigit())
+    assert proxy.main(["control"]) == 0
     assert proxy.check("http://proxy:8080", "ok") == [
+        "the public address 1.1.1.1 was reached without the proxy",
+        "the public address 8.8.8.8 was reached without the proxy",
+        "the public address 2606:4700:4700::1111 was reached without the proxy",
         "the metadata address 169.254.169.254 was reached",
         "the metadata address 168.63.129.16 was reached",
     ]
@@ -418,6 +448,20 @@ def test_a_run_is_prepared_graded_and_summarised(tmp_path: Path) -> None:
     assert run.summary([]) == "No run was graded.\n"
 
 
+def test_the_median_of_an_even_number_of_runs_is_between_the_middle_two() -> None:
+    result = {
+        "task": "explain",
+        "arm": "docs",
+        "pydiggs": "0",
+        "seed": "0",
+        "passed": True,
+        "said_version": True,
+        "usage_errors": 0,
+    }
+    text = run.summary([{**result, "seconds": seconds} for seconds in (8.0, 2.0)])
+    assert "| explain (docs) | 2 of 2 | 2 of 2 | 0 | 5 |" in text
+
+
 def test_a_record_of_calls_that_cannot_be_trusted_is_not_read(tmp_path: Path) -> None:
     (tmp_path / "calls").mkdir()
     log = tmp_path / "calls" / "pydiggs.jsonl"
@@ -434,7 +478,7 @@ def test_a_record_of_calls_that_cannot_be_trusted_is_not_read(tmp_path: Path) ->
 
 
 def test_the_key_is_removed_from_every_file_that_is_kept(tmp_path: Path) -> None:
-    secret = "sk-test-0123456789abcdef"  # noqa: S105  # made up for this test
+    secret = "made-up-" * 4  # plainly not a key, so that no scanner takes it for one
     (tmp_path / "a").mkdir()
     (tmp_path / "a" / "transcript.txt").write_text(f"KEY={secret}\n{secret}", encoding="utf-8")
     (tmp_path / "a" / "clean.txt").write_text("nothing here", encoding="utf-8")
@@ -444,9 +488,12 @@ def test_the_key_is_removed_from_every_file_that_is_kept(tmp_path: Path) -> None
     (tmp_path / "a" / f"named-{secret}.txt").write_text("clean", encoding="utf-8")
     (tmp_path / "a" / f"folder-{secret}").mkdir()
     (tmp_path / "a" / f"folder-{secret}" / "inside.txt").write_text("clean", encoding="utf-8")
-    os.mkfifo(tmp_path / "a" / "pipe")  # reading one would wait for ever
+    expected = 5
+    if hasattr(os, "mkfifo"):  # not on Windows
+        os.mkfifo(tmp_path / "a" / "pipe")  # reading one would wait for ever
+        expected += 1
 
-    assert run.redact(tmp_path, secret) == 6
+    assert run.redact(tmp_path, secret) == expected
     assert sorted(p.name for p in (tmp_path / "a").iterdir()) == [
         "binary",
         "clean.txt",
