@@ -115,15 +115,19 @@ jobs:
   test-os:
     name: test (${{ matrix.os }}, 3.13)
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: ${{ matrix.minutes }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
+            minutes: 45
             extras: --all-extras
             skip: ""
+          # The Intel runners differ in speed: the same suite took 22 to 42 minutes on one
+          # day, and once passed 45.
           - os: macos-26-intel
+            minutes: 90
             extras: --all-extras --no-extra mcp
             skip: >-
               --ignore=tests/test_mcp_server.py
