@@ -13,7 +13,9 @@ pydiggs serve --mcp          # the host runs this; it waits for MCP messages on 
 ```
 
 It is built on the official MCP Python SDK (`mcp` 2.x) and works with hosts that speak
-either the initialize handshake or the stateless 2026-07-28 protocol.
+either the initialize handshake or the stateless 2026-07-28 protocol. On an Intel Mac,
+one of the SDK's dependencies has to be built first: see
+[Installation](installation.md#the-mcp-extra-on-an-intel-mac).
 
 !!! warning "Text from the file is untrusted data"
     The `message`, `location.xpath`, `location.gml_id` and `files[].path` fields of a
