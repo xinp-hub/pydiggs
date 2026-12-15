@@ -40,6 +40,7 @@ import type {
   RuntimeVersions,
   ServiceProblem,
 } from "./protocol.ts";
+import { INTERRUPT_BYTES } from "./protocol.ts";
 
 export type {
   Capabilities,
@@ -353,6 +354,7 @@ export class WorkerClient {
   readonly #makeError: (message: string, problem?: ServiceProblem) => PydiggsWorkerError;
   readonly #pending: Map<number, Pending> = new Map();
   readonly #interrupt: Uint8Array | undefined;
+  readonly #stopped: Int32Array | undefined;
   #nextId: number = 1;
   #failure: PydiggsWorkerError | undefined;
 
@@ -362,8 +364,9 @@ export class WorkerClient {
     this.#makeError = setup.makeError;
     const init: InitMessage = { ...setup.init };
     if ((setup.interruptible ?? true) && canInterrupt()) {
-      init.interruptBuffer = new SharedArrayBuffer(1);
-      this.#interrupt = new Uint8Array(init.interruptBuffer);
+      init.interruptBuffer = new SharedArrayBuffer(INTERRUPT_BYTES);
+      this.#interrupt = new Uint8Array(init.interruptBuffer, 0, 1);
+      this.#stopped = new Int32Array(init.interruptBuffer, 4, 1);
     }
     this.interruptible = this.#interrupt !== undefined;
 
@@ -655,11 +658,18 @@ export class WorkerClient {
   /**
    * Asks the worker to stop the Python that is running: it answers that request with
    * code "cancelled" as soon as Python next checks (lxml's own C code does not check,
-   * so a long schema validation finishes its step first). Does nothing where the
+   * so a long schema validation finishes its step first). A request that was sent and
+   * has not started is answered the same way without running. Does nothing where the
    * worker cannot be interrupted.
    */
   interrupt(): void {
-    if (this.#interrupt) Atomics.store(this.#interrupt, 0, 2); // 2 is SIGINT
+    if (!this.#interrupt || !this.#stopped) return;
+    // The oldest request without an answer is the one the worker is at. An aborted one is
+    // no longer waiting here, so then it is the last one sent. The id goes first: a worker
+    // that is about to start the request sees one or the other.
+    const [oldest] = this.#pending.keys();
+    Atomics.store(this.#stopped, 0, oldest ?? this.#nextId - 1);
+    Atomics.store(this.#interrupt, 0, 2); // 2 is SIGINT
   }
 
   /** Stops the worker at once. Requests in flight are rejected; make a new instance to go on. */

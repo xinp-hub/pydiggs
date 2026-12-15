@@ -17,6 +17,15 @@ matching pyDIGGS version number.
   self-host. Pyodide 314.0.8 ships the same Python (3.14.2) and the same lxml (6.1.3),
   and every method answers as before.
 
+### Fixed
+
+- A request that is cancelled before the worker has started it is not run. The worker
+  cleared the stop signal as it started each request, so a stop that came before then was
+  lost, and the work nobody waited for held up the next request. It showed when an app
+  cancelled requests in quick succession, such as a check on every keystroke: the next
+  answer came one to four seconds late in a test with a 5 MB document, and now comes at
+  once. No answer was wrong.
+
 ## [0.19.0] - 2026-12-14
 
 ### Changed

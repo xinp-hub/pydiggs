@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { createHash } from "node:crypto";
 
 import { DEFAULT_MAX_BYTES, PYDIGGS_VERSION } from "../src/generated/pins.ts";
-import type { InitMessage, ReplyMessage } from "../src/protocol.ts";
+import { INTERRUPT_BYTES, type InitMessage, type ReplyMessage } from "../src/protocol.ts";
 import {
   ABSOLUTE_MAX_BYTES,
   createWorkerCore,
@@ -314,6 +314,31 @@ test("an interrupt buffer is handed to Pyodide, and cleared before each request"
   await settle();
   assert.equal(new Uint8Array(shared)[0], 0);
   assert.equal(replies[1]?.type, "result");
+});
+
+test("a stop that comes before its request has started is kept, and spares the next", async () => {
+  const log: string[] = [];
+  const { replies, handle } = start(async () => fakePyodide(log, { setInterruptBuffer: () => {} }));
+  const shared = new SharedArrayBuffer(INTERRUPT_BYTES);
+  handle({ type: "init", maxBytes: 10, interruptBuffer: shared });
+  await until(() => replies.length === 1);
+
+  // Two requests given up one after the other: the client wrote the last id, then SIGINT.
+  new Int32Array(shared)[1] = 2;
+  new Uint8Array(shared)[0] = 2;
+  for (const [id, name] of [[1, "given-up.xml"], [2, "stopped.xml"], [3, "after.xml"]] as const) {
+    handle({ id, type: "validate", name, data: bytes(1) });
+  }
+  await until(() => replies.length === 4);
+  const cancelled = {
+    type: "error",
+    message: "The request was cancelled.",
+    problem: { code: "cancelled", detail: "The request was cancelled." },
+  };
+  assert.deepEqual(replies.slice(1, 3), [{ id: 1, ...cancelled }, { id: 2, ...cancelled }]);
+  assert.equal(replies[3]?.type, "result", "a stop for an earlier request does not stop the next");
+  assert.deepEqual(log.filter((line) => line.startsWith("validate")), ["validate after.xml 1 10"]);
+  assert.equal(new Uint8Array(shared)[0], 0);
 });
 
 test("a load failure is reported once, and each request then gets an error", async () => {

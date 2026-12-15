@@ -33,9 +33,11 @@ export interface InitMessage {
   /** Largest document accepted, in bytes. */
   maxBytes: number;
   /**
-   * One byte the page writes 2 (SIGINT) into to stop the Python that is running, as
-   * Pyodide's setInterruptBuffer documents. Absent where SharedArrayBuffer is not
-   * available (a page that is not cross-origin isolated).
+   * `INTERRUPT_BYTES` bytes. The page writes 2 (SIGINT) into the first to stop the Python
+   * that is running, as Pyodide's setInterruptBuffer documents, after writing the id of
+   * the request it means as the second 32-bit integer: the worker may not have started
+   * that request yet, and answers it and any before it as cancelled. Absent where SharedArrayBuffer is not available (a page that is not
+   * cross-origin isolated). A buffer of one byte, from an older client, names no request.
    */
   interruptBuffer?: SharedArrayBuffer;
   /** Node only: import specifier or file URL of Pyodide's `pyodide.mjs`. Default: "pyodide". */
@@ -47,6 +49,9 @@ export interface InitMessage {
   /** Node only, experimental: directory for a start-up snapshot of the Pyodide runtime. */
   startupSnapshotDir?: string;
 }
+
+/** The size of `interruptBuffer`: two 32-bit integers, the signal's byte in the first. */
+export const INTERRUPT_BYTES = 8;
 
 /** What a request asks of pydiggs's service layer, as the HTTP API does. */
 export type RequestKind =

@@ -334,6 +334,22 @@ test("aborting a running document interrupts the worker", async () => {
   controller.abort(new Error("stop"));
   await assert.rejects(promise, /stop/);
   assert.equal(buffer[0], 2);
+  const named = new Int32Array(worker.posted[0]!.message.interruptBuffer)[1];
+  assert.equal(named, worker.requests[0].id, "the stop names its request, which may not have started");
+});
+
+test("aborting a request without a document names it too", async () => {
+  const { worker, client } = start();
+  worker.reply({ type: "ready", versions: VERSIONS });
+  await client.ready;
+  const controller = new AbortController();
+  const promise = client.versions({ signal: controller.signal });
+  await tick();
+  controller.abort(new Error("stop"));
+  await assert.rejects(promise, /stop/);
+  const shared = worker.posted[0]!.message.interruptBuffer;
+  assert.equal(new Uint8Array(shared)[0], 2);
+  assert.equal(new Int32Array(shared)[1], worker.requests[0].id);
 });
 
 test("an idle worker is stopped after idleTimeoutMs and started again by the next request", async () => {
