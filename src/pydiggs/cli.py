@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import argparse
 import multiprocessing
+import re
 import sys
+from pathlib import Path
 
 from pydiggs import __version__, _serve_cli, validator
 from pydiggs.findings import _cli
@@ -75,6 +77,34 @@ _SUBCOMMANDS = {
     "map": _map,
     "capabilities": _capabilities,
 }
+
+
+#: File name endings that show a file was given where a command belongs.
+_FILE_SUFFIXES = frozenset({".xml", ".diggs", ".gml", ".ags"})
+#: A name that can be repeated in a command as it is: no space, quote or control character.
+_PLAIN_NAME = re.compile(r"[\w.:/\\][\w.:/\\-]*")
+
+
+def _file_hint(first: str) -> str | None:
+    """What to type instead of ``pydiggs FILE``; None when ``first`` is not a file or folder."""
+    path = Path(first)
+    suffix = path.suffix.lower()
+    if suffix not in _FILE_SUFFIXES:
+        try:
+            if not path.exists():
+                return None
+        except (OSError, ValueError):  # a name the system refuses is not a file
+            return None
+    name = first if _PLAIN_NAME.fullmatch(first) else "FILE"
+    check = (
+        f"To check an AGS4 file: pydiggs ags4 check {name}"
+        if suffix == ".ags"
+        else f"To check a DIGGS file: pydiggs validate {name}"
+    )
+    return (
+        f"\n{check}\n"
+        f"All commands: {', '.join(_SUBCOMMANDS)}. For one of them: pydiggs COMMAND --help"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -145,7 +175,14 @@ def main(argv: list[str] | None = None) -> int:
         help="Write validation logs to the current working directory (default: True)",
     )
 
-    args = parser.parse_args(args_in)
+    try:
+        args = parser.parse_args(args_in)
+    except SystemExit as exc:
+        # Only after a file name: the output for every other mistake stays as it was.
+        hint = _file_hint(args_in[0]) if exc.code and args_in else None
+        if hint is not None:
+            print(hint, file=sys.stderr)
+        raise
 
     # validator is a published lowercase class name; callers rely on keyword args.
     validation = validator(  # type: ignore[no-untyped-call]
