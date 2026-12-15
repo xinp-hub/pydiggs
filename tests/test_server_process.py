@@ -136,7 +136,8 @@ def test_a_worker_crash_is_a_fixed_500(fake_pool):
 
 @pytest.mark.timeout(180)
 def test_a_real_worker_times_out_and_is_replaced():
-    settings = dataclasses.replace(PROCESS, timeout_s=0.2)
+    # Less than the validation itself takes (under 0.1 s): a worker may already be up.
+    settings = dataclasses.replace(PROCESS, timeout_s=0.01)
     with TestClient(create_app(settings)) as client:
         response = client.post("/v1/validate", content=SCHEMA_ERROR.read_bytes(), headers=XML)
         assert response.status_code == 504 and response.json()["code"] == "timeout"

@@ -378,7 +378,8 @@ def test_a_worker_crash_is_a_fixed_500_without_paths(fake_pool):
 
 @pytest.mark.timeout(180)
 def test_a_real_worker_times_out_on_the_pair_and_is_replaced():
-    settings = dataclasses.replace(PROCESS, timeout_s=0.2)
+    # Less than the comparison itself takes (about 0.05 s): a worker may already be up.
+    settings = dataclasses.replace(PROCESS, timeout_s=0.01)
     old, new = OLD.read_bytes(), NEW.read_bytes()
     with TestClient(create_app(settings)) as client:
         response = client.post("/v1/diff", files=_files(old, new))
