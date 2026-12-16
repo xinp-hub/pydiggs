@@ -126,11 +126,13 @@ updates:
     commit-message:
       prefix: "ci"
 
-  # The images that build the release container (.github/builder-images/Dockerfile,
+  # The images that build the release container (docker/builder-images/Dockerfile,
   # read by publish.yml): binfmt, BuildKit and the SBOM scanner. They build and attest
-  # what ships, so each bump waits out the cooldown and gets its own reviewed PR.
+  # what ships, so each bump waits out the cooldown and gets its own reviewed PR. The file
+  # is not under .github/: GitHub refuses a Dependabot pull request that changes a file
+  # there, other than a workflow (every update of December 2026 failed with a 400).
   - package-ecosystem: docker
-    directory: /.github/builder-images
+    directory: /docker/builder-images
     schedule:
       interval: weekly
       day: monday
