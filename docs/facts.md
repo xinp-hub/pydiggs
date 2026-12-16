@@ -33,8 +33,16 @@ usage: pydiggs [-h] [--schema_path SCHEMA_PATH]
                {schema_check,schematron_check,dictionary_check,context_check}
                diggs_file
 
-A Python package for Data Interchange for Geotechnical and Geoenvironmental
-Specialists (DIGGS).
+pyDIGGS checks, reads, converts and compares DIGGS data. Start here:
+
+  pydiggs validate FILE...      check DIGGS files: every check, as findings
+                                (--format json or sarif for programs and CI)
+  pydiggs ags4 check FILE...    check AGS4 files against the AGS4 rules
+  pydiggs convert IN -o OUT     AGS4 to DIGGS, or DIGGS to AGS4 (--to ags4)
+  pydiggs diff OLD NEW          what changed between two DIGGS files
+
+The usage above is the older form: it runs one of four checks on one file and
+reports in text and log files.
 
 positional arguments:
   {schema_check,schematron_check,dictionary_check,context_check}
@@ -57,14 +65,17 @@ options:
                         Write validation logs to the current working directory
                         (default: True)
 
-Machine-readable findings (JSON, SARIF) for one or many files: pydiggs
-validate --help. Validation for other programs (stdio sidecar, HTTP, MCP):
-pydiggs serve --help. AGS4 files against the AGS4 rules: pydiggs ags4 check
---help. AGS4 to DIGGS and DIGGS to AGS4: pydiggs convert --help. What changed
-between two DIGGS files: pydiggs diff --help. Testing how software reads and
-writes DIGGS: pydiggs conformance --help. Your database tables to DIGGS and
-back: pydiggs tables --help, pydiggs map --help. Installed version: pydiggs
---version.
+More on each command:
+  pydiggs validate --help       findings (JSON, SARIF) for one or many files
+  pydiggs serve --help          validation for other programs (stdio sidecar,
+                                HTTP, MCP)
+  pydiggs ags4 check --help     AGS4 files against the AGS4 rules
+  pydiggs convert --help        AGS4 to DIGGS and DIGGS to AGS4
+  pydiggs diff --help           what changed between two DIGGS files
+  pydiggs conformance --help    testing how software reads and writes DIGGS
+  pydiggs tables --help         your database tables to DIGGS and back; also
+                                pydiggs map --help
+  pydiggs --version             the installed version
 ```
 
 #### `pydiggs ags4`
