@@ -15,7 +15,9 @@
 name: Newsletter
 
 on:
-  workflow_run:
+  # Deliberate, see the header: default-branch code only; the job runs only for a pushed
+  # v* tag's successful Release run and reads that commit's CHANGELOG.md as data.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [Release]
     types: [completed]
   workflow_dispatch:

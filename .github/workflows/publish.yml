@@ -27,6 +27,12 @@ on:
 permissions:
   contents: read
 
+# No job here restores or saves a GitHub Actions cache: an entry poisoned by another
+# workflow would otherwise reach what this one publishes. cache-mode is GitHub's own
+# switch (September 2026) and covers every action; the per-action settings below stay
+# as a second line.
+cache-mode: none
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -82,7 +88,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME#v}"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             tag="$(uv run --no-project python -c "import re,pathlib;print(re.search(r'__version__ = \"([^\"]+)\"', pathlib.Path('src/pydiggs/__init__.py').read_text()).group(1))")"
           fi
           code="$(uv run --no-project python -c "import re,pathlib;print(re.search(r'__version__ = \"([^\"]+)\"', pathlib.Path('src/pydiggs/__init__.py').read_text()).group(1))")"

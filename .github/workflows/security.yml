@@ -75,9 +75,32 @@ jobs:
           persist-credentials: false
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
         with:
-          languages: python
+          # actions: the workflows themselves (untrusted input in run:, unsafe checkouts).
+          languages: python, actions
           queries: security-extended
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+
+  # The workflows hold the publishing identities, so they are audited like code. zizmor
+  # comes from uv.lock (the audit group), so Dependabot moves it and its findings change in
+  # a reviewed pull request, never under a merge. --offline: the audits that call the
+  # GitHub API are left out, so a rate limit cannot fail the job. A deliberate pattern is
+  # kept with a `# zizmor: ignore[<audit>]` comment on the line, saying why.
+  workflow-audit:
+    name: workflow audit
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e  # v10.4.1
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: zizmor
+        env:
+          UV_FROZEN: "1"
+        run: uv run --only-group audit zizmor --offline --no-progress --format github .
 
   secret-scan:
     name: secret scan
@@ -99,7 +122,7 @@ jobs:
   all-green:
     name: all green
     if: always()
-    needs: [audit, dependency-review, codeql, secret-scan]
+    needs: [audit, dependency-review, codeql, workflow-audit, secret-scan]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

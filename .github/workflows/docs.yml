@@ -24,13 +24,21 @@ name: Deploy Documentation
 on:
   push:
     branches: [master]
-  workflow_run:
+  # Deliberate, see the header: whatever started it, the run builds the default branch and
+  # the newest tag PyPI lists. Nothing from the Release run is checked out or read.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [Release]
     types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# No job here restores or saves a GitHub Actions cache: an entry poisoned by another
+# workflow would otherwise reach what this one publishes. cache-mode is GitHub's own
+# switch (September 2026) and covers every action; the per-action settings below stay
+# as a second line.
+cache-mode: none
 
 concurrency:
   group: pages
@@ -74,6 +82,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
           node-version: "24"
+          package-manager-cache: false
       - name: Find the newest release tag
         id: tag
         working-directory: dev
@@ -88,7 +97,9 @@ jobs:
           persist-credentials: false
       # The video tutorials (docs/tutorials/*.yml; format in tools/tutorials/README.md). VHS records
       # the terminal with the runner's Chrome, ttyd serves it, ffmpeg encodes. Static
-      # binaries, each pinned by sha256, into a directory on PATH: no root, no apt.
+      # binaries, each pinned by sha256, into $RUNNER_TEMP/tutorial-bin: no root, no apt.
+      # Only the render step puts it on PATH; nothing is written to $GITHUB_PATH, so no
+      # later step runs a binary it did not ask for.
       - name: Install the tutorial renderer
         env:
           VHS_URL: https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Linux_x86_64.tar.gz
@@ -114,7 +125,6 @@ jobs:
           fetch "$FFMPEG_URL" "$bin/ffmpeg" "$FFMPEG_SHA256"
           fetch "$FFPROBE_URL" "$bin/ffprobe" "$FFPROBE_SHA256"
           chmod +x "$bin"/*
-          echo "$bin" >> "$GITHUB_PATH"
       # Rendered into each checkout's build/tutorials/, where the mkdocs hook finds them. The
       # renderer has its own locked environment (tools/tutorials/build.py.lock); the
       # checkout's .venv/bin goes first on PATH, so the videos run that checkout's pydiggs.
@@ -126,6 +136,7 @@ jobs:
           TUTORIALS_CHROME_CHANNEL: chrome
         run: |
           set -euo pipefail
+          export PATH="$RUNNER_TEMP/tutorial-bin:$PATH"
           render() {
             (cd "$1" && uv sync --group docs --group dev &&
               TUTORIALS_PACKAGE_VERSION="$(.venv/bin/python -c 'import pydiggs; print(pydiggs.__version__)')" \
