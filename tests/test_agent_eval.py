@@ -197,6 +197,11 @@ def test_pick_depends_on_the_seed_and_the_label_only() -> None:
     assert all(0 <= tasks.pick(str(n), "x", 3) < 3 for n in range(50))
 
 
+def test_the_a0_tasks_are_still_there() -> None:
+    # A0's numbers can be repeated only while its three tasks stay as they are.
+    assert set(tasks.A0_TASKS) <= set(tasks.TASKS)
+
+
 def test_no_prompt_names_a_command_an_option_or_a_function() -> None:
     # A prompt is what a user would say. Naming the command would be the answer.
     for task in tasks.TASKS.values():
@@ -530,10 +535,13 @@ def test_the_key_is_removed_from_every_file_that_is_kept(tmp_path: Path) -> None
 
 
 def test_the_workflow_is_started_by_hand_only() -> None:
+    # Never by a pull request, whose documentation is text from anywhere, and on no schedule:
+    # each run is spent on purpose (the owner's choice, 2026-12-16).
     text = WORKFLOW.read_text(encoding="utf-8")
     trigger = text[text.index("\non:\n") : text.index("\npermissions:\n")]
     assert re.findall(r"^  (\w+):", trigger, re.MULTILINE) == ["workflow_dispatch"]
     assert "pull_request" not in trigger
+    assert "workflow_run" not in trigger
 
 
 def test_the_workflow_can_only_read_the_repository() -> None:
@@ -576,8 +584,11 @@ def test_the_agent_gets_no_privilege_and_its_work_is_kept_only_when_asked() -> N
     assert "path: runs/\n" in uploads[1]
 
 
-def test_every_task_of_the_workflow_exists() -> None:
+def test_the_workflow_runs_every_task_and_the_trial_s_three() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
-    listed = re.search(r"task: \[([^\]]+)\]", text)
-    assert listed is not None
-    assert sorted(t.strip() for t in listed.group(1).split(",")) == TASK_IDS
+    lists = [json.loads(found) for found in re.findall(r"'(\[[^']+\])'", text)]
+    assert len(lists) == 2
+    a0, every = lists
+    assert a0 == list(tasks.A0_TASKS)
+    assert sorted(every) == TASK_IDS
+    assert every[: len(a0)] == a0

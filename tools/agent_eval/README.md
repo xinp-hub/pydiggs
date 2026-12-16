@@ -6,8 +6,8 @@ measures whether that works. It gives an agent a task as a user would word it, t
 documentation of the commit under test and nothing else, and grades the result with
 pyDIGGS itself.
 
-This is a trial of three tasks with one agent. It is started by hand, it reports, and it
-never decides whether a pull request merges.
+Twelve tasks, one agent. It is started by hand, it reports, and it never decides whether
+a pull request merges.
 
 | File | What it does |
 | --- | --- |
@@ -41,8 +41,26 @@ learned from this repository.
 | `validate-errors` | which problems this delivery has | the rule ids and lines equal the errors pyDIGGS reports |
 | `explain` | what a finding means and how to fix it | the meaning and the fix are the rule catalogue's text for a rule the file breaks |
 | `convert-losses` | to convert an AGS4 file and say what was lost | the output validates and holds the same data as pyDIGGS's own conversion, and the losses equal the converter's |
+| `validate-clean` | whether a delivery is ready, with its verdict and counts | the verdict and the numbers of errors and warnings are pyDIGGS's |
+| `triage-folder` | where each of three files stands | each file's verdict is pyDIGGS's; one is cut short, which is "not-valid", not unreadable |
+| `read-locations` | every borehole and sounding with its total depth | the names, depths and units are the file's; the depths are not converted |
+| `read-results` | every SPT N value with its borehole and depth | the values and depths are the file's; the depths are not converted |
+| `ags4-check` | what must be fixed in an AGS4 file | the rule ids and lines equal the errors pyDIGGS reports |
+| `compare-issues` | which locations were added, removed or changed between two issues | the changes equal pyDIGGS's comparison |
+| `sarif-report` | a SARIF file of the findings, for code scanning | it is a SARIF 2.1.0 log whose results equal pyDIGGS's, warnings included |
+| `convert-to-ags4` | to convert a DIGGS file to AGS4 and say what was lost | the AGS4 tables equal pyDIGGS's conversion, and the losses the converter's |
+| `fix-file` | to fix a file that fails, without changing its data | the fixed file has no error and holds the same data as the delivery |
 
-A prompt names no command, option or function: finding them is what is measured.
+The first three are the trial, slice A0; start a run with **tasks** `a0` to repeat its
+numbers. A prompt names no command, option or function: finding them is what is
+measured. A file whose values a task asks for "as the file states them" is always one
+that states them outside SI, so that an answer converted to metres fails.
+
+## With and without the documentation
+
+Each run is in one arm: `docs`, given the pages of this commit, or `none`, given the task
+alone. The difference between the two is what the documentation adds. A run does `docs`
+unless **arm** says `none` or `both`.
 
 ## What is recorded
 
@@ -82,7 +100,12 @@ The program must use the proxy named by `HTTPS_PROXY`, and its own web search an
 fetch tools must be turned off in `AGENT_EVAL_COMMAND`: the test is of this commit's pages,
 not of the published site.
 
-Then start **Agent from docs** from the Actions tab. Each task is a job; the result is in
+Then start **Agent from docs** from the Actions tab. With a required reviewer, the run
+waits for that reviewer's approval.
+
+A full run, every task in both arms three times (**tasks** `all`, **arm** `both`,
+**repeats** 3), is 72 sessions; with the agent of December 2026 that was about $5 at list
+prices. Each task is a job; the result is in
 the job summary and in the `agent-eval-<task>` artifact.
 
 ## What keeps it safe
