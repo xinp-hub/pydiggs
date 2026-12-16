@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-PINS = ROOT / ".github" / "builder-images" / "Dockerfile"
+PINS = ROOT / "docker" / "builder-images" / "Dockerfile"
 PUBLISH = ROOT / ".github" / "workflows" / "publish.yml"
 STAGES = ("binfmt", "buildkit", "sbom")
 #: The same rule publish.yml's "Read the builder image pins" step enforces.

@@ -338,7 +338,7 @@ jobs:
           [[ "$sha" =~ ^[0-9a-f]{64}$ ]]
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
       # The images these actions and BuildKit run (they build and attest the image) are
-      # pinned by index digest in .github/builder-images/Dockerfile, which Dependabot
+      # pinned by index digest in docker/builder-images/Dockerfile, which Dependabot
       # bumps under the 14-day rule. No binfmt image cache on this path.
       - name: Read the builder image pins
         id: builders
@@ -346,7 +346,7 @@ jobs:
           set -euo pipefail
           for stage in binfmt buildkit sbom; do
             ref="$(awk -v s="$stage" '$1 == "FROM" && $3 == "AS" && $4 == s {print $2}' \
-              .github/builder-images/Dockerfile)"
+              docker/builder-images/Dockerfile)"
             [[ "$ref" =~ ^[a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$ ]] \
               || { echo "::error::no digest-pinned '$stage' image: '$ref'"; exit 1; }
             echo "$stage=$ref" >> "$GITHUB_OUTPUT"
