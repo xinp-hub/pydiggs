@@ -59,7 +59,7 @@ jobs:
       pull-requests: read # list commits; Dependabot metadata
       statuses: write # mark `merge policy` pending on the head until a decision lands
     outputs:
-      tier: ${{ steps.tier.outputs.tier }}
+      tier: ${{ steps.tier.outputs.tier || steps.fork.outputs.tier }}
     steps:
       - name: Mark the decision pending
         env:
@@ -69,21 +69,26 @@ jobs:
         run: >-
           gh api "repos/$GH_REPO/statuses/$HEAD_SHA" -f state=pending
           -f context="$STATUS_CONTEXT" -f description="Deciding the risk tier"
+      # A pull request from a fork is Tier 2 whatever it changes, so its code is never
+      # checked out here: actions/checkout refuses a fork's head under pull_request_target,
+      # and the setting that would allow it (allow-unsafe-pr-checkout) is not used. A head
+      # repository that no longer exists is treated as a fork.
+      - name: A fork is Tier 2
+        id: fork
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "tier=2" >> "$GITHUB_OUTPUT"
+          echo "### Tier 2: a pull request from a fork waits for a human" >> "$GITHUB_STEP_SUMMARY"
       - name: Check out the pull request (data only, never executed)
+        if: github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: head
           fetch-depth: 0
           persist-credentials: false
-          # actions/checkout refuses a fork's head under pull_request_target without
-          # this. It is safe here only because of what the step name says: the files
-          # are read by git and griffe (--no-inspection) and nothing from head/ is
-          # installed, imported, built or run. Without it a fork's pull request could
-          # not be classified at all. The review job does not set it: it runs for
-          # Tier 1 only, and a fork is never Tier 1.
-          allow-unsafe-pr-checkout: true
       - name: List the pull request's commits
+        if: github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -95,6 +100,7 @@ jobs:
       # Commit logins come from commit emails, which anyone can set. The activity log
       # records who GitHub authenticated for every push, force-push and branch creation.
       - name: List who pushed to the head branch
+        if: github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -106,7 +112,7 @@ jobs:
           | jq -s 'add // []' > "$RUNNER_TEMP/pushers.json"
       - name: Dependabot metadata
         id: deps
-        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'dependabot[bot]'
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98  # v3
       - name: Save the dependency list
         if: steps.deps.outcome == 'success'
@@ -114,12 +120,12 @@ jobs:
           DEPS: ${{ steps.deps.outputs.updated-dependencies-json }}
         run: printf '%s' "$DEPS" > "$RUNNER_TEMP/deps.json"
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e  # v10.4.1
-        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
         with:
           enable-cache: false # the cache here would be the base branch's
       - name: Public API check (griffe reads source, it does not import it)
         id: api
-        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
         working-directory: head
         env:
           BASE_SHA: ${{ github.sha }}
@@ -137,6 +143,7 @@ jobs:
           fi
       - name: Classify
         id: tier
+        if: github.event.pull_request.head.repo.full_name == github.repository
         uses: xinp-hub/repo-policy/classify@f0855f43d6e937d37d5fb00b7fe3555cf3c8f09e # v1.1.0
         with:
           working-directory: head

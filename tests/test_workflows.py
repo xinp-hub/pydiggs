@@ -18,10 +18,23 @@ ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 SETUP_UV = "astral-sh/setup-uv@"
 ONLY_MANAGED = re.compile(r"^  UV_PYTHON_PREFERENCE: only-managed$", re.MULTILINE)
-#: The top-level keys GitHub Actions accepts in a workflow file.
+#: The top-level keys GitHub Actions accepts in a workflow file (cache-mode since
+#: September 2026).
 WORKFLOW_KEYS = frozenset(
-    {"name", "run-name", "on", "permissions", "env", "defaults", "concurrency", "jobs"}
+    {
+        "name",
+        "run-name",
+        "on",
+        "permissions",
+        "env",
+        "defaults",
+        "concurrency",
+        "cache-mode",
+        "jobs",
+    }
 )
+#: Workflows that publish (PyPI, npm, the docs site): no job may restore or save a cache.
+PUBLISHING = ("publish.yml", "js-publish.yml", "docs.yml")
 TOP_LEVEL_ENV = re.compile(r"^env:\n((?:  .*\n|\n)+)", re.MULTILINE)
 
 pytestmark = pytest.mark.skipif(not WORKFLOWS, reason="not a repository checkout")
@@ -75,6 +88,20 @@ def test_every_workflow_is_a_workflow(path: Path) -> None:
     keys = {"on" if key is True else key for key in workflow}
     assert {"on", "jobs"} <= keys, f"{path.name} has no trigger or no jobs"
     assert keys <= WORKFLOW_KEYS, f"{path.name}: GitHub refuses the keys {keys - WORKFLOW_KEYS}"
+
+
+@pytest.mark.parametrize("name", PUBLISHING)
+def test_a_publishing_workflow_uses_no_cache(name: str) -> None:
+    # A cache entry is shared across workflows of the default branch, so one poisoned by
+    # another workflow would reach the artifact. cache-mode: none is GitHub's switch for
+    # every action; setup-uv and setup-node are also told not to cache.
+    yaml = pytest.importorskip("yaml")
+    text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+    assert yaml.safe_load(text).get("cache-mode") == "none", f"{name} needs cache-mode: none"
+    assert "enable-cache: true" not in text
+    assert re.search(r"^\s+cache:", text, re.MULTILINE) is None
+    for step in re.finditer(r"uses: actions/setup-node@.*\n((?:\s{8,}.*\n)+)", text):
+        assert "package-manager-cache: false" in step.group(1), f"{name}: setup-node caches"
 
 
 def test_the_docs_check_trusts_only_what_a_cdn_cannot_serve_stale() -> None:

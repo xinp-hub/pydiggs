@@ -303,7 +303,9 @@ def test_the_docs_workflow_builds_the_client_before_the_site() -> None:
     workflow = _read(ROOT / ".github" / "workflows" / "docs.yml")
     node = re.search(r"uses: actions/setup-node@([0-9a-f]{40})  # v", workflow)
     assert node, "setup-node must be pinned by its full commit SHA"
-    assert "cache:" not in workflow[node.start() : workflow.index("- name:", node.start())]
+    setup = workflow[node.start() : workflow.index("- name:", node.start())]
+    assert re.search(r"^\s+cache:", setup, re.MULTILINE) is None
+    assert "package-manager-cache: false" in setup
     assert re.search(r"^permissions:\n  contents: read$", workflow, re.MULTILINE)
     dev = workflow[workflow.index("- name: Build dev") : workflow.index("- name: Build latest")]
     assert 'CONFORMANCE_CLIENT_REQUIRE: "1"' in dev

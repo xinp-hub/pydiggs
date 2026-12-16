@@ -119,7 +119,9 @@ jobs:
           name: under-test
           path: ${{ runner.temp }}/out
       - name: Install the packed package and the wheel into the test app
-        run: |
+        # npm install of the tarball this run packed, not of a registry package: testing
+        # that tarball is the point.
+        run: | # zizmor: ignore[adhoc-packages]
           set -euo pipefail
           npm ci --ignore-scripts
           npm install --no-save --ignore-scripts "$RUNNER_TEMP"/out/pydiggs-client-*.tgz
@@ -197,7 +199,9 @@ jobs:
           name: under-test
           path: ${{ runner.temp }}/out
       - name: Install the packed package and the wheel into the app
-        run: |
+        # npm install of the tarball this run packed, not of a registry package: testing
+        # that tarball is the point.
+        run: | # zizmor: ignore[adhoc-packages]
           set -euo pipefail
           npm ci --ignore-scripts
           npm install --no-save --ignore-scripts "$RUNNER_TEMP"/out/pydiggs-client-*.tgz
