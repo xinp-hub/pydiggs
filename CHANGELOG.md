@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.24.1] - 2026-12-16
+
 ### Changed
 
 - **Release emails lead with the news.** The subject names the release's main change,
@@ -22,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   error (exit status 2), and the message now ends with the command that checks the file,
   `pydiggs validate delivery.xml` (for an AGS4 file, `pydiggs ags4 check`), and the list
   of commands. Before, it named only the four older `*_check` commands.
+- **`pydiggs --help` starts with the commands to use:** `validate`, `ags4 check`,
+  `convert` and `diff`, then the other commands. The older form it describes below, which
+  runs one of four checks on its own, works and is shown as it was. Before, the help
+  named the current commands only in its last paragraph.
 
 ### Fixed
 
@@ -2197,7 +2203,8 @@ Stable release of the DIGGS 3.0 and packaging work first shipped as 1.0.0a1.
 ### Changed
 - License Apache-2.0; optional log output CLI control; docs updates.
 
-[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.24.0...HEAD
+[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.24.1...HEAD
+[1.24.1]: https://github.com/xinp-hub/pydiggs/compare/v1.24.0...v1.24.1
 [1.24.0]: https://github.com/xinp-hub/pydiggs/compare/v1.23.2...v1.24.0
 [1.23.2]: https://github.com/xinp-hub/pydiggs/compare/v1.23.1...v1.23.2
 [1.23.1]: https://github.com/xinp-hub/pydiggs/compare/v1.23.0...v1.23.1

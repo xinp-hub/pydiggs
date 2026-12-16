@@ -103,6 +103,18 @@ def test_cli_other_mistakes_get_no_hint(arguments, capsys):
     assert "pydiggs validate" not in capsys.readouterr().err
 
 
+def test_cli_help_starts_with_the_commands_to_use(capsys, monkeypatch):
+    # Someone who reads only the start of the help, as `pydiggs --help | head` does, must
+    # find the current commands there (agent-from-docs trial, 2026-12-16).
+    monkeypatch.delenv("FORCE_COLOR", raising=False)
+    with pytest.raises(SystemExit) as exc:
+        main(["--help"])
+    assert exc.value.code == 0
+    first = capsys.readouterr().out.splitlines()[:20]
+    for command in ("validate FILE", "ags4 check FILE", "convert IN -o OUT", "diff OLD NEW"):
+        assert any(f"pydiggs {command}" in line for line in first), command
+
+
 def test_cli_dictionary_and_schematron():
     assert (
         main(
