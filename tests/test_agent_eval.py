@@ -716,3 +716,52 @@ def test_triage_diagnostics_scan_submitted_rows_once(monkeypatch: pytest.MonkeyP
         result = tasks._triage_counts({}, {"files": [{"name": "x", "verdict": "valid"}] * n})
         assert result["recognized_verdicts"] == n
         assert calls == 2 * n
+
+
+def test_revisions_share_prompt_and_inputs_but_change_pages(tmp_path: Path) -> None:
+    site = _site(tmp_path)
+    old = tmp_path / "baseline"
+    old.mkdir()
+    (old / "llms.txt").write_text(INDEX, encoding="utf-8")
+    (old / "llms-full.txt").write_text(FULL + "\nPrior text", encoding="utf-8")
+    plan = run.plan(3, "revisions", compare=True)
+    assert len(plan) == 12
+    results = []
+    prompts = set()
+    for i, profile, arm, seed in plan:
+        folder = tmp_path / f"{profile}-{arm}-{i}"
+        record = run.prepare(
+            "triage-folder",
+            folder,
+            seed,
+            old if arm == "baseline" else site,
+            profile,
+            baseline=arm == "baseline",
+        )
+        assert record["arm"] == arm
+        prompts.add((folder / "prompt.txt").read_bytes())
+        results.append({**record, "agent_status": 0, "passed": False})
+    assert len(prompts) == 1
+    assert {row["arm"] for row in results} == {"docs", "baseline"}
+    assert run.complete_comparison(results, revisions=True)
+    assert not run.complete_comparison(results)
+    changed = [{**results[0], "docs_sha256": "changed"}, *results[1:]]
+    assert not run.complete_comparison(changed, revisions=True)
+    missing = [{**row, "docs_sha256": None} for row in results]
+    assert not run.complete_comparison(missing, revisions=True)
+    with pytest.raises(ValueError, match="three seeds"):
+        run.plan(1, "revisions", compare=True)
+    with pytest.raises(ValueError, match="two profiles"):
+        run.plan(3, "revisions", compare=False)
+    identical = [{**r, "docs_sha256": results[0]["docs_sha256"]} for r in results]
+    assert not run.complete_comparison(identical, revisions=True)
+
+
+def test_revision_pilot_is_bounded_and_pins_only_documentation() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "options: [docs, none, both, revisions]" in text
+    assert '"$ARM" == revisions && "$COMPARE" != true' in text
+    assert "ee9be91b652e226478db57664008815fa4fa0c80" in text
+    assert "docs/agents.md docs/findings.md" in text
+    assert "docs=(--docs baseline-site --baseline)" in text
+    assert "options=(--compare --revisions)" in text

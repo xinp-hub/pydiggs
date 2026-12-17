@@ -87,6 +87,20 @@ and preserves the available result artifacts. A wrong answer still counts as a g
 Compare outcomes on the same seed within each arm.
 Three inputs are a pilot. Keep the results separate from the historical A1 scores.
 
+### Compare two versions of the folder guidance
+
+Choose **arm** `revisions` instead of `both` with the same settings above. This
+also runs 12 sessions. Both groups get the same prompt, the same offline index
+and the same input files for each seed. The `docs` group gets the current pages.
+The `baseline` group gets the agent guide and findings reference from
+[`ee9be91`](https://github.com/xinp-hub/pydiggs/commit/ee9be91b652e226478db57664008815fa4fa0c80).
+Both builds use the current code, dependencies and remaining pages.
+
+The runner records a SHA-256 digest of the offline files before each agent starts.
+The summary requires one consistent digest per group and distinct digests between
+groups. Compare paired grades within each model. Keep this pilot separate from the
+earlier comparison with no documentation.
+
 ## What is recorded
 
 For a triage answer with a list of objects, `triage` counts rows missing one or both

@@ -27,12 +27,12 @@ on:
         options: [all, a0, read-results, triage-folder]
         default: all
       arm:
-        description: What the agent is given besides the task
+        description: Choose revisions only for the matched original vs revised documentation pilot
         type: choice
-        options: [docs, none, both]
+        options: [docs, none, both, revisions]
         default: docs
       compare:
-        description: Compare two configured agents on triage-folder only (both arms, 3 repeats, no work)
+        description: Compare two agents on triage-folder (both or revisions, 3 repeats, no work)
         type: boolean
         default: false
       keep_work:
@@ -94,9 +94,12 @@ jobs:
           HAS_KEY: ${{ secrets.AGENT_EVAL_API_KEY != '' }}
         run: |
           problem=0
+          if [[ "$ARM" == revisions && "$COMPARE" != true ]]; then
+            echo "::error::The revisions arm requires comparison mode"; exit 1
+          fi
           if [[ "$COMPARE" == true ]]; then
-            if [[ "$TASKS" != triage-folder || "$ARM" != both || "$REPEATS" != 3 || "$KEEP_WORK" != false ]]; then
-              echo "::error::Comparison requires triage-folder, both arms, 3 repeats and keep_work off"; exit 1
+            if [[ "$TASKS" != triage-folder || ( "$ARM" != both && "$ARM" != revisions ) || "$REPEATS" != 3 || "$KEEP_WORK" != false ]]; then
+              echo "::error::Comparison requires triage-folder, both or revisions, 3 repeats and keep_work off"; exit 1
             fi
             if [[ -z "$COMMAND_A" || -z "$COMMAND_B" || "$COMMAND_A" == "$COMMAND_B" ]]; then
               echo "::error::Set two distinct comparison commands in agent-eval"; exit 1
@@ -111,7 +114,7 @@ jobs:
           if ! [[ "$REPEATS" =~ ^[0-9]+$ ]] || [ "$REPEATS" -lt 1 ] || [ "$REPEATS" -gt 20 ]; then
             echo "::error::repeats must be a number from 1 to 20"; problem=1
           fi
-          case "$ARM" in docs|none|both) ;; *) echo "::error::arm must be docs, none or both"; problem=1 ;; esac
+          case "$ARM" in docs|none|both|revisions) ;; *) echo "::error::arm must be docs, none, both or revisions"; problem=1 ;; esac
           exit "$problem"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
@@ -122,6 +125,22 @@ jobs:
         run: uv build --wheel
       - name: Build the documentation of this commit
         run: uv run --group docs mkdocs build --strict
+      # Build both sites with this commit's code and dependencies. Only the two
+      # Markdown pages come from the commit used in the original pilot.
+      - name: Build the original triage guidance
+        if: inputs.arm == 'revisions'
+        run: |
+          baseline=ee9be91b652e226478db57664008815fa4fa0c80
+          git fetch --no-tags --depth=1 origin "$baseline"
+          original=$(mktemp -d)
+          git archive HEAD | tar -x -C "$original"
+          for page in docs/agents.md docs/findings.md; do
+            git show "$baseline:$page" > "$original/$page"
+          done
+          uv run --group docs mkdocs build --strict --config-file "$original/mkdocs.yml" --site-dir "$PWD/baseline-site"
+          if cmp -s site/llms-full.txt baseline-site/llms-full.txt; then
+            echo "::error::The two documentation versions are identical"; exit 1
+          fi
       - name: Build the agent's image
         env:
           INSTALL: ${{ vars.AGENT_EVAL_INSTALL }}
@@ -175,6 +194,7 @@ jobs:
             esac
             docs=()
             if [ "$arm" = docs ]; then docs=(--docs site); fi
+            if [ "$arm" = baseline ]; then docs=(--docs baseline-site --baseline); fi
             env -u AGENT_EVAL_API_KEY \
               uv run --extra frames python tools/agent_eval/run.py prepare --task "$TASK" --run "$run" \
                 --seed "$seed" --profile "$profile" "${docs[@]}"
@@ -228,6 +248,7 @@ jobs:
           {
             options=()
             if [[ "$COMPARE" == true ]]; then options=(--compare); fi
+            if [[ "$ARM" == revisions ]]; then options=(--compare --revisions); fi
             uv run python tools/agent_eval/run.py summary runs "${options[@]}"
             echo
             echo "Tunnels the proxy opened, and requests it refused:"

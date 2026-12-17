@@ -14,6 +14,8 @@ pydiggs validate site/ --format sarif --output pydiggs.sarif
 from pydiggs import validate
 
 report = validate("site/BH-01.xml")
+report.status  # How pyDIGGS processed the file
+report.verdict  # The validation result to report for this file
 report.ok  # False if any finding is an error
 report.diggs_version  # "2.5.a", "2.6" or "3.0.0" ("3.1-dev" only when asked for)
 report.counts  # {"error": 2, "warning": 31, "info": 20}
@@ -240,6 +242,14 @@ pydiggs validate PATH... [--format text|json|sarif] [--output FILE]
 | 2 | Usage error, no input files found, a broken schema/dictionary/Schematron input, or any input that could not be read. 2 outranks 1. |
 
 ## The JSON document
+
+For a folder summary, copy each file’s `path` and `verdict` from `files`. The Python
+equivalent is `report.verdict`. Preserve the spelling and hyphens so downstream tools
+can distinguish `valid` from `valid-with-warnings` and `partly-checked`.
+
+The `status` field describes processing. In the example below, pyDIGGS checked the
+file (`checked`) and the schema check failed, so the verdict is `not-valid`.
+See [Check a folder](agents.md#check-a-folder) for a Python example.
 
 The format is **diggs-findings 1.3**, described by a JSON Schema (draft 2020-12) that
 ships inside the package (`pydiggs/findings/diggs-findings-1.3.schema.json`) and is

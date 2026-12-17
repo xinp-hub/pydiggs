@@ -34,7 +34,7 @@ answer:
 |---|---|
 | 0 | no errors |
 | 1 | the file has errors: a normal result, not a failure of the tool |
-| 2 | a file could not be read |
+| 2 | an input could not be read, no files were found, or the command or its resources were invalid |
 
 Each finding has a `rule_id`, a `severity`, a `message` and, where known, a line and an
 XPath. To explain a rule or suggest a fix, look it up; do not guess from its name:
@@ -49,6 +49,36 @@ print(info.guidance)
 
 The MCP tool `explain_rule` and the HTTP API return the same text. There is no
 `pydiggs explain` command.
+
+## Check a folder
+
+To check a delivery including subfolders, run `pydiggs validate --format json site/`.
+Read each entry in `files` even when the command exits with code 1. Pair its `path`
+with its **`verdict`** exactly as returned. The `status` describes processing. A file
+can have `"status": "checked"` and `"verdict": "not-valid"` if a check found an error.
+
+For a list of file names and verdicts from a single folder, use `report.verdict` in
+Python. This example skips subfolders and symbolic links and continues past unreadable
+files.
+
+```python
+from pathlib import Path
+
+import pydiggs
+
+for path in sorted(Path("site").glob("*.xml")):
+    if path.is_symlink() or not path.is_file():
+        continue
+    try:
+        report = pydiggs.validate(path)
+    except pydiggs.InstanceReadError:
+        print(path.name, "unreadable")
+    else:
+        print(path.name, report.verdict)
+```
+
+Keep the relative path when listing files from several folders so that files with
+the same name stay distinct. See [the JSON fields](findings.md#the-json-document).
 
 ## Read, convert, compare
 
