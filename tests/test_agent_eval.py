@@ -584,10 +584,26 @@ def test_the_agent_gets_no_privilege_and_its_work_is_kept_only_when_asked() -> N
     assert "path: runs/\n" in uploads[1]
 
 
+@pytest.mark.parametrize("stage", ["prepare", "grade"])
+def test_read_results_has_frames_on_the_runner(stage: str) -> None:
+    # Both fixture generation and grading use frames. The agent has its own image.
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert f"uv run --extra frames python tools/agent_eval/run.py {stage} " in text
+
+
+def test_the_workflow_can_repeat_read_results_alone() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    choice = text.split("      tasks:", 1)[1].split("      arm:", 1)[0]
+    assert re.search(r"options: \[[^\]]*\bread-results\b", choice)
+    assert "default: all" in choice
+    assert re.search(r"""inputs\.tasks == 'read-results'\s+&&\s+'\["read-results"\]'""", text)
+
+
 def test_the_workflow_runs_every_task_and_the_trial_s_three() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     lists = [json.loads(found) for found in re.findall(r"'(\[[^']+\])'", text)]
-    assert len(lists) == 2
+    assert len(lists) == 3
+    lists.remove(["read-results"])
     a0, every = lists
     assert a0 == list(tasks.A0_TASKS)
     assert sorted(every) == TASK_IDS
