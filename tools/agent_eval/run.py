@@ -23,6 +23,7 @@ Grading starts no agent and calls no model: see tasks.py.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import secrets
@@ -55,7 +56,22 @@ _DOCS_NOTE = (
 _NO_DOCS_NOTE = "\n\nYou have no access to the internet."
 
 
-def prepare(task_id: str, run: Path, seed: str | None, site: Path | None) -> dict[str, Any]:
+def plan(repeats: int, arm: str, *, compare: bool) -> list[tuple[int, str, str, str]]:
+    """Randomize order within each independent seed, sharing it across conditions."""
+    arms = ("docs", "none") if arm == "both" else (arm,)
+    profiles = ("a", "b") if compare else ("default",)
+    sessions = []
+    for i in range(1, repeats + 1):
+        seed = secrets.token_hex(8)
+        block = [(i, p, a, seed) for p in profiles for a in arms]
+        secrets.SystemRandom().shuffle(block)
+        sessions.extend(block)
+    return sessions
+
+
+def prepare(
+    task_id: str, run: Path, seed: str | None, site: Path | None, profile: str = "default"
+) -> dict[str, Any]:
     """Create the folder of one run and return what ``run.json`` records."""
     task = tasks.TASKS[task_id]
     seed = seed or secrets.token_hex(8)
@@ -72,6 +88,12 @@ def prepare(task_id: str, run: Path, seed: str | None, site: Path | None) -> dic
     note = _DOCS_NOTE if site is not None else _NO_DOCS_NOTE
     (run / "prompt.txt").write_text(task.prompt + note + "\n", encoding="utf-8")
     record = {"task": task_id, "seed": seed, "arm": arm, "pydiggs": pydiggs.__version__}
+    if profile != "default":
+        record["profile"] = profile
+        hashes = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
+        record["fixture_sha256"] = hashlib.sha256(
+            json.dumps(hashes, sort_keys=True).encode()
+        ).hexdigest()
     (run / "run.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     return record
 
@@ -109,6 +131,8 @@ def grade(run: Path, seconds: float | None, status: int | None) -> dict[str, Any
         "seconds": seconds,
         "agent_status": status,
     }
+    if verdict.triage is not None:
+        result["triage"] = verdict.triage
     (run / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return result
 
@@ -178,13 +202,41 @@ def load_results(root: Path) -> list[dict[str, Any]]:
     return results
 
 
+PILOT_SEEDS = 3
+
+
+def complete_comparison(results: list[dict[str, Any]]) -> bool:
+    """Require four graded sessions on identical inputs per seed, regardless of score."""
+    conditions = {(p, a) for p in ("a", "b") for a in ("docs", "none")}
+    blocks: dict[str, set[tuple[str, str]]] = defaultdict(set)
+    hashes: dict[str, str] = {}
+    for row in results:
+        seed = row["seed"]
+        digest = row.get("fixture_sha256")
+        if (
+            row["task"] != "triage-folder"
+            or row.get("agent_status") != 0
+            or not isinstance(row.get("passed"), bool)
+            or not digest
+            or hashes.setdefault(seed, digest) != digest
+        ):
+            return False
+        blocks[seed].add((row.get("profile", ""), row["arm"]))
+    return (
+        len(results) == PILOT_SEEDS * len(conditions)
+        and len(blocks) == PILOT_SEEDS
+        and all(block == conditions for block in blocks.values())
+    )
+
+
 def summary(results: list[dict[str, Any]]) -> str:
     """Return a Markdown summary of graded runs: a row a task, then each failure's reason."""
     if not results:
         return "No run was graded.\n"
     by_task: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for result in results:
-        by_task[f"{result['task']} ({result['arm']})"].append(result)
+        profile = f"{result['profile']}, " if "profile" in result else ""
+        by_task[f"{result['task']} ({profile}{result['arm']})"].append(result)
     lines = [
         f"pyDIGGS {results[0]['pydiggs']}. A pass means the answer equals what pyDIGGS gives"
         " for the same files.",
@@ -208,12 +260,17 @@ def summary(results: list[dict[str, Any]]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run one of the four commands."""
+    """Run a harness command."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
     commands = parser.add_subparsers(dest="command", required=True)
+    schedule = commands.add_parser("plan", help="draw matched fixture seeds")
+    schedule.add_argument("--repeats", type=int, choices=range(1, 21), required=True)
+    schedule.add_argument("--arm", choices=("docs", "none", "both"), required=True)
+    schedule.add_argument("--compare", action="store_true")
     one = commands.add_parser("prepare", help="create the folder of one run")
     one.add_argument("--task", required=True, choices=sorted(tasks.TASKS))
     one.add_argument("--run", required=True, type=Path)
+    one.add_argument("--profile", choices=("default", "a", "b"), default="default")
     one.add_argument("--seed", help="sixteen hexadecimal digits; drawn at random if left out")
     one.add_argument("--docs", type=Path, help="a built site, for its llms.txt and llms-full.txt")
     two = commands.add_parser("grade", help="grade the work folder of one run")
@@ -224,9 +281,13 @@ def main(argv: list[str] | None = None) -> int:
     three.add_argument("root", type=Path)
     four = commands.add_parser("summary", help="print a Markdown summary of graded runs")
     four.add_argument("root", type=Path)
+    four.add_argument("--compare", action="store_true")
     args = parser.parse_args(argv)
-    if args.command == "prepare":
-        record = prepare(args.task, args.run, args.seed, args.docs)
+    if args.command == "plan":
+        for session in plan(args.repeats, args.arm, compare=args.compare):
+            print(*session)
+    elif args.command == "prepare":
+        record = prepare(args.task, args.run, args.seed, args.docs, args.profile)
         print(f"{record['task']} seed {record['seed']} arm {record['arm']}")
     elif args.command == "grade":
         result = grade(args.run, args.seconds, args.status)
@@ -238,7 +299,12 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"{redact(args.root, secret)} file(s) changed or removed")
     else:
-        sys.stdout.write(summary(load_results(args.root)))
+        results = load_results(args.root)
+        if args.compare and not complete_comparison(results):
+            print("Incomplete comparison. Check agent exit codes, grades and fixture hashes.")
+            print("Incomplete comparison. See result artifacts.", file=sys.stderr)
+            return 1
+        sys.stdout.write(summary(results))
     return 0
 
 

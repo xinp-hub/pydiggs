@@ -11,7 +11,8 @@
 #                       current folder
 #   AGENT_EVAL_KEY_ENV  the name of the variable the program reads its key from
 #   AGENT_EVAL_HOSTS    the hosts it must reach, separated by commas; nothing else is reachable
-# and one secret of the `agent-eval` environment, AGENT_EVAL_API_KEY.
+# Optional AGENT_EVAL_COMMAND_A and AGENT_EVAL_COMMAND_B select the two pilot models.
+# Use one secret from the `agent-eval` environment, AGENT_EVAL_API_KEY.
 name: Agent from docs
 
 on:
@@ -23,13 +24,17 @@ on:
       tasks:
         description: Which tasks
         type: choice
-        options: [all, a0, read-results]
+        options: [all, a0, read-results, triage-folder]
         default: all
       arm:
         description: What the agent is given besides the task
         type: choice
         options: [docs, none, both]
         default: docs
+      compare:
+        description: Compare two configured agents on triage-folder only (both arms, 3 repeats, no work)
+        type: boolean
+        default: false
       keep_work:
         description: Also keep what the agent wrote (transcripts, work folders). Read the README first.
         type: boolean
@@ -66,9 +71,11 @@ jobs:
           ${{ fromJSON(inputs.tasks == 'a0'
           && '["validate-errors", "explain", "convert-losses"]'
           || inputs.tasks == 'read-results' && '["read-results"]'
+          || inputs.tasks == 'triage-folder' && '["triage-folder"]'
           || '["validate-errors", "explain", "convert-losses", "validate-clean", "triage-folder", "read-locations", "read-results", "ags4-check", "compare-issues", "sarif-report", "convert-to-ags4", "fix-file"]') }}
     env:
       PROXY: http://agent-eval-proxy:8080
+      COMPARE: ${{ inputs.compare }}
       REPEATS: ${{ inputs.repeats }}
       ARM: ${{ inputs.arm }}
     steps:
@@ -78,11 +85,23 @@ jobs:
       - name: Check the settings
         env:
           COMMAND: ${{ vars.AGENT_EVAL_COMMAND }}
+          COMMAND_A: ${{ vars.AGENT_EVAL_COMMAND_A }}
+          COMMAND_B: ${{ vars.AGENT_EVAL_COMMAND_B }}
           KEY_ENV: ${{ vars.AGENT_EVAL_KEY_ENV }}
           HOSTS: ${{ vars.AGENT_EVAL_HOSTS }}
+          TASKS: ${{ inputs.tasks }}
+          KEEP_WORK: ${{ inputs.keep_work }}
           HAS_KEY: ${{ secrets.AGENT_EVAL_API_KEY != '' }}
         run: |
           problem=0
+          if [[ "$COMPARE" == true ]]; then
+            if [[ "$TASKS" != triage-folder || "$ARM" != both || "$REPEATS" != 3 || "$KEEP_WORK" != false ]]; then
+              echo "::error::Comparison requires triage-folder, both arms, 3 repeats and keep_work off"; exit 1
+            fi
+            if [[ -z "$COMMAND_A" || -z "$COMMAND_B" || "$COMMAND_A" == "$COMMAND_B" ]]; then
+              echo "::error::Set two distinct comparison commands in agent-eval"; exit 1
+            fi
+          fi
           for name in COMMAND KEY_ENV HOSTS; do
             if [ -z "${!name}" ]; then echo "::error::the variable AGENT_EVAL_$name is not set"; problem=1; fi
           done
@@ -132,28 +151,40 @@ jobs:
             | tee -a "$GITHUB_STEP_SUMMARY"
       # read-results uses frames on the runner to generate and grade SPT fixtures.
       # The agent still gets the same core-only installation inside Docker.
+      - name: Plan fresh matched fixtures
+        run: |
+          options=()
+          if [[ "$COMPARE" == true ]]; then options=(--compare); fi
+          uv run python tools/agent_eval/run.py plan --arm "$ARM" --repeats "$REPEATS" "${options[@]}" > plan.txt
       - name: Give the task to the agent
         env:
           COMMAND: ${{ vars.AGENT_EVAL_COMMAND }}
+          COMMAND_A: ${{ vars.AGENT_EVAL_COMMAND_A }}
+          COMMAND_B: ${{ vars.AGENT_EVAL_COMMAND_B }}
           KEY_ENV: ${{ vars.AGENT_EVAL_KEY_ENV }}
           TASK: ${{ matrix.task }}
           AGENT_EVAL_API_KEY: ${{ secrets.AGENT_EVAL_API_KEY }}
         run: |
-          case "$ARM" in both) arms="docs none" ;; *) arms="$ARM" ;; esac
-          for arm in $arms; do
-          for i in $(seq 1 "$REPEATS"); do
+          while read -r i profile arm seed; do
             run="runs/$TASK-$arm-$i"
+            case "$profile" in
+              default) command_line="$COMMAND" ;;
+              a) command_line="$COMMAND_A"; run="$run-a" ;;
+              b) command_line="$COMMAND_B"; run="$run-b" ;;
+              *) exit 1 ;;
+            esac
             docs=()
             if [ "$arm" = docs ]; then docs=(--docs site); fi
-            env --unset=AGENT_EVAL_API_KEY \
-              uv run --extra frames python tools/agent_eval/run.py prepare --task "$TASK" --run "$run" "${docs[@]}"
+            env -u AGENT_EVAL_API_KEY \
+              uv run --extra frames python tools/agent_eval/run.py prepare --task "$TASK" --run "$run" \
+                --seed "$seed" --profile "$profile" "${docs[@]}"
             started=$(date +%s)
             status=0
             # Ten minutes a task, and at most 50 MiB of output. The key is set for this one
             # command and goes into the container by name, so its value is on no command line.
             env "$KEY_ENV=$AGENT_EVAL_API_KEY" \
               timeout --signal=TERM --kill-after=30 600 \
-              docker run --rm --interactive --name "agent-$arm-$i" \
+              docker run --rm --interactive --name "agent-$profile-$arm-$i" \
                 --network agent-eval-inside \
                 --memory 4g --cpus 2 --pids-limit 512 \
                 --cap-drop ALL --security-opt no-new-privileges \
@@ -161,14 +192,13 @@ jobs:
                 --env HTTPS_PROXY="$PROXY" --env https_proxy="$PROXY" \
                 --env HTTP_PROXY="$PROXY" --env http_proxy="$PROXY" \
                 --volume "$PWD/$run/work:/work" --volume "$PWD/$run/calls:/calls" \
-                agent-eval sh -c "$COMMAND" \
+                agent-eval sh -c "$command_line" \
                 < "$run/prompt.txt" 2>&1 | head -c 52428800 > "$run/transcript.txt" || status=$?
-            docker rm --force "agent-$arm-$i" > /dev/null 2>&1 || true
+            docker rm --force "agent-$profile-$arm-$i" > /dev/null 2>&1 || true
             # The agent's user has this runner user's id, so what it left can be opened here.
             chmod -R u+rwX "$run" || true
             echo "$(( $(date +%s) - started )) $status" > "$run/outcome.txt"
-          done
-          done
+          done < plan.txt
       # Grading reads what the agent wrote, so it runs in a step that has no key.
       - name: Grade
         if: always()
@@ -196,7 +226,9 @@ jobs:
         if: always() && steps.redact.outcome == 'success'
         run: |
           {
-            uv run python tools/agent_eval/run.py summary runs
+            options=()
+            if [[ "$COMPARE" == true ]]; then options=(--compare); fi
+            uv run python tools/agent_eval/run.py summary runs "${options[@]}"
             echo
             echo "Tunnels the proxy opened, and requests it refused:"
             echo

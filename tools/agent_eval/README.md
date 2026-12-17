@@ -22,8 +22,8 @@ a pull request merges.
 
 ## How a run goes
 
-1. `run.py prepare` draws a seed, generates the task's files from it, and writes two
-   copies: `fixtures/`, which the agent never sees, and `work/`, which is the agent's
+1. `run.py prepare` uses the planned seed or draws a fresh one. It writes two copies
+   of the generated files to `fixtures/`, which the agent never sees, and `work/`, which is the agent's
    folder. The documentation goes into `work/pydiggs-docs/`.
 2. The agent's command runs in a container with `work/` as its folder and the task on
    standard input. It has ten minutes.
@@ -64,10 +64,36 @@ The agent still receives the same core installation as in the other tasks.
 ## With and without the documentation
 
 Each run is in one arm: `docs`, given the pages of this commit, or `none`, given the task
-alone. The difference between the two is what the documentation adds. A run does `docs`
-unless **arm** says `none` or `both`.
+alone. The default is `docs`. With `both`, each repetition uses a new seed shared by
+both arms. The order within each repetition is randomized. Each session starts in a new
+container with a separate copy of the files. Earlier runs used independent seeds per arm.
+
+### Compare two models on folder triage
+
+Set the optional `AGENT_EVAL_COMMAND_A` and `AGENT_EVAL_COMMAND_B` variables on the
+protected environment only. Start from the same reviewed command. Pin the two model
+versions, keeping the client build, reasoning effort, tool access, network restrictions,
+request limits and installation identical. Record which model each profile selects
+alongside the run ID. Never put a key in a command.
+
+Choose **tasks** `triage-folder`, **arm** `both`, **repeats** `3`, **compare** on and
+**keep_work** off. The workflow rejects other combinations in comparison mode.
+This runs 12 sessions, four per seed. Without **compare**, the usual command runs.
+
+The summary requires three distinct seeds and exactly one grade per profile
+(`a`, `b`) and arm (`docs`, `none`) per seed. It checks the fixture hashes within each
+seed and requires zero agent exit codes. An incomplete comparison fails the summary
+and preserves the available result artifacts. A wrong answer still counts as a grade.
+Compare outcomes on the same seed within each arm.
+Three inputs are a pilot. Keep the results separate from the historical A1 scores.
 
 ## What is recorded
+
+For a triage answer with a list of objects, `triage` counts rows missing one or both
+keys, exact filename matches, names matching only after stripping a directory prefix,
+recognized verdicts, and wrong verdicts on exact names. Rows can count in multiple
+categories. These counts contain no answer text. The original strict comparison of
+filename and verdict pairs still decides the grade.
 
 For each run, in `result.json`: whether it passed and why not; whether the answer named
 the pyDIGGS version; how many `pydiggs` commands the agent ran and how many were usage

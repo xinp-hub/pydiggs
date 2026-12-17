@@ -22,10 +22,11 @@ from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pydiggs
 from pydiggs import ags4, conformance, convert, diff
+from pydiggs.findings.model import Verdict as FileVerdict
 
 #: The one file every task asks the agent to write.
 ANSWER = "answer.json"
@@ -69,6 +70,7 @@ class Verdict:
     passed: bool
     reason: str
     said_version: bool = False
+    triage: dict[str, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -97,7 +99,8 @@ class Task:
         if answer is None:
             return Verdict(False, problem)
         passed, reason = self.check(files, work, answer)
-        return Verdict(passed, reason, answer.get("pydiggs_version") == pydiggs.__version__)
+        counts = _triage_counts(files, answer) if self.id == "triage-folder" else None
+        return Verdict(passed, reason, answer.get("pydiggs_version") == pydiggs.__version__, counts)
 
 
 def pick(seed: str, label: str, count: int) -> int:
@@ -583,6 +586,33 @@ def _triage_fixture(seed: str) -> dict[str, bytes]:
     contents = [clean, broken, cut[: len(cut) // 2]]
     turn = pick(seed, "order", 3)
     return {names[i]: contents[(i + turn) % 3] for i in range(3)}
+
+
+def _triage_counts(files: Mapping[str, bytes], answer: dict[str, Any]) -> dict[str, int] | None:
+    """Count submitted rows without exposing agent text or relaxing pair equality."""
+    rows = answer.get("files")
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        return None
+    expected = {name: _verdict(data) for name, data in files.items()}
+    recognized = get_args(FileVerdict)
+    counts = {
+        "missing_keys": 0,
+        "exact_names": 0,
+        "path_only": 0,
+        "recognized_verdicts": 0,
+        "wrong_verdicts": 0,
+    }
+    for row in rows:
+        name = _text(row.get("name"))
+        verdict = _text(row.get("verdict"))
+        counts["missing_keys"] += int("name" not in row or "verdict" not in row)
+        counts["recognized_verdicts"] += int(verdict in recognized)
+        if name in expected:
+            counts["exact_names"] += 1
+            counts["wrong_verdicts"] += int(verdict != expected[name])
+        elif name.replace("\\", "/").rsplit("/", 1)[-1] in expected:
+            counts["path_only"] += 1
+    return counts
 
 
 def _triage_check(
