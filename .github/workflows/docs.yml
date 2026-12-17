@@ -71,7 +71,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # No cache on the publish path: a poisoned cache entry would ship to Pages.
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e  # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           enable-cache: false
           python-version: "3.12"
@@ -79,7 +79,7 @@ jobs:
       # each checkout's own js/ and copied into the site by scripts/mkdocs_hooks.py. No npm
       # cache either, for the same reason; npm ci installs js/package-lock.json exactly,
       # with no install scripts.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "24"
           package-manager-cache: false
