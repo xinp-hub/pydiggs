@@ -602,9 +602,117 @@ def test_the_workflow_can_repeat_read_results_alone() -> None:
 def test_the_workflow_runs_every_task_and_the_trial_s_three() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     lists = [json.loads(found) for found in re.findall(r"'(\[[^']+\])'", text)]
-    assert len(lists) == 3
+    assert len(lists) == 4
+    lists.remove(["triage-folder"])
     lists.remove(["read-results"])
     a0, every = lists
     assert a0 == list(tasks.A0_TASKS)
     assert sorted(every) == TASK_IDS
     assert every[: len(a0)] == a0
+
+
+def test_matched_plan_shares_inputs_but_isolates_work(tmp_path: Path) -> None:
+    site = _site(tmp_path)
+    plan = run.plan(3, "both", compare=True)
+    assert len(plan) == 12
+    assert len({seed for _, _, _, seed in plan}) == 3
+    for i in range(1, 4):
+        group = [(profile, arm, seed) for j, profile, arm, seed in plan if i == j]
+        assert len({seed for _, _, seed in group}) == 1
+        assert {(p, a) for p, a, _ in group} == {
+            (p, a) for p in ("a", "b") for a in ("docs", "none")
+        }
+    inputs = []
+    for i, profile, arm, seed in plan[:4]:
+        folder = tmp_path / f"{profile}-{arm}-{i}"
+        record = run.prepare(
+            "triage-folder", folder, seed, site if arm == "docs" else None, profile
+        )
+        assert record["profile"] == profile
+        assert record["arm"] == arm
+        inputs.append({p.name: p.read_bytes() for p in (folder / "work").glob("*.xml")})
+        assert not (folder / "work" / "answer.json").exists()
+        (folder / "work" / "answer.json").write_text("{}")
+    assert len(inputs[0]) == 3 and all(files == inputs[0] for files in inputs)
+    assert len(run.plan(1, "docs", compare=False)) == 1
+    normal = run.plan(1, "both", compare=False)
+    assert len(normal) == 2 and normal[0][-1] == normal[1][-1]
+
+
+@pytest.mark.parametrize("seed", ["18289cf8dfb7cde6", "8bd1070370ad694a"])
+def test_triage_counts_do_not_disclose_answers_or_change_grades(tmp_path: Path, seed: str) -> None:
+    folder = tmp_path / "runs" / "trial"
+    run.prepare("triage-folder", folder, seed, None, "a")
+    work = folder / "work"
+    tasks.TRIAGE_FOLDER.reference(work)
+    path = work / "answer.json"
+    rows = json.loads(path.read_text())["files"]
+    good = run.grade(folder, 1, 0)
+    assert good["passed"] and good["triage"]["exact_names"] == 3
+    assert good["triage"]["wrong_verdicts"] == 0
+    rows[0]["name"] = "private-path/" + rows[0]["name"]
+    rows[1]["verdict"] = "private-answer"
+    rows[2].pop("name")
+    path.write_text(json.dumps({"files": rows}))
+    result = run.grade(folder, 1, 0)
+    assert not result["passed"] and "3 missing, 3" in result["reason"]
+    assert result["triage"] == {
+        "missing_keys": 1,
+        "exact_names": 1,
+        "path_only": 1,
+        "recognized_verdicts": 2,
+        "wrong_verdicts": 1,
+    }
+    assert "private" not in json.dumps(result)
+    assert "triage-folder (a, none)" in run.summary([result])
+    assert "private" not in run.summary([result])
+    path.write_text('{"files":[null]}')
+    malformed = run.grade(folder, 1, 0)
+    assert not malformed["passed"] and "triage" not in malformed
+
+
+def test_comparison_uses_only_protected_commands() -> None:
+    text = WORKFLOW.read_text()
+    assert "vars.AGENT_EVAL_COMMAND_A" in text and "vars.AGENT_EVAL_COMMAND_B" in text
+    assert '--seed "$seed"' in text and '--profile "$profile"' in text
+    assert "inputs.command" not in text
+    assert "triage-folder" in text.split("      tasks:", 1)[1].split("      arm:", 1)[0]
+
+
+def test_comparison_separates_wrong_answers_from_incomplete_runs() -> None:
+    rows = [
+        {
+            "task": "triage-folder",
+            "profile": p,
+            "arm": a,
+            "seed": str(i),
+            "passed": False,
+            "agent_status": 0,
+            "fixture_sha256": str(i),
+        }
+        for i in range(3)
+        for p in ("a", "b")
+        for a in ("none", "docs")
+    ]
+    assert run.complete_comparison(rows)
+    assert not run.complete_comparison(rows[1:])
+    assert not run.complete_comparison([*rows[1:], rows[1]])
+    for fault in ({"agent_status": None}, {"agent_status": 74}, {"fixture_sha256": "changed"}):
+        assert not run.complete_comparison([{**rows[0], **fault}, *rows[1:]])
+
+
+def test_triage_diagnostics_scan_submitted_rows_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+    original = tasks._text
+
+    def count(value: object) -> str:
+        nonlocal calls
+        calls += 1
+        return str(original(value))
+
+    monkeypatch.setattr(tasks, "_text", count)
+    for n in (100, 200):
+        calls = 0
+        result = tasks._triage_counts({}, {"files": [{"name": "x", "verdict": "valid"}] * n})
+        assert result["recognized_verdicts"] == n
+        assert calls == 2 * n
