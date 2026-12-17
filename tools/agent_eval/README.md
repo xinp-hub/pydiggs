@@ -56,6 +56,11 @@ numbers. A prompt names no command, option or function: finding them is what is
 measured. A file whose values a task asks for "as the file states them" is always one
 that states them outside SI, so that an answer converted to metres fails.
 
+To repeat only the SPT task, choose **tasks** `read-results`. With **arm** `both`
+and **repeats** `3`, that runs six sessions. Record the new commit and seeds alongside
+the original run. The runner uses the `frames` extra to prepare and grade these files.
+The agent still receives the same core installation as in the other tasks.
+
 ## With and without the documentation
 
 Each run is in one arm: `docs`, given the pages of this commit, or `none`, given the task
@@ -146,7 +151,7 @@ runner that is thrown away.
 Run the tests; they need no agent and no network:
 
 ```bash
-uv run pytest tests/test_agent_eval.py
+uv run --extra frames pytest tests/test_agent_eval.py
 ```
 
 A task's reference solution must pass and its wrong solution must fail, on seeds drawn

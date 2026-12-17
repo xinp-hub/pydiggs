@@ -23,7 +23,7 @@ on:
       tasks:
         description: Which tasks
         type: choice
-        options: [all, a0]
+        options: [all, a0, read-results]
         default: all
       arm:
         description: What the agent is given besides the task
@@ -65,6 +65,7 @@ jobs:
         task: >-
           ${{ fromJSON(inputs.tasks == 'a0'
           && '["validate-errors", "explain", "convert-losses"]'
+          || inputs.tasks == 'read-results' && '["read-results"]'
           || '["validate-errors", "explain", "convert-losses", "validate-clean", "triage-folder", "read-locations", "read-results", "ags4-check", "compare-issues", "sarif-report", "convert-to-ags4", "fix-file"]') }}
     env:
       PROXY: http://agent-eval-proxy:8080
@@ -129,6 +130,8 @@ jobs:
           docker run --rm --network agent-eval-inside agent-eval \
             python /opt/agent-eval/proxy.py check --proxy "$PROXY" --allowed "${HOSTS%%,*}" \
             | tee -a "$GITHUB_STEP_SUMMARY"
+      # read-results uses frames on the runner to generate and grade SPT fixtures.
+      # The agent still gets the same core-only installation inside Docker.
       - name: Give the task to the agent
         env:
           COMMAND: ${{ vars.AGENT_EVAL_COMMAND }}
@@ -143,7 +146,7 @@ jobs:
             docs=()
             if [ "$arm" = docs ]; then docs=(--docs site); fi
             env --unset=AGENT_EVAL_API_KEY \
-              uv run python tools/agent_eval/run.py prepare --task "$TASK" --run "$run" "${docs[@]}"
+              uv run --extra frames python tools/agent_eval/run.py prepare --task "$TASK" --run "$run" "${docs[@]}"
             started=$(date +%s)
             status=0
             # Ten minutes a task, and at most 50 MiB of output. The key is set for this one
@@ -173,7 +176,7 @@ jobs:
           for run in runs/*/; do
             run="${run%/}"
             read -r seconds status < "$run/outcome.txt" || continue
-            timeout 300 uv run python tools/agent_eval/run.py grade --run "$run" \
+            timeout 300 uv run --extra frames python tools/agent_eval/run.py grade --run "$run" \
               --seconds "$seconds" --status "$status" || true
           done
       # Catches the key as it is, in a file or a file name. It cannot catch a key that was
