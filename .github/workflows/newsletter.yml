@@ -74,9 +74,11 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
             [[ "$commit" == "$RELEASE_SHA" ]]
           fi
+          # Git Bash may pipe CRLF from native jq into GNU base64. Remove only
+          # line separators from the encoded stream, preserving the original bytes.
           gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$commit" |
             jq -er 'select(.type == "file" and .encoding == "base64" and .path == "CHANGELOG.md") | .content' |
-            base64 --decode > "$RUNNER_TEMP/release-changelog.md"
+            tr -d '\r\n' | base64 --decode > "$RUNNER_TEMP/release-changelog.md"
           test -s "$RUNNER_TEMP/release-changelog.md"
       - name: Schedule the email, or create a draft
         env:

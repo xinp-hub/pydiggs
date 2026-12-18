@@ -64,7 +64,7 @@ def test_newsletter_release_identity(tmp_path, tag, sha, immutable, success):
       case "$2" in
         */releases/tags/v1.2.0) echo "$RELEASE" ;;
         */commits/refs/tags/v1.2.0) echo "$COMMIT" ;;
-        */contents/CHANGELOG.md\?ref="$COMMIT") echo '{"type":"file","encoding":"base64","path":"CHANGELOG.md","content":"b2s="}' ;;
+        */contents/CHANGELOG.md\?ref="$COMMIT") echo '{"type":"file","encoding":"base64","path":"CHANGELOG.md","content":"b2\r\ns=\r\n"}' ;;
         *) return 1 ;;
       esac
     }
