@@ -662,6 +662,11 @@ def test_triage_counts_do_not_disclose_answers_or_change_grades(tmp_path: Path, 
         "path_only": 1,
         "recognized_verdicts": 2,
         "wrong_verdicts": 1,
+        "processing_status": 0,
+        "case_only": 0,
+        "separator_variant": 0,
+        "other_verdict": 1,
+        "absent_or_invalid": 0,
     }
     assert "private" not in json.dumps(result)
     assert "triage-folder (a, none)" in run.summary([result])
@@ -759,9 +764,99 @@ def test_revisions_share_prompt_and_inputs_but_change_pages(tmp_path: Path) -> N
 
 def test_revision_pilot_is_bounded_and_pins_only_documentation() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert "options: [docs, none, both, revisions]" in text
-    assert '"$ARM" == revisions && "$COMPARE" != true' in text
+    assert "options: [docs, none, both, revisions, retest]" in text
+    assert '( "$ARM" == revisions || "$ARM" == retest ) && "$COMPARE" != true' in text
     assert "ee9be91b652e226478db57664008815fa4fa0c80" in text
     assert "docs/agents.md docs/findings.md" in text
     assert "docs=(--docs baseline-site --baseline)" in text
     assert "options=(--compare --revisions)" in text
+
+
+def test_verdict_diagnostics_partition_rows_without_changing_scores(tmp_path: Path) -> None:
+    values = [
+        "valid",
+        "not-diggs",
+        "unreadable",
+        "checked",
+        "CHECKED",
+        "Not-Valid",
+        "VALID_WITH_WARNINGS",
+        "not valid",
+        "private-answer",
+        None,
+        ["valid"],
+        "",
+    ]
+    rows = [{"name": "private-name", "verdict": v} for v in values]
+    answer = {"files": [*rows, {"name": "private-name"}]}
+    counts = tasks._triage_counts({}, answer)
+    assert counts["recognized_verdicts"] == 3
+    assert counts["processing_status"] == 2
+    assert counts["case_only"] == 1
+    assert counts["separator_variant"] == 2
+    assert counts["other_verdict"] == 1
+    assert counts["absent_or_invalid"] == 4
+    assert "private" not in json.dumps(counts)
+    files = tasks.TRIAGE_FOLDER.fixture("5ef5a066e7413c59")
+    for v in ("checked", "NOT-VALID", "Not Valid", "not_valid", "private-answer"):
+        wrong = {"files": [{"name": n, "verdict": v} for n in files]}
+        assert not tasks.TRIAGE_FOLDER.check(files, tmp_path, wrong)[0]
+
+
+def test_retest_pairs_identical_pilot_inputs_twice() -> None:
+    plan = run.plan(3, "retest", compare=True)
+    assert len(plan) == len(set(plan)) == 12
+    assert {seed for _, _, _, seed in plan} == {
+        "5ef5a066e7413c59",
+        "8e0bea393b72c710",
+        "b2243aca232c7ca9",
+    }
+    records = [
+        {
+            "task": "triage-folder",
+            "profile": profile,
+            "arm": arm,
+            "seed": seed,
+            "fixture_sha256": run.RETEST_FIXTURES[seed],
+            "docs_sha256": run.RETEST_DOCS,
+            "agent_status": 0,
+            "passed": False,
+        }
+        for _, profile, arm, seed in plan
+    ]
+    assert run.complete_comparison(records, retest=True)
+    assert not run.complete_comparison(records)
+    assert not run.complete_comparison([records[1], *records[1:]], retest=True)
+    for field in ("docs_sha256", "fixture_sha256", "seed"):
+        assert not run.complete_comparison([{**r, field: "changed"} for r in records], retest=True)
+    for repeats, compare in [(1, True), (3, False)]:
+        with pytest.raises(ValueError):
+            run.plan(repeats, "retest", compare=compare)
+
+
+def test_retest_refuses_changed_pages_before_agent_start(tmp_path: Path, monkeypatch) -> None:
+    seed = next(iter(run.RETEST_FIXTURES))
+    site = _site(tmp_path)
+    with pytest.raises(ValueError, match="fixture or documentation"):
+        run.prepare("triage-folder", tmp_path / "wrong", seed, site, "a", trial="first")
+    assert not (tmp_path / "wrong" / "run.json").exists()
+    record = run.prepare("triage-folder", tmp_path / "control", seed, site, "a")
+    monkeypatch.setattr(run, "RETEST_DOCS", record["docs_sha256"])
+    for label in ("first", "second"):
+        folder = tmp_path / label
+        meta = run.prepare("triage-folder", folder, seed, site, "a", trial=label)
+        assert meta == {**record, "arm": label}
+        assert (folder / "prompt.txt").read_bytes() == (
+            tmp_path / "control" / "prompt.txt"
+        ).read_bytes()
+    monkeypatch.setitem(run.RETEST_FIXTURES, seed, "changed")
+    with pytest.raises(ValueError, match="fixture or documentation"):
+        run.prepare("triage-folder", tmp_path / "changed", seed, site, "a", trial="second")
+
+
+def test_retest_uses_the_same_protected_limits() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert 'docs=(--docs site --trial "$arm")' in text
+    assert "options=(--compare --retest)" in text
+    assert '"$TASKS" != triage-folder' in text
+    assert '"$REPEATS" != 3 || "$KEEP_WORK" != false' in text
