@@ -119,6 +119,28 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
 
+  # An external report can lag a push. Run independently of PR checks and
+  # issue creation. Re-run Security on master once Scorecard has published.
+  scorecard-monitor:
+    name: public Scorecard regression check
+    if: >-
+      github.repository == 'xinp-hub/pydiggs' && github.ref == 'refs/heads/master' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the report for this commit
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 2 --max-time 30 --max-filesize 1048576 \
+            --output "$RUNNER_TEMP/report.json" https://api.scorecard.dev/projects/github.com/xinp-hub/pydiggs
+          python3 -I scripts/scorecard_monitor.py < "$RUNNER_TEMP/report.json"
+
   all-green:
     name: all green
     if: always()
