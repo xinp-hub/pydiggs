@@ -200,3 +200,15 @@ updates:
       devcontainer-features:
         patterns: ["*"]
 
+
+  # Isolated Atheris builder and the uv binary used for locked dependencies.
+  - package-ecosystem: docker
+    directory: /.clusterfuzzlite
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "build"
