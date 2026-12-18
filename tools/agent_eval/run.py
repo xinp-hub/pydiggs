@@ -30,6 +30,7 @@ import secrets
 import shutil
 import statistics
 import sys
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -146,6 +147,73 @@ def plan(repeats: int, arm: str, *, compare: bool) -> list[tuple[int, str, str, 
     return sessions
 
 
+# Also exclude the three folders from the fresh pilot (50323408615).
+_STAGED_EXCLUSIONS = {
+    **_INITIAL_FIXTURES,
+    **RETEST_FIXTURES,
+    "5f9434312b5a88bd": "bd33b17d3cedaccb4d42fffc503d0eb4142574c1bfca23e4af631afc4d4c85fb",
+    "c0405dbc3a97f434": "648dfe2f8d6067042cf222d56aa4508579bb956a978024193f45131cbb17c773",
+    "d9a982f5c8dfa0fc": "76f3267ec49529fa51a85b3464b4ae06c85d2dde2a3236ee95dec6bdd4e10a57",
+}
+
+
+def _guide_digest(directory: Path) -> str:
+    page_hashes = {
+        path.relative_to(directory).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in directory.rglob("*")
+        if path.is_file()
+    }
+    return hashlib.sha256(json.dumps(page_hashes, sort_keys=True).encode()).hexdigest()
+
+
+def _check_staged_site(site: Path) -> None:
+    """Reject a changed guide before the first session, even if it has no docs."""
+    with tempfile.TemporaryDirectory() as tmp:
+        directory = Path(tmp)
+        pages.write_pages(site, directory)
+        if _guide_digest(directory) != FRESH_DOCS:
+            raise ValueError("unexpected staged guide digest")
+
+
+def _matches_staged(row: dict[str, Any], task_id: str) -> bool:
+    """Check the original task prompt and the exact guide condition for this job."""
+    arm = row.get("arm")
+    if task_id not in tasks.TASKS or row.get("task") != task_id or arm not in ("docs", "none"):
+        return False
+    if task_id == "triage-folder" and (
+        row.get("seed") in _STAGED_EXCLUSIONS
+        or row.get("fixture_sha256") in _STAGED_EXCLUSIONS.values()
+    ):
+        return False
+    if arm == "docs":
+        if row.get("docs_sha256") != FRESH_DOCS:
+            return False
+    elif "docs_sha256" in row:
+        return False
+    note = _DOCS_NOTE if arm == "docs" else _NO_DOCS_NOTE
+    prompt = (tasks.TASKS[task_id].prompt + note + "\n").encode()
+    return (
+        row.get("profile") in ("a", "b")
+        and row.get("pydiggs") == pydiggs.__version__
+        and row.get("prompt_sha256") == hashlib.sha256(prompt).hexdigest()
+    )
+
+
+def _set_trial(
+    record: dict[str, Any], trial: str, prompt: bytes, *, fresh: bool, baseline: bool
+) -> None:
+    """Validate a special folder comparison before assigning its condition."""
+    matches = _matches_fresh if fresh else _matches_retest
+    if trial not in (*ROUNDS, *PROMPTS) or baseline or not matches(record):
+        raise ValueError("unexpected comparison configuration, fixture or documentation")
+    if trial in PROMPTS:
+        digest = hashlib.sha256(prompt).hexdigest()
+        if digest != _PROMPT_HASHES[trial]:
+            raise ValueError("unexpected triage prompt")
+        record["prompt_sha256"] = digest
+    record["arm"] = trial
+
+
 def prepare(
     task_id: str,
     run: Path,
@@ -155,9 +223,12 @@ def prepare(
     *,
     baseline: bool = False,
     trial: str | None = None,
+    staged: bool = False,
     fresh: bool = False,
 ) -> dict[str, Any]:
     """Create the folder of one run and return what ``run.json`` records."""
+    if staged and (profile not in ("a", "b") or baseline or trial is not None or fresh):
+        raise ValueError("invalid staged comparison settings")
     if baseline and (site is None or profile == "default"):
         raise ValueError("baseline requires a comparison profile and a documentation site")
     if fresh and trial not in PROMPTS:
@@ -183,30 +254,17 @@ def prepare(
         record["profile"] = profile
         if site is not None:
             directory = run / "work" / pages.FOLDER
-            page_hashes = {
-                path.relative_to(directory).as_posix(): hashlib.sha256(
-                    path.read_bytes()
-                ).hexdigest()
-                for path in directory.rglob("*")
-                if path.is_file()
-            }
-            record["docs_sha256"] = hashlib.sha256(
-                json.dumps(page_hashes, sort_keys=True).encode()
-            ).hexdigest()
+            record["docs_sha256"] = _guide_digest(directory)
         hashes = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
         record["fixture_sha256"] = hashlib.sha256(
             json.dumps(hashes, sort_keys=True).encode()
         ).hexdigest()
+    if staged:
+        record["prompt_sha256"] = hashlib.sha256(prompt).hexdigest()
+        if not _matches_staged(record, task_id):
+            raise ValueError("unexpected staged input, prompt or documentation")
     if trial is not None:
-        matches = _matches_fresh if fresh else _matches_retest
-        if trial not in (*ROUNDS, *PROMPTS) or baseline or not matches(record):
-            raise ValueError("unexpected comparison configuration, fixture or documentation")
-        if trial in PROMPTS:
-            digest = hashlib.sha256(prompt).hexdigest()
-            if digest != _PROMPT_HASHES[trial]:
-                raise ValueError("unexpected triage prompt")
-            record["prompt_sha256"] = digest
-        record["arm"] = trial
+        _set_trial(record, trial, prompt, fresh=fresh, baseline=baseline)
     (run / "run.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     return record
 
@@ -324,10 +382,19 @@ def complete_comparison(
     revisions: bool = False,
     retest: bool = False,
     prompts: bool = False,
+    staged_task: str | None = None,
     fresh: bool = False,
 ) -> bool:
     """Require four graded sessions on identical inputs per seed, regardless of score."""
     arms = ("docs", "baseline") if revisions else ("docs", "none")
+    if staged_task is not None and (
+        revisions
+        or retest
+        or prompts
+        or fresh
+        or not all(_matches_staged(row, staged_task) for row in results)
+    ):
+        return False
     if retest or prompts or fresh:
         matches = _matches_fresh if fresh else _matches_retest
         if sum((revisions, retest, prompts, fresh)) > 1 or not all(matches(row) for row in results):
@@ -341,9 +408,9 @@ def complete_comparison(
     conditions = {(p, a) for p in ("a", "b") for a in arms}
     if revisions:
         versions = {arm: {r.get("docs_sha256") for r in results if r["arm"] == arm} for arm in arms}
-        if any(len(v) != 1 or not all(v) for v in versions.values()):
-            return False
-        if versions["docs"] == versions["baseline"]:
+        if versions["docs"] == versions["baseline"] or any(
+            len(v) != 1 or not all(v) for v in versions.values()
+        ):
             return False
     blocks: dict[str, set[tuple[str, str]]] = defaultdict(set)
     hashes: dict[str, str] = {}
@@ -351,7 +418,7 @@ def complete_comparison(
         seed = row["seed"]
         digest = row.get("fixture_sha256")
         if (
-            row["task"] != "triage-folder"
+            row["task"] != (staged_task or "triage-folder")
             or row.get("agent_status") != 0
             or not isinstance(row.get("passed"), bool)
             or not digest
@@ -362,7 +429,7 @@ def complete_comparison(
     return (
         len(results) == PILOT_SEEDS * len(conditions)
         and len(blocks) == PILOT_SEEDS
-        and (not fresh or len(set(hashes.values())) == PILOT_SEEDS)
+        and ((not fresh and staged_task is None) or len(set(hashes.values())) == PILOT_SEEDS)
         and all(block == conditions for block in blocks.values())
     )
 
@@ -397,8 +464,7 @@ def summary(results: list[dict[str, Any]]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Run a harness command."""
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
     commands = parser.add_subparsers(dest="command", required=True)
     schedule = commands.add_parser("plan", help="draw matched fixture seeds")
@@ -408,6 +474,7 @@ def main(argv: list[str] | None = None) -> int:
         choices=("docs", "none", "both", "revisions", "retest", "prompts", "fresh"),
         required=True,
     )
+    schedule.add_argument("--staged-site", type=Path)
     schedule.add_argument("--compare", action="store_true")
     one = commands.add_parser("prepare", help="create the folder of one run")
     one.add_argument("--task", required=True, choices=sorted(tasks.TASKS))
@@ -415,6 +482,7 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--profile", choices=("default", "a", "b"), default="default")
     one.add_argument("--seed", help="sixteen hexadecimal digits; drawn at random if left out")
     one.add_argument("--trial", choices=(*ROUNDS, *PROMPTS))
+    one.add_argument("--staged", action="store_true")
     one.add_argument("--fresh", action="store_true")
     one.add_argument("--baseline", action="store_true")
     one.add_argument("--docs", type=Path, help="a built site, for its llms.txt and llms-full.txt")
@@ -430,9 +498,17 @@ def main(argv: list[str] | None = None) -> int:
     four.add_argument("--retest", action="store_true")
     four.add_argument("--revisions", action="store_true")
     four.add_argument("--prompts", action="store_true")
+    four.add_argument("--staged-task", choices=sorted(tasks.TASKS))
     four.add_argument("--fresh", action="store_true")
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run a harness command."""
+    args = _parser().parse_args(argv)
     if args.command == "plan":
+        if args.staged_site is not None:
+            _check_staged_site(args.staged_site)
         for session in plan(args.repeats, args.arm, compare=args.compare):
             print(*session)
     elif args.command == "prepare":
@@ -444,6 +520,7 @@ def main(argv: list[str] | None = None) -> int:
             args.profile,
             baseline=args.baseline,
             trial=args.trial,
+            staged=args.staged,
             fresh=args.fresh,
         )
         print(f"{record['task']} seed {record['seed']} arm {record['arm']}")
@@ -459,12 +536,18 @@ def main(argv: list[str] | None = None) -> int:
     else:
         results = load_results(args.root)
         if (
-            args.compare or args.revisions or args.retest or args.prompts or args.fresh
+            args.compare
+            or args.revisions
+            or args.retest
+            or args.prompts
+            or args.fresh
+            or args.staged_task
         ) and not complete_comparison(
             results,
             revisions=args.revisions,
             retest=args.retest,
             prompts=args.prompts,
+            staged_task=args.staged_task,
             fresh=args.fresh,
         ):
             print("Incomplete comparison. Check exit codes, grades and hashes of inputs and docs.")
