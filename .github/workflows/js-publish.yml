@@ -40,6 +40,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     outputs:
+      tarball: ${{ steps.pack.outputs.tarball }}
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -97,15 +98,31 @@ jobs:
         working-directory: js
         run: npm run check
       - name: Pack
+        id: pack
         working-directory: js
         run: |
           set -euo pipefail
           npm pack --ignore-scripts
-          sha256sum ./*.tgz
+          files=(pydiggs-client-*.tgz)
+          [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
+          digest=$(sha256sum -- "${files[0]}")
+          echo "tarball=${digest%% *}" >> "$GITHUB_OUTPUT"
+          # Some npm versions name the root after its directory ("js"). Verify the
+          # scoped package identity and use CycloneDX group/name conventions.
+          npm sbom --sbom-format=cyclonedx --package-lock-only --omit=dev |
+            jq -e --slurpfile pkg package.json '
+              select(.bomFormat == "CycloneDX" and $pkg[0].name == "@pydiggs/client"
+                and .metadata.component.version == $pkg[0].version
+                and .metadata.component.purl == ("pkg:npm/%40pydiggs/client@" + $pkg[0].version))
+              | .metadata.component.group = "@pydiggs"
+              | .metadata.component.name = "client"
+            ' > client.cdx.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: npm-tarball
-          path: js/*.tgz
+          path: |
+            js/*.tgz
+            js/client.cdx.json
           if-no-files-found: error
           retention-days: 7
 
@@ -142,7 +159,13 @@ jobs:
       # The tarball was built and checked in the job above; nothing is installed or run here.
       # Staging publishes nothing: the version waits on npm for a maintainer's approval.
       - name: Stage the version for approval
+        env:
+          EXPECTED_SHA256: ${{ needs.build.outputs.tarball }}
         run: |
           set -euo pipefail
-          npm stage publish ./*.tgz --access public
+          files=(pydiggs-client-*.tgz)
+          [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
+          digest=$(sha256sum -- "${files[0]}")
+          [[ "${digest%% *}" == "$EXPECTED_SHA256" ]]
+          npm stage publish "./${files[0]}" --access public
           echo "::notice::Staged. Approve it with 2FA: npm stage list @pydiggs/client, then npm stage approve <id>."

@@ -80,3 +80,38 @@ gh attestation verify oci://ghcr.io/xinp-hub/pydiggs@sha256:DIGEST \
   --signer-workflow xinp-hub/pydiggs/.github/workflows/publish.yml \
   --source-ref refs/tags/v<version> --deny-self-hosted-runners
 ```
+
+### Rebuild and inspect a release
+
+Before TestPyPI, a second GitHub-hosted runner rebuilds the Python wheel and source
+archive from the same commit. Both file names and SHA-256 digests must match. To
+repeat the comparison in a clean checkout of the signed release tag with Python 3.11
+and uv, set `VERSION` to the version without its leading `v` and run in Bash:
+
+```bash
+set -euo pipefail
+repo=xinp-hub/pydiggs
+gh release download "v$VERSION" -R "$repo" -p dist-digests.txt -p "pydiggs-$VERSION.cdx.json"
+gh release verify-asset "v$VERSION" dist-digests.txt -R "$repo"
+gh release verify-asset "v$VERSION" "pydiggs-$VERSION.cdx.json" -R "$repo"
+SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+export SOURCE_DATE_EPOCH
+uv build --python 3.11
+sha256sum dist/* | diff -u dist-digests.txt -
+```
+
+A mismatch warrants investigation. Check the tag, working tree and build tools
+before trusting the result. The two runners use the same toolchain policy, so
+matching hashes alone cannot establish the integrity of the build tools.
+
+The signed CycloneDX file inventories the Python runtime dependency set in
+`uv.lock` across extras and platforms. A specific installation can differ. Check
+the [licensing notes](docs/license.md) separately for bundled data. Older releases
+may lack the inventory.
+
+For `@pydiggs/client`, the browser tests and npm staging job check the packed
+tarball against the build job's SHA-256 before use. The npm release run keeps
+`client.cdx.json` with the tarball for seven days. To check an installed project,
+run `npm audit signatures` for registry signatures and available provenance.
+Use `npm sbom --sbom-format=cyclonedx --omit=dev` to inventory your deployed
+dependency tree, including the versions of any optional peers you installed.
