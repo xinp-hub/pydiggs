@@ -9,7 +9,7 @@
 #   1. pull_request_target runs this file from the base branch, and with it the commit SHA
 #      each repo-policy action is pinned to, so a pull request cannot rewrite the policy
 #      that judges it: a PR that changes a pin touches .github/, which is always Tier 2.
-#      The PR's files are checked out as data and never installed, imported, built or run.
+#      The reviewer reads Git objects. Griffe uses temporary worktrees in read-only classification.
 #   2. The merge App's private key lives in the `automerge` environment, whose deployment
 #      branch policy admits only the default branch. A workflow pushed to any other branch
 #      cannot read it.
@@ -34,6 +34,7 @@ on:
       [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft, labeled, unlabeled]
 
 permissions: {}
+cache-mode: none
 
 concurrency:
   group: merge-policy-${{ github.event.pull_request.number }}
@@ -50,16 +51,12 @@ env:
 # last push, and can predate the policy itself.
 
 jobs:
-  classify:
-    name: risk tier
+  pending:
+    name: mark pending
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
-      contents: read # check out the pull request
-      pull-requests: read # list commits; Dependabot metadata
-      statuses: write # mark `merge policy` pending on the head until a decision lands
-    outputs:
-      tier: ${{ steps.tier.outputs.tier || steps.fork.outputs.tier }}
+      statuses: write
     steps:
       - name: Mark the decision pending
         env:
@@ -69,6 +66,18 @@ jobs:
         run: >-
           gh api "repos/$GH_REPO/statuses/$HEAD_SHA" -f state=pending
           -f context="$STATUS_CONTEXT" -f description="Deciding the risk tier"
+
+  classify:
+    needs: pending
+    name: risk tier
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # read both commits
+      pull-requests: read # list commits; Dependabot metadata
+    outputs:
+      tier: ${{ steps.tier.outputs.tier || steps.fork.outputs.tier }}
+    steps:
       # A pull request from a fork is Tier 2 whatever it changes, so its code is never
       # checked out here: actions/checkout refuses a fork's head under pull_request_target,
       # and the setting that would allow it (allow-unsafe-pr-checkout) is not used. A head
@@ -79,14 +88,26 @@ jobs:
         run: |
           echo "tier=2" >> "$GITHUB_OUTPUT"
           echo "### Tier 2: a pull request from a fork waits for a human" >> "$GITHUB_STEP_SUMMARY"
-      - name: Check out the pull request (data only, never executed)
-        if: github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: Check out the trusted policy base
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          path: head
+          ref: ${{ github.sha }}
+          path: base
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify the PR commit in the object database
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        working-directory: base
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            fetch --no-tags --no-recurse-submodules origin "refs/pull/$PR/head"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$HEAD_SHA"
       - name: List the pull request's commits
         if: github.event.pull_request.head.repo.full_name == github.repository
         env:
@@ -126,17 +147,17 @@ jobs:
       - name: Public API check (griffe reads source, it does not import it)
         id: api
         if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
-        working-directory: head
+        working-directory: base
         env:
           BASE_SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           # Compare with the merge base, the same point the policy diffs against.
-          against=$(git merge-base "$BASE_SHA" HEAD)
+          against=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
           # --no-inspection: griffe never falls back to importing a module it cannot parse.
-          # --no-config: this step runs inside head/, so uv must not read a uv.toml or
-          # [tool.uv] from the pull request (an index it names would supply "griffe").
+          # Ignore uv configuration and keep parser diagnostics out of workflow commands.
           if uvx --no-config --from griffe==2.4.1 griffe check pydiggs --search src --no-inspection \
-              --against "$against" --format github; then
+              --base-ref "$HEAD_SHA" --against "$against" --format github >/dev/null 2>&1; then
             echo "break=false" >> "$GITHUB_OUTPUT"
           else
             echo "break=true" >> "$GITHUB_OUTPUT"
@@ -146,7 +167,7 @@ jobs:
         if: github.event.pull_request.head.repo.full_name == github.repository
         uses: xinp-hub/repo-policy/classify@f0855f43d6e937d37d5fb00b7fe3555cf3c8f09e # v1.1.0
         with:
-          working-directory: head
+          working-directory: base
           base: ${{ github.sha }}
           head: ${{ github.event.pull_request.head.sha }}
           commits-json: ${{ runner.temp }}/commits.json
@@ -163,21 +184,28 @@ jobs:
     timeout-minutes: 20
     environment: automerge
     permissions:
-      contents: read # check out base (the rubric) and head
+      contents: read # read both commits and the base rubric
     outputs:
       approved: ${{ steps.review.outputs.approved }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: Check out the trusted policy base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.sha }}
           path: base
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          path: head
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify the PR commit in the object database
+        working-directory: base
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            fetch --no-tags --no-recurse-submodules origin "refs/pull/$PR/head"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$HEAD_SHA"
       - name: Install the reviewer
         if: vars.AGENT_REVIEW_INSTALL != ''
         env:
@@ -187,7 +215,7 @@ jobs:
         id: review
         uses: xinp-hub/repo-policy/review@f0855f43d6e937d37d5fb00b7fe3555cf3c8f09e # v1.1.0
         with:
-          working-directory: head
+          working-directory: base
           base: ${{ github.sha }}
           head: ${{ github.event.pull_request.head.sha }}
           rubric: base/.github/agent-review.md
@@ -216,7 +244,7 @@ jobs:
       - name: Mint the merge app's token
         id: app
         if: vars.AUTOMERGE_APP_CLIENT_ID != ''
-        # A missing key or uninstalled App means "no merge app", never "nobody can merge".
+        # The next step distinguishes an unconfigured App from a failed token mint.
         continue-on-error: true
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3
         with:
@@ -232,6 +260,9 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          TARGET: ${{ github.event.pull_request.base.ref }}
+          APP_CONFIGURED: ${{ vars.AUTOMERGE_APP_CLIENT_ID != '' }}
+          POLICY_SHA: ${{ github.sha }}
           CLASSIFIED: ${{ needs.classify.result }}
           TIER: ${{ needs.classify.outputs.tier }}
           APPROVED: ${{ needs.review.outputs.approved }}
@@ -246,6 +277,10 @@ jobs:
             esac
           fi
           if [ -z "${GH_TOKEN:-}" ] || [ -z "${APP_SLUG:-}" ]; then
+            if [ "$APP_CONFIGURED" = "true" ]; then
+              echo "::error::Cannot verify or withdraw existing App approvals."
+              exit 1
+            fi
             echo "::notice::No merge app token; Tier ${TIER:-?} waits for a human."
             outcome no-app
             exit 0
@@ -253,14 +288,14 @@ jobs:
           current_head() { gh pr view "$PR" --json headRefOid --jq .headRefOid; }
           withdraw() {
             gh api --paginate "repos/$GH_REPO/pulls/$PR/reviews" \
-              --jq ".[] | select(.user.login == \"$APP_SLUG[bot]\" and .state == \"APPROVED\") | .id" |
+              --jq ".[] | select(.user.login == \"${APP_SLUG}[bot]\" and .state == \"APPROVED\") | .id" |
             while read -r id; do
               gh api -X PUT "repos/$GH_REPO/pulls/$PR/reviews/$id/dismissals" \
                 -f message="Merge policy: no longer eligible ($1)" -f event=DISMISS > /dev/null
             done
             # gh prints an App as app/<slug>; GraphQL as <slug>. A human's auto-merge is theirs.
             by=$(gh pr view "$PR" --json autoMergeRequest --jq '.autoMergeRequest.enabledBy.login // ""')
-            case "$by" in "$APP_SLUG" | "app/$APP_SLUG" | "$APP_SLUG[bot]") gh pr merge "$PR" --disable-auto ;; esac
+            case "$by" in "$APP_SLUG" | "app/$APP_SLUG" | "${APP_SLUG}[bot]") gh pr merge "$PR" --disable-auto ;; esac
           }
           # A re-run of an old run carries an old head. It must neither approve the new head
           # nor fight the run that is judging it.
@@ -268,6 +303,18 @@ jobs:
             echo "::notice::The head moved past $HEAD_SHA; the newer run decides."
             outcome stale
             exit 0
+          fi
+          # Reject an old event after a retarget, policy update, draft or label change.
+          still_eligible() {
+            gh api "repos/$GH_REPO/pulls/$PR" |
+              jq -e --arg base "$POLICY_SHA" --arg target "$TARGET" --arg head "$HEAD_SHA" --arg repo "$GH_REPO" '
+                .state == "open" and .draft == false and .base.sha == $base and .base.ref == $target and
+                .head.sha == $head and .head.repo.full_name == $repo and
+                all(.labels[]; .name | ascii_downcase | IN("hold","do-not-merge","needs-human","release") | not)
+              ' >/dev/null
+          }
+          if [ "$eligible" = "true" ] && ! still_eligible; then
+            eligible=false
           fi
           if [ "$eligible" != "true" ]; then
             withdraw "Tier ${TIER:-unknown}"
@@ -277,9 +324,9 @@ jobs:
           fi
           review_id=$(gh api "repos/$GH_REPO/pulls/$PR/reviews" -f commit_id="$HEAD_SHA" \
             -f event=APPROVE -f body="Merge policy: Tier $TIER (see the Merge policy run)." --jq .id)
-          if [ "$(current_head)" != "$HEAD_SHA" ]; then
+          if [ "$(current_head)" != "$HEAD_SHA" ] || ! still_eligible; then
             gh api -X PUT "repos/$GH_REPO/pulls/$PR/reviews/$review_id/dismissals" \
-              -f message="Merge policy: the head moved while approving" -f event=DISMISS > /dev/null
+              -f message="Merge policy: eligibility changed while approving" -f event=DISMISS > /dev/null
             outcome stale
             exit 0
           fi
@@ -287,9 +334,8 @@ jobs:
           echo "### Tier $TIER: approved $HEAD_SHA, auto-merge enabled" >> "$GITHUB_STEP_SUMMARY"
           outcome auto-merge
 
-  # The required `merge policy` status is a "decision has landed" barrier, not the safety
-  # gate (the App's approval is). It is posted here, with only github.token and no
-  # environment, so any failure on the App path still leaves humans able to merge.
+  # A failed decision cannot clear a previous approval. Keep the required status
+  # blocking until a rerun can confirm or withdraw it.
   publish:
     name: publish decision
     needs: [classify, decide]
@@ -308,10 +354,12 @@ jobs:
           OUTCOME: ${{ needs.decide.outputs.outcome }}
           DECIDED: ${{ needs.decide.result }}
         run: |
+          state=success
           case "$OUTCOME" in
             auto-merge) text="Tier $TIER: approved, auto-merge enabled" ;;
-            stale) text="Superseded by a newer commit" ;;
-            *) text="Tier ${TIER:-?}: a human approves and merges (${OUTCOME:-$DECIDED})" ;;
+            stale) state=failure; text="Decision is stale. Recheck the current pull request." ;;
+            human|no-app) text="Tier ${TIER:-?}: a human approves and merges ($OUTCOME)" ;;
+            *) state=failure; text="Policy decision failed ($DECIDED). Rerun required." ;;
           esac
-          gh api "repos/$GH_REPO/statuses/$HEAD_SHA" -f state=success \
+          gh api "repos/$GH_REPO/statuses/$HEAD_SHA" -f state="$state" \
             -f context="$STATUS_CONTEXT" -f description="${text:0:140}" > /dev/null
