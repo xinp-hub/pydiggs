@@ -116,6 +116,27 @@ Pair the two grades by profile and seed. Report two passes, two failures or a sp
 for each pair. Reusing three inputs measures repeatability on these cases only.
 Keep these grades separate from the earlier documentation comparison.
 
+### Compare two prompts on the same folder
+
+Choose **arm** `prompts`, **tasks** `triage-folder`, **compare** on, **repeats** `3`
+and **keep_work** off. Verify the two protected model commands against the retest
+before dispatch. Each of the three fixed inputs gets four sessions in random
+order, one per model and prompt combination. The total is 12 fresh sessions.
+
+The `original` prompt is the existing request. The `explicit` prompt adds one
+sentence before the offline documentation instructions.
+
+> Use exactly one of these pyDIGGS verdicts for each file: valid, valid-with-warnings, not-valid, partly-checked, not-diggs, unreadable.
+
+Both use the same revised guide and strict grader. The runner checks the SHA-256
+digests of the input files, guide and complete prompt before each session and
+again in the summary. The metadata includes `prompt_sha256`.
+
+Pair grades by model and seed. Count passes under both prompts, either prompt
+alone, or neither. Report verdict diagnostics for failures. With three inputs
+per model, a split can also reflect the variation seen in the retest. This
+comparison measures the effect of supplying vocabulary on these cases only.
+
 ## What is recorded
 
 For a triage answer with a list of objects, `triage` counts rows missing one or both

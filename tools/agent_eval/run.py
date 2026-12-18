@@ -64,6 +64,18 @@ RETEST_FIXTURES = {
 }
 RETEST_DOCS = "b16af43035269eb8159fa355c964c007c1065ffe0ef16785b7c520e01d557dbe"
 ROUNDS = ("first", "second")
+PROMPTS = ("original", "explicit")
+_VOCABULARY = (
+    "\n\nUse exactly one of these pyDIGGS verdicts for each file: valid, valid-with-warnings,"
+    " not-valid, partly-checked, not-diggs, unreadable."
+)
+
+
+# Pin the exact UTF-8 prompts, including the offline documentation note and final LF.
+_PROMPT_HASHES = {
+    "original": "626188f1ad193dcdc399586ddd57c6092abfabfb4ada61d03ac047838be9c68b",
+    "explicit": "785ae964941cdd00131997057987c63e344df9a5200cb6b96fc65521a78be318",
+}
 
 
 def _matches_retest(record: dict[str, Any]) -> bool:
@@ -78,9 +90,9 @@ def _matches_retest(record: dict[str, Any]) -> bool:
 
 def plan(repeats: int, arm: str, *, compare: bool) -> list[tuple[int, str, str, str]]:
     """Randomize order within each independent seed, sharing it across conditions."""
+    if arm in ("retest", "prompts") and (not compare or repeats != len(RETEST_FIXTURES)):
+        raise ValueError(f"{arm} requires two profiles and three fixed inputs")
     if arm == "retest":
-        if not compare or repeats != len(RETEST_FIXTURES):
-            raise ValueError("retest requires two profiles and three fixed inputs")
         rounds = []
         for label in ROUNDS:
             trials = [
@@ -92,10 +104,16 @@ def plan(repeats: int, arm: str, *, compare: bool) -> list[tuple[int, str, str, 
     if arm == "revisions" and (not compare or repeats != PILOT_SEEDS):
         raise ValueError("revision comparisons require two profiles and three seeds")
     arms = {"both": ("docs", "none"), "revisions": ("docs", "baseline")}.get(arm, (arm,))
+    if arm == "prompts":
+        arms = PROMPTS
     profiles = ("a", "b") if compare else ("default",)
     sessions = []
-    for i in range(1, repeats + 1):
-        seed = secrets.token_hex(8)
+    seeds = (
+        list(RETEST_FIXTURES)
+        if arm == "prompts"
+        else [secrets.token_hex(8) for _ in range(repeats)]
+    )
+    for i, seed in enumerate(seeds, 1):
         block = [(i, p, a, seed) for p in profiles for a in arms]
         secrets.SystemRandom().shuffle(block)
         sessions.extend(block)
@@ -128,7 +146,9 @@ def prepare(
         pages.write_pages(site, run / "work" / pages.FOLDER)
         arm = "baseline" if baseline else "docs"
     note = _DOCS_NOTE if site is not None else _NO_DOCS_NOTE
-    (run / "prompt.txt").write_text(task.prompt + note + "\n", encoding="utf-8")
+    addition = _VOCABULARY if trial == "explicit" else ""
+    prompt = (task.prompt + addition + note + "\n").encode()
+    (run / "prompt.txt").write_bytes(prompt)
     record = {"task": task_id, "seed": seed, "arm": arm, "pydiggs": pydiggs.__version__}
     if profile != "default":
         record["profile"] = profile
@@ -149,8 +169,13 @@ def prepare(
             json.dumps(hashes, sort_keys=True).encode()
         ).hexdigest()
     if trial is not None:
-        if trial not in ROUNDS or baseline or not _matches_retest(record):
+        if trial not in (*ROUNDS, *PROMPTS) or baseline or not _matches_retest(record):
             raise ValueError("unexpected retest configuration, fixture or documentation")
+        if trial in PROMPTS:
+            digest = hashlib.sha256(prompt).hexdigest()
+            if digest != _PROMPT_HASHES[trial]:
+                raise ValueError("unexpected triage prompt")
+            record["prompt_sha256"] = digest
         record["arm"] = trial
     (run / "run.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     return record
@@ -264,14 +289,23 @@ PILOT_SEEDS = 3
 
 
 def complete_comparison(
-    results: list[dict[str, Any]], *, revisions: bool = False, retest: bool = False
+    results: list[dict[str, Any]],
+    *,
+    revisions: bool = False,
+    retest: bool = False,
+    prompts: bool = False,
 ) -> bool:
     """Require four graded sessions on identical inputs per seed, regardless of score."""
     arms = ("docs", "baseline") if revisions else ("docs", "none")
-    if retest:
-        if revisions or not all(_matches_retest(row) for row in results):
+    if retest or prompts:
+        if revisions or (retest and prompts) or not all(_matches_retest(row) for row in results):
             return False
-        arms = ROUNDS
+        arms = PROMPTS if prompts else ROUNDS
+        if prompts and any(
+            row.get("arm") not in PROMPTS or row.get("prompt_sha256") != _PROMPT_HASHES[row["arm"]]
+            for row in results
+        ):
+            return False
     conditions = {(p, a) for p in ("a", "b") for a in arms}
     if revisions:
         versions = {arm: {r.get("docs_sha256") for r in results if r["arm"] == arm} for arm in arms}
@@ -337,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
     schedule = commands.add_parser("plan", help="draw matched fixture seeds")
     schedule.add_argument("--repeats", type=int, choices=range(1, 21), required=True)
     schedule.add_argument(
-        "--arm", choices=("docs", "none", "both", "revisions", "retest"), required=True
+        "--arm", choices=("docs", "none", "both", "revisions", "retest", "prompts"), required=True
     )
     schedule.add_argument("--compare", action="store_true")
     one = commands.add_parser("prepare", help="create the folder of one run")
@@ -345,7 +379,7 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--run", required=True, type=Path)
     one.add_argument("--profile", choices=("default", "a", "b"), default="default")
     one.add_argument("--seed", help="sixteen hexadecimal digits; drawn at random if left out")
-    one.add_argument("--trial", choices=ROUNDS)
+    one.add_argument("--trial", choices=(*ROUNDS, *PROMPTS))
     one.add_argument("--baseline", action="store_true")
     one.add_argument("--docs", type=Path, help="a built site, for its llms.txt and llms-full.txt")
     two = commands.add_parser("grade", help="grade the work folder of one run")
@@ -359,6 +393,7 @@ def main(argv: list[str] | None = None) -> int:
     four.add_argument("--compare", action="store_true")
     four.add_argument("--retest", action="store_true")
     four.add_argument("--revisions", action="store_true")
+    four.add_argument("--prompts", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "plan":
         for session in plan(args.repeats, args.arm, compare=args.compare):
@@ -385,8 +420,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{redact(args.root, secret)} file(s) changed or removed")
     else:
         results = load_results(args.root)
-        if (args.compare or args.revisions or args.retest) and not complete_comparison(
-            results, revisions=args.revisions, retest=args.retest
+        if (
+            args.compare or args.revisions or args.retest or args.prompts
+        ) and not complete_comparison(
+            results, revisions=args.revisions, retest=args.retest, prompts=args.prompts
         ):
             print("Incomplete comparison. Check exit codes, grades and hashes of inputs and docs.")
             print("Incomplete comparison. See result artifacts.", file=sys.stderr)
