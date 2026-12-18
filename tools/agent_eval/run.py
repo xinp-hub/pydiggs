@@ -58,7 +58,9 @@ _NO_DOCS_NOTE = "\n\nYou have no access to the internet."
 
 def plan(repeats: int, arm: str, *, compare: bool) -> list[tuple[int, str, str, str]]:
     """Randomize order within each independent seed, sharing it across conditions."""
-    arms = ("docs", "none") if arm == "both" else (arm,)
+    if arm == "revisions" and (not compare or repeats != PILOT_SEEDS):
+        raise ValueError("revision comparisons require two profiles and three seeds")
+    arms = {"both": ("docs", "none"), "revisions": ("docs", "baseline")}.get(arm, (arm,))
     profiles = ("a", "b") if compare else ("default",)
     sessions = []
     for i in range(1, repeats + 1):
@@ -70,9 +72,17 @@ def plan(repeats: int, arm: str, *, compare: bool) -> list[tuple[int, str, str, 
 
 
 def prepare(
-    task_id: str, run: Path, seed: str | None, site: Path | None, profile: str = "default"
+    task_id: str,
+    run: Path,
+    seed: str | None,
+    site: Path | None,
+    profile: str = "default",
+    *,
+    baseline: bool = False,
 ) -> dict[str, Any]:
     """Create the folder of one run and return what ``run.json`` records."""
+    if baseline and (site is None or profile == "default"):
+        raise ValueError("baseline requires a comparison profile and a documentation site")
     task = tasks.TASKS[task_id]
     seed = seed or secrets.token_hex(8)
     files = task.fixture(seed)
@@ -84,12 +94,24 @@ def prepare(
     arm = "none"
     if site is not None:
         pages.write_pages(site, run / "work" / pages.FOLDER)
-        arm = "docs"
+        arm = "baseline" if baseline else "docs"
     note = _DOCS_NOTE if site is not None else _NO_DOCS_NOTE
     (run / "prompt.txt").write_text(task.prompt + note + "\n", encoding="utf-8")
     record = {"task": task_id, "seed": seed, "arm": arm, "pydiggs": pydiggs.__version__}
     if profile != "default":
         record["profile"] = profile
+        if site is not None:
+            directory = run / "work" / pages.FOLDER
+            page_hashes = {
+                path.relative_to(directory).as_posix(): hashlib.sha256(
+                    path.read_bytes()
+                ).hexdigest()
+                for path in directory.rglob("*")
+                if path.is_file()
+            }
+            record["docs_sha256"] = hashlib.sha256(
+                json.dumps(page_hashes, sort_keys=True).encode()
+            ).hexdigest()
         hashes = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
         record["fixture_sha256"] = hashlib.sha256(
             json.dumps(hashes, sort_keys=True).encode()
@@ -205,9 +227,16 @@ def load_results(root: Path) -> list[dict[str, Any]]:
 PILOT_SEEDS = 3
 
 
-def complete_comparison(results: list[dict[str, Any]]) -> bool:
+def complete_comparison(results: list[dict[str, Any]], *, revisions: bool = False) -> bool:
     """Require four graded sessions on identical inputs per seed, regardless of score."""
-    conditions = {(p, a) for p in ("a", "b") for a in ("docs", "none")}
+    arms = ("docs", "baseline") if revisions else ("docs", "none")
+    conditions = {(p, a) for p in ("a", "b") for a in arms}
+    if revisions:
+        versions = {arm: {r.get("docs_sha256") for r in results if r["arm"] == arm} for arm in arms}
+        if any(len(v) != 1 or not all(v) for v in versions.values()):
+            return False
+        if versions["docs"] == versions["baseline"]:
+            return False
     blocks: dict[str, set[tuple[str, str]]] = defaultdict(set)
     hashes: dict[str, str] = {}
     for row in results:
@@ -265,13 +294,14 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     schedule = commands.add_parser("plan", help="draw matched fixture seeds")
     schedule.add_argument("--repeats", type=int, choices=range(1, 21), required=True)
-    schedule.add_argument("--arm", choices=("docs", "none", "both"), required=True)
+    schedule.add_argument("--arm", choices=("docs", "none", "both", "revisions"), required=True)
     schedule.add_argument("--compare", action="store_true")
     one = commands.add_parser("prepare", help="create the folder of one run")
     one.add_argument("--task", required=True, choices=sorted(tasks.TASKS))
     one.add_argument("--run", required=True, type=Path)
     one.add_argument("--profile", choices=("default", "a", "b"), default="default")
     one.add_argument("--seed", help="sixteen hexadecimal digits; drawn at random if left out")
+    one.add_argument("--baseline", action="store_true")
     one.add_argument("--docs", type=Path, help="a built site, for its llms.txt and llms-full.txt")
     two = commands.add_parser("grade", help="grade the work folder of one run")
     two.add_argument("--run", required=True, type=Path)
@@ -282,12 +312,15 @@ def main(argv: list[str] | None = None) -> int:
     four = commands.add_parser("summary", help="print a Markdown summary of graded runs")
     four.add_argument("root", type=Path)
     four.add_argument("--compare", action="store_true")
+    four.add_argument("--revisions", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "plan":
         for session in plan(args.repeats, args.arm, compare=args.compare):
             print(*session)
     elif args.command == "prepare":
-        record = prepare(args.task, args.run, args.seed, args.docs, args.profile)
+        record = prepare(
+            args.task, args.run, args.seed, args.docs, args.profile, baseline=args.baseline
+        )
         print(f"{record['task']} seed {record['seed']} arm {record['arm']}")
     elif args.command == "grade":
         result = grade(args.run, args.seconds, args.status)
@@ -300,8 +333,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{redact(args.root, secret)} file(s) changed or removed")
     else:
         results = load_results(args.root)
-        if args.compare and not complete_comparison(results):
-            print("Incomplete comparison. Check agent exit codes, grades and fixture hashes.")
+        if (args.compare or args.revisions) and not complete_comparison(
+            results, revisions=args.revisions
+        ):
+            print("Incomplete comparison. Check exit codes, grades and hashes of inputs and docs.")
             print("Incomplete comparison. See result artifacts.", file=sys.stderr)
             return 1
         sys.stdout.write(summary(results))

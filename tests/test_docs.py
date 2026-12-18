@@ -6,7 +6,9 @@ renamed. These fail in CI instead. Docstring examples are run by ``test_packagin
 
 from __future__ import annotations
 
+import gzip
 import importlib.util
+import json
 import shutil
 import sys
 import unittest
@@ -99,6 +101,27 @@ def test_markdown_examples_run(path, tmp_path, monkeypatch):
             example.evaluate()
         except unittest.SkipTest:
             continue
+
+
+def test_folder_example_keeps_one_safe_record_per_filename(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    site = tmp_path / "site"
+    site.mkdir()
+    # Windows rejects control characters in names. Test bidi overrides everywhere.
+    suffix = "\u202e" if sys.platform == "win32" else "\u202e\n\x1b[2J"
+    truncated = f"a{suffix}.xml"
+    compressed = f"b{suffix}.xml"
+    (site / truncated).write_bytes(b"<Diggs>")
+    (site / compressed).write_bytes(gzip.compress(b"<Diggs/>"))
+    document = EXAMPLES.parse(ROOT / "docs" / "agents.md")
+    example = next(e for e in document.examples() if "pydiggs.validate(path)" in e.parsed)
+    example.evaluate()
+    output = capsys.readouterr().out
+    assert all(c == "\n" or " " <= c <= "~" for c in output)
+    assert [json.loads(line) for line in output.splitlines()] == [
+        {"name": truncated, "verdict": "not-valid"},
+        {"name": compressed, "verdict": "unreadable"},
+    ]
 
 
 def test_version_stamp_reads_the_source_not_an_installed_copy():
