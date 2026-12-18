@@ -588,25 +588,46 @@ def _triage_fixture(seed: str) -> dict[str, bytes]:
     return {names[i]: contents[(i + turn) % 3] for i in range(3)}
 
 
+def _verdict_category(value: str) -> str:
+    """Classify a normalized field for diagnostics only. Never return submitted text."""
+    recognized = get_args(FileVerdict)
+    if value in recognized:
+        return "recognized_verdicts"
+    if not value:
+        return "absent_or_invalid"
+    folded = value.casefold()
+    if folded == "checked":
+        return "processing_status"
+    if folded in recognized:
+        return "case_only"
+    if re.sub(r"[-_ ]+", "-", folded) in recognized:
+        return "separator_variant"
+    return "other_verdict"
+
+
 def _triage_counts(files: Mapping[str, bytes], answer: dict[str, Any]) -> dict[str, int] | None:
     """Count submitted rows without exposing agent text or relaxing pair equality."""
     rows = answer.get("files")
     if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
         return None
     expected = {name: _verdict(data) for name, data in files.items()}
-    recognized = get_args(FileVerdict)
     counts = {
         "missing_keys": 0,
         "exact_names": 0,
         "path_only": 0,
         "recognized_verdicts": 0,
         "wrong_verdicts": 0,
+        "processing_status": 0,
+        "case_only": 0,
+        "separator_variant": 0,
+        "other_verdict": 0,
+        "absent_or_invalid": 0,
     }
     for row in rows:
         name = _text(row.get("name"))
         verdict = _text(row.get("verdict"))
         counts["missing_keys"] += int("name" not in row or "verdict" not in row)
-        counts["recognized_verdicts"] += int(verdict in recognized)
+        counts[_verdict_category(verdict)] += 1
         if name in expected:
             counts["exact_names"] += 1
             counts["wrong_verdicts"] += int(verdict != expected[name])
