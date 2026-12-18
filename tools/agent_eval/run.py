@@ -63,6 +63,13 @@ RETEST_FIXTURES = {
     "b2243aca232c7ca9": "46d441822d54254dccff7155a569ab18c136bc6ee5a039a030047d5ded1a3b92",
 }
 RETEST_DOCS = "b16af43035269eb8159fa355c964c007c1065ffe0ef16785b7c520e01d557dbe"
+FRESH_DOCS = "fbb2c9ea15ef4d8bc14386e8cc14eb9759c9cdc537385cd612e06380da4558e0"
+# The first matched pilot (50184910729) used different inputs from the retest.
+_INITIAL_FIXTURES = {
+    "456e05d002aa1747": "e5d01ecf87e7edc4f38e10ed049639e1c7809b73dd891a983321a8aeb07fb2c4",
+    "f144c8ea20549c58": "1c479a54e04144d803aa193e028d4a911705fdcb4d52042e8819da504290f446",
+    "cc49e17e465cba99": "74b0636ce279323b3827b25d0bf6cbf34e14a90a7888ccc033dac4e8682a1b2a",
+}
 ROUNDS = ("first", "second")
 PROMPTS = ("original", "explicit")
 _VOCABULARY = (
@@ -88,10 +95,24 @@ def _matches_retest(record: dict[str, Any]) -> bool:
     )
 
 
+def _matches_fresh(record: dict[str, Any]) -> bool:
+    """Exclude folders from either earlier pilot and require the new guide."""
+    digest = record.get("fixture_sha256")
+    return (
+        record["task"] == "triage-folder"
+        and record.get("docs_sha256") == FRESH_DOCS
+        and record["seed"] not in RETEST_FIXTURES
+        and record["seed"] not in _INITIAL_FIXTURES
+        and bool(digest)
+        and digest not in RETEST_FIXTURES.values()
+        and digest not in _INITIAL_FIXTURES.values()
+    )
+
+
 def plan(repeats: int, arm: str, *, compare: bool) -> list[tuple[int, str, str, str]]:
     """Randomize order within each independent seed, sharing it across conditions."""
-    if arm in ("retest", "prompts") and (not compare or repeats != len(RETEST_FIXTURES)):
-        raise ValueError(f"{arm} requires two profiles and three fixed inputs")
+    if arm in ("retest", "prompts", "fresh") and (not compare or repeats != PILOT_SEEDS):
+        raise ValueError(f"{arm} requires two profiles and three inputs")
     if arm == "retest":
         rounds = []
         for label in ROUNDS:
@@ -104,7 +125,7 @@ def plan(repeats: int, arm: str, *, compare: bool) -> list[tuple[int, str, str, 
     if arm == "revisions" and (not compare or repeats != PILOT_SEEDS):
         raise ValueError("revision comparisons require two profiles and three seeds")
     arms = {"both": ("docs", "none"), "revisions": ("docs", "baseline")}.get(arm, (arm,))
-    if arm == "prompts":
+    if arm in ("prompts", "fresh"):
         arms = PROMPTS
     profiles = ("a", "b") if compare else ("default",)
     sessions = []
@@ -113,6 +134,11 @@ def plan(repeats: int, arm: str, *, compare: bool) -> list[tuple[int, str, str, 
         if arm == "prompts"
         else [secrets.token_hex(8) for _ in range(repeats)]
     )
+    if arm == "fresh" and (
+        len(set(seeds)) != repeats
+        or set(seeds).intersection(RETEST_FIXTURES.keys() | _INITIAL_FIXTURES.keys())
+    ):
+        raise ValueError("fresh comparison requires distinct new seeds")
     for i, seed in enumerate(seeds, 1):
         block = [(i, p, a, seed) for p in profiles for a in arms]
         secrets.SystemRandom().shuffle(block)
@@ -129,10 +155,13 @@ def prepare(
     *,
     baseline: bool = False,
     trial: str | None = None,
+    fresh: bool = False,
 ) -> dict[str, Any]:
     """Create the folder of one run and return what ``run.json`` records."""
     if baseline and (site is None or profile == "default"):
         raise ValueError("baseline requires a comparison profile and a documentation site")
+    if fresh and trial not in PROMPTS:
+        raise ValueError("fresh comparison requires a prompt trial")
     task = tasks.TASKS[task_id]
     seed = seed or secrets.token_hex(8)
     files = task.fixture(seed)
@@ -169,8 +198,9 @@ def prepare(
             json.dumps(hashes, sort_keys=True).encode()
         ).hexdigest()
     if trial is not None:
-        if trial not in (*ROUNDS, *PROMPTS) or baseline or not _matches_retest(record):
-            raise ValueError("unexpected retest configuration, fixture or documentation")
+        matches = _matches_fresh if fresh else _matches_retest
+        if trial not in (*ROUNDS, *PROMPTS) or baseline or not matches(record):
+            raise ValueError("unexpected comparison configuration, fixture or documentation")
         if trial in PROMPTS:
             digest = hashlib.sha256(prompt).hexdigest()
             if digest != _PROMPT_HASHES[trial]:
@@ -294,14 +324,16 @@ def complete_comparison(
     revisions: bool = False,
     retest: bool = False,
     prompts: bool = False,
+    fresh: bool = False,
 ) -> bool:
     """Require four graded sessions on identical inputs per seed, regardless of score."""
     arms = ("docs", "baseline") if revisions else ("docs", "none")
-    if retest or prompts:
-        if revisions or (retest and prompts) or not all(_matches_retest(row) for row in results):
+    if retest or prompts or fresh:
+        matches = _matches_fresh if fresh else _matches_retest
+        if sum((revisions, retest, prompts, fresh)) > 1 or not all(matches(row) for row in results):
             return False
-        arms = PROMPTS if prompts else ROUNDS
-        if prompts and any(
+        arms = ROUNDS if retest else PROMPTS
+        if (prompts or fresh) and any(
             row.get("arm") not in PROMPTS or row.get("prompt_sha256") != _PROMPT_HASHES[row["arm"]]
             for row in results
         ):
@@ -330,6 +362,7 @@ def complete_comparison(
     return (
         len(results) == PILOT_SEEDS * len(conditions)
         and len(blocks) == PILOT_SEEDS
+        and (not fresh or len(set(hashes.values())) == PILOT_SEEDS)
         and all(block == conditions for block in blocks.values())
     )
 
@@ -371,7 +404,9 @@ def main(argv: list[str] | None = None) -> int:
     schedule = commands.add_parser("plan", help="draw matched fixture seeds")
     schedule.add_argument("--repeats", type=int, choices=range(1, 21), required=True)
     schedule.add_argument(
-        "--arm", choices=("docs", "none", "both", "revisions", "retest", "prompts"), required=True
+        "--arm",
+        choices=("docs", "none", "both", "revisions", "retest", "prompts", "fresh"),
+        required=True,
     )
     schedule.add_argument("--compare", action="store_true")
     one = commands.add_parser("prepare", help="create the folder of one run")
@@ -380,6 +415,7 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--profile", choices=("default", "a", "b"), default="default")
     one.add_argument("--seed", help="sixteen hexadecimal digits; drawn at random if left out")
     one.add_argument("--trial", choices=(*ROUNDS, *PROMPTS))
+    one.add_argument("--fresh", action="store_true")
     one.add_argument("--baseline", action="store_true")
     one.add_argument("--docs", type=Path, help="a built site, for its llms.txt and llms-full.txt")
     two = commands.add_parser("grade", help="grade the work folder of one run")
@@ -394,6 +430,7 @@ def main(argv: list[str] | None = None) -> int:
     four.add_argument("--retest", action="store_true")
     four.add_argument("--revisions", action="store_true")
     four.add_argument("--prompts", action="store_true")
+    four.add_argument("--fresh", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "plan":
         for session in plan(args.repeats, args.arm, compare=args.compare):
@@ -407,6 +444,7 @@ def main(argv: list[str] | None = None) -> int:
             args.profile,
             baseline=args.baseline,
             trial=args.trial,
+            fresh=args.fresh,
         )
         print(f"{record['task']} seed {record['seed']} arm {record['arm']}")
     elif args.command == "grade":
@@ -421,9 +459,13 @@ def main(argv: list[str] | None = None) -> int:
     else:
         results = load_results(args.root)
         if (
-            args.compare or args.revisions or args.retest or args.prompts
+            args.compare or args.revisions or args.retest or args.prompts or args.fresh
         ) and not complete_comparison(
-            results, revisions=args.revisions, retest=args.retest, prompts=args.prompts
+            results,
+            revisions=args.revisions,
+            retest=args.retest,
+            prompts=args.prompts,
+            fresh=args.fresh,
         ):
             print("Incomplete comparison. Check exit codes, grades and hashes of inputs and docs.")
             print("Incomplete comparison. See result artifacts.", file=sys.stderr)

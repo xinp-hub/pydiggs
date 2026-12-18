@@ -765,9 +765,9 @@ def test_revisions_share_prompt_and_inputs_but_change_pages(tmp_path: Path) -> N
 
 def test_revision_pilot_is_bounded_and_pins_only_documentation() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert "options: [docs, none, both, revisions, retest, prompts]" in text
+    assert "options: [docs, none, both, revisions, retest, prompts, fresh]" in text
     assert (
-        '( "$ARM" == revisions || "$ARM" == retest || "$ARM" == prompts ) && "$COMPARE" != true'
+        '( "$ARM" == revisions || "$ARM" == retest || "$ARM" == prompts || "$ARM" == fresh ) && "$COMPARE" != true'
         in text
     )
     assert "ee9be91b652e226478db57664008815fa4fa0c80" in text
@@ -877,7 +877,7 @@ def test_prompt_pilot_pairs_each_seed_and_model() -> None:
             (p, arm) for p in ("a", "b") for arm in ("original", "explicit")
         }
     for repeats, compare in [(2, True), (4, True), (3, False)]:
-        with pytest.raises(ValueError, match="two profiles and three fixed inputs"):
+        with pytest.raises(ValueError, match="two profiles and three inputs"):
             run.plan(repeats, "prompts", compare=compare)
 
 
@@ -940,3 +940,84 @@ def test_prompt_pilot_uses_protected_workflow() -> None:
     assert '"$ARM" != prompts' in text
     assert 'original|explicit) docs=(--docs site --trial "$arm")' in text
     assert "options=(--compare --prompts)" in text
+
+
+def test_fresh_pilot_matches_three_new_inputs(monkeypatch) -> None:
+    seeds = [f"{i:016x}" for i in range(3)]
+    draws = iter(seeds)
+    monkeypatch.setattr(secrets, "token_hex", lambda n: next(draws))
+    plan = run.plan(3, "fresh", compare=True)
+    assert len(plan) == 12
+    assert {(p, arm, seed) for _, p, arm, seed in plan} == {
+        (p, arm, seed) for seed in seeds for p in ("a", "b") for arm in ("original", "explicit")
+    }
+    for repeats, compare in [(2, True), (4, True), (3, False)]:
+        with pytest.raises(ValueError, match="three"):
+            run.plan(repeats, "fresh", compare=compare)
+
+    for collision in (seeds[0], next(iter(run.RETEST_FIXTURES))):
+        draws = iter([*seeds[:2], collision])
+        with pytest.raises(ValueError, match="distinct new seeds"):
+            run.plan(3, "fresh", compare=True)
+
+
+def test_fresh_pilot_rejects_reused_inputs_and_drift(tmp_path: Path, monkeypatch) -> None:
+    site = _site(tmp_path)
+    old_seed, old_hash = next(iter(run.RETEST_FIXTURES.items()))
+    seeds = [f"{i:016x}" for i in range(3)]
+    base = run.prepare("triage-folder", tmp_path / "control", seeds[0], site, "a")
+    with pytest.raises(ValueError, match="documentation"):
+        run.prepare(
+            "triage-folder", tmp_path / "wrong", seeds[0], site, "a", trial="explicit", fresh=True
+        )
+    monkeypatch.setattr(run, "FRESH_DOCS", base["docs_sha256"])
+    with pytest.raises(ValueError, match="fixture"):
+        run.prepare(
+            "triage-folder", tmp_path / "old", old_seed, site, "a", trial="original", fresh=True
+        )
+    with monkeypatch.context() as patch:
+        patch.setitem(run.RETEST_FIXTURES, old_seed, base["fixture_sha256"])
+        with pytest.raises(ValueError, match="fixture"):
+            run.prepare(
+                "triage-folder",
+                tmp_path / "reused",
+                seeds[0],
+                site,
+                "a",
+                trial="explicit",
+                fresh=True,
+            )
+    records = []
+    for seed in seeds:
+        for arm in ("original", "explicit"):
+            folder = tmp_path / f"{seed}-{arm}"
+            meta = run.prepare("triage-folder", folder, seed, site, "a", trial=arm, fresh=True)
+            assert (
+                meta["prompt_sha256"]
+                == hashlib.sha256((folder / "prompt.txt").read_bytes()).hexdigest()
+            )
+            records.extend(
+                {**meta, "profile": profile, "passed": False, "agent_status": 0}
+                for profile in ("a", "b")
+            )
+    assert run.complete_comparison(records, fresh=True)
+    assert not run.complete_comparison(records, prompts=True)
+    assert not run.complete_comparison([records[1], *records[1:]], fresh=True)
+    for field, value in (
+        ("seed", old_seed),
+        ("fixture_sha256", old_hash),
+        ("fixture_sha256", records[-1]["fixture_sha256"]),
+        ("docs_sha256", run.RETEST_DOCS),
+        ("prompt_sha256", "changed"),
+    ):
+        changed = [{**r, field: value} if r["seed"] == seeds[0] else r for r in records]
+        assert not run.complete_comparison(changed, fresh=True), field
+
+
+def test_fresh_pilot_requires_protected_comparison() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert '"$ARM" != fresh' in text
+    assert "options=(--compare --fresh)" in text
+    assert "docs+=(--fresh)" in text
+    assert "revisions|retest|prompts)" in text
+    assert "be822b415d4a3d13a84d4cbf0ed6d680645d7ca9" in text
