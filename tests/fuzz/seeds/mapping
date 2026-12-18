@@ -1,0 +1,9 @@
+2mapping_format = "1.0"
+name = "synthetic"
+version = "1"
+method = "manual"
+profile_version = "1.0-beta.1"
+[[tables]]
+source = "hole"
+target = "features"
+columns = { key = "id", name = "label" }
