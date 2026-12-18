@@ -460,4 +460,7 @@ def test_workflow_schedules_never_sends_and_keeps_the_secret_in_an_environment()
     assert "send-draft" not in text
     # The changelog comes from the release commit, not the default branch.
     assert "github.event.workflow_run.head_sha" in text
-    assert "--changelog release/CHANGELOG.md" in text
+    assert text.count("actions/checkout@") == 1
+    assert "ref: ${{ github.sha }}" in text
+    assert "contents/CHANGELOG.md?ref=$commit" in text
+    assert '--changelog "$RUNNER_TEMP/release-changelog.md"' in text
