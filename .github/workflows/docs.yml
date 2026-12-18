@@ -41,7 +41,11 @@ permissions:
 cache-mode: none
 
 concurrency:
-  group: pages
+  # An ignored completion can replace pending work before the first job starts.
+  # Keep this condition aligned with the first job below.
+  group: >-
+    ${{ (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push')
+      && 'pages' || 'pages-ignored' }}
   cancel-in-progress: false
 
 env:

@@ -34,7 +34,8 @@ permissions:
 cache-mode: none
 
 concurrency:
-  group: release-${{ github.ref }}
+  # A manual rehearsal on a tag must not replace a queued tag release.
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'rehearsal' || 'release' }}-${{ github.ref }}
   cancel-in-progress: false
 
 # uv uses only its own python-build-standalone interpreters, never the runner image's

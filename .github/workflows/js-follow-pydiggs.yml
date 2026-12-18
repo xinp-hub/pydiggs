@@ -35,7 +35,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: js-follow-pydiggs
+  # An ignored completion can replace pending work before the first job starts.
+  # Keep this condition aligned with the first job below.
+  group: >-
+    ${{ (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'))
+      && 'js-follow-pydiggs' || 'js-follow-pydiggs-ignored' }}
   cancel-in-progress: false
 
 jobs:

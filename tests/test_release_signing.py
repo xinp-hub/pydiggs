@@ -156,3 +156,32 @@ def test_release_rehearsal_skips_downstream_writes():
     )
     assert follow["prepare"]["needs"] == "check"
     assert pushed in jobs("newsletter.yml")["announce"]["if"]
+
+
+@pytest.mark.parametrize(
+    ("filename", "job", "group"),
+    [
+        ("docs.yml", "build", "pages"),
+        ("js-follow-pydiggs.yml", "check", "js-follow-pydiggs"),
+        ("newsletter.yml", "announce", "newsletter"),
+    ],
+)
+def test_ignored_release_completions_cannot_displace_pending_work(filename, job, group):
+    """Concurrency is acquired before a skipped job can protect the real queue."""
+    yaml = pytest.importorskip("yaml")
+    workflow = yaml.load(
+        (PUBLISH.parent / filename).read_text(encoding="utf-8"), Loader=yaml.BaseLoader
+    )
+    condition = " ".join(workflow["jobs"][job]["if"].split())
+    expected = "${{ (" + condition + ") && '" + group + "' || '" + group + "-ignored' }}"
+    assert " ".join(workflow["concurrency"]["group"].split()) == expected
+    assert workflow["concurrency"]["cancel-in-progress"] == "false"
+
+
+def test_rehearsal_on_a_tag_cannot_displace_a_pending_release():
+    yaml = pytest.importorskip("yaml")
+    workflow = yaml.load(PUBLISH.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    assert workflow["concurrency"]["group"] == (
+        "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run "
+        "&& 'rehearsal' || 'release' }}-${{ github.ref }}"
+    )
