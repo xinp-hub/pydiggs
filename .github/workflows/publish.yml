@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Build and check only; do not publish
+        description: Build twice and compare, even for an existing version. Do not publish.
         type: boolean
         default: true
 
@@ -128,7 +128,11 @@ jobs:
   build:
     name: build distributions
     needs: guard
-    if: needs.guard.outputs.already_published != 'true'
+    # Master may still declare the current PyPI version between releases.
+    # Only an explicit dry run can rehearse that version on both builders.
+    if: >-
+      needs.guard.outputs.already_published == 'false'
+      || (github.event_name == 'workflow_dispatch' && inputs.dry_run)
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
