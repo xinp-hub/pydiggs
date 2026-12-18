@@ -437,3 +437,23 @@ def test_detect_diggs_version_keeps_the_1_1_1_error_text(tmp_path: Path, monkeyp
     with pytest.raises(OSError) as exc:
         detect_diggs_version(str(big))
     assert exc.value.args == (f"XML file exceeds 32 bytes: {big}",)
+
+
+@pytest.mark.parametrize(
+    ("namespace", "matches"),
+    [
+        ("http://diggsml.org/schemas/3", True),
+        ("http://diggsml.org/schemas/3/geotechnical", True),
+        ("http://diggsml.org/schema-dev", True),
+        ("http://diggsml.org.example.org/schemas/3", False),
+        ("https://example.org/diggsml.org/schemas/3", False),
+        ("http://diggsml.org/schemas/3/extension", False),
+        ("http://diggsml.org/schemas/3/", False),
+    ],
+)
+def test_dictionary_paths_match_exact_namespace_names(namespace: str, matches: bool):
+    validator = DictionarySemanticValidator()
+    parent = etree.Element(f"{{{namespace}}}Test")
+    child = etree.SubElement(parent, "{http://diggsml.org/schemas/3}propertyClass")
+    assert validator._match_absolute_xpath(parent, "//diggs:Test") is matches
+    assert validator._match_absolute_xpath(child, "//diggs:Test/diggs:propertyClass") is matches

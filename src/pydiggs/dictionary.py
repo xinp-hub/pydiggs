@@ -23,6 +23,7 @@ from urllib.parse import unquote, urlparse, urlsplit
 from lxml import etree
 
 from pydiggs import _xml
+from pydiggs.detect import NAMESPACE_PROFILES
 
 _PACKAGE_DIR = Path(__file__).resolve().parent
 _DEFAULT_DICT_DIR = _PACKAGE_DIR / "dictionaries"
@@ -33,6 +34,11 @@ _DEFAULT_UOM = _DEFAULT_DICT_DIR / "DiggsUomDictionary.xml"
 
 _SKIP_LOCAL_NAMES = frozenset({"identifier", "internalIdentifier", "axisDirection", "rangeMeaning"})
 
+# Dictionary paths use diggs: for both core and geotechnical instance elements.
+# XML namespace names are compared literally, without URL normalisation.
+_DIGGS_NAMESPACES: Final = frozenset(NAMESPACE_PROFILES).union(
+    f"{ns}/geotechnical" for ns in NAMESPACE_PROFILES
+)
 _GML_NS = "http://www.opengis.net/gml/3.2"
 _GML_ID = f"{{{_GML_NS}}}id"
 _URL_PREFIXES = ("http://", "https://", "file:", "./", "../")
@@ -213,7 +219,7 @@ def _element_matches_prefix(el: etree._Element, prefix: str) -> bool:
     if prefix == "gml":
         return namespace == _GML_NS
     if prefix == "diggs":
-        return "diggsml.org" in namespace
+        return namespace in _DIGGS_NAMESPACES
     return True
 
 
