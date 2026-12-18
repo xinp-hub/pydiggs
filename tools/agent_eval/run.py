@@ -56,8 +56,39 @@ _DOCS_NOTE = (
 _NO_DOCS_NOTE = "\n\nYou have no access to the internet."
 
 
+# Frozen inputs from the revised guide in GitHub run 50209269144.
+RETEST_FIXTURES = {
+    "5ef5a066e7413c59": "7d80c7e79b9d88ff8b615aff8c4a57248f0230c5464c552a5abe0d7efda3a948",
+    "8e0bea393b72c710": "fbf61292021ccb9927ac1fa58ed187837c8c32586154a0d5af3c90de656dcd42",
+    "b2243aca232c7ca9": "46d441822d54254dccff7155a569ab18c136bc6ee5a039a030047d5ded1a3b92",
+}
+RETEST_DOCS = "b16af43035269eb8159fa355c964c007c1065ffe0ef16785b7c520e01d557dbe"
+ROUNDS = ("first", "second")
+
+
+def _matches_retest(record: dict[str, Any]) -> bool:
+    """Exclude changed documents and files from the fixed-input comparison."""
+    return (
+        record["task"] == "triage-folder"
+        and record["seed"] in RETEST_FIXTURES
+        and record.get("fixture_sha256") == RETEST_FIXTURES[record["seed"]]
+        and record.get("docs_sha256") == RETEST_DOCS
+    )
+
+
 def plan(repeats: int, arm: str, *, compare: bool) -> list[tuple[int, str, str, str]]:
     """Randomize order within each independent seed, sharing it across conditions."""
+    if arm == "retest":
+        if not compare or repeats != len(RETEST_FIXTURES):
+            raise ValueError("retest requires two profiles and three fixed inputs")
+        rounds = []
+        for label in ROUNDS:
+            trials = [
+                (i, p, label, seed) for i, seed in enumerate(RETEST_FIXTURES, 1) for p in ("a", "b")
+            ]
+            secrets.SystemRandom().shuffle(trials)
+            rounds.extend(trials)
+        return rounds
     if arm == "revisions" and (not compare or repeats != PILOT_SEEDS):
         raise ValueError("revision comparisons require two profiles and three seeds")
     arms = {"both": ("docs", "none"), "revisions": ("docs", "baseline")}.get(arm, (arm,))
@@ -79,6 +110,7 @@ def prepare(
     profile: str = "default",
     *,
     baseline: bool = False,
+    trial: str | None = None,
 ) -> dict[str, Any]:
     """Create the folder of one run and return what ``run.json`` records."""
     if baseline and (site is None or profile == "default"):
@@ -116,6 +148,10 @@ def prepare(
         record["fixture_sha256"] = hashlib.sha256(
             json.dumps(hashes, sort_keys=True).encode()
         ).hexdigest()
+    if trial is not None:
+        if trial not in ROUNDS or baseline or not _matches_retest(record):
+            raise ValueError("unexpected retest configuration, fixture or documentation")
+        record["arm"] = trial
     (run / "run.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     return record
 
@@ -227,9 +263,15 @@ def load_results(root: Path) -> list[dict[str, Any]]:
 PILOT_SEEDS = 3
 
 
-def complete_comparison(results: list[dict[str, Any]], *, revisions: bool = False) -> bool:
+def complete_comparison(
+    results: list[dict[str, Any]], *, revisions: bool = False, retest: bool = False
+) -> bool:
     """Require four graded sessions on identical inputs per seed, regardless of score."""
     arms = ("docs", "baseline") if revisions else ("docs", "none")
+    if retest:
+        if revisions or not all(_matches_retest(row) for row in results):
+            return False
+        arms = ROUNDS
     conditions = {(p, a) for p in ("a", "b") for a in arms}
     if revisions:
         versions = {arm: {r.get("docs_sha256") for r in results if r["arm"] == arm} for arm in arms}
@@ -294,13 +336,16 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     schedule = commands.add_parser("plan", help="draw matched fixture seeds")
     schedule.add_argument("--repeats", type=int, choices=range(1, 21), required=True)
-    schedule.add_argument("--arm", choices=("docs", "none", "both", "revisions"), required=True)
+    schedule.add_argument(
+        "--arm", choices=("docs", "none", "both", "revisions", "retest"), required=True
+    )
     schedule.add_argument("--compare", action="store_true")
     one = commands.add_parser("prepare", help="create the folder of one run")
     one.add_argument("--task", required=True, choices=sorted(tasks.TASKS))
     one.add_argument("--run", required=True, type=Path)
     one.add_argument("--profile", choices=("default", "a", "b"), default="default")
     one.add_argument("--seed", help="sixteen hexadecimal digits; drawn at random if left out")
+    one.add_argument("--trial", choices=ROUNDS)
     one.add_argument("--baseline", action="store_true")
     one.add_argument("--docs", type=Path, help="a built site, for its llms.txt and llms-full.txt")
     two = commands.add_parser("grade", help="grade the work folder of one run")
@@ -312,6 +357,7 @@ def main(argv: list[str] | None = None) -> int:
     four = commands.add_parser("summary", help="print a Markdown summary of graded runs")
     four.add_argument("root", type=Path)
     four.add_argument("--compare", action="store_true")
+    four.add_argument("--retest", action="store_true")
     four.add_argument("--revisions", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "plan":
@@ -319,7 +365,13 @@ def main(argv: list[str] | None = None) -> int:
             print(*session)
     elif args.command == "prepare":
         record = prepare(
-            args.task, args.run, args.seed, args.docs, args.profile, baseline=args.baseline
+            args.task,
+            args.run,
+            args.seed,
+            args.docs,
+            args.profile,
+            baseline=args.baseline,
+            trial=args.trial,
         )
         print(f"{record['task']} seed {record['seed']} arm {record['arm']}")
     elif args.command == "grade":
@@ -333,8 +385,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{redact(args.root, secret)} file(s) changed or removed")
     else:
         results = load_results(args.root)
-        if (args.compare or args.revisions) and not complete_comparison(
-            results, revisions=args.revisions
+        if (args.compare or args.revisions or args.retest) and not complete_comparison(
+            results, revisions=args.revisions, retest=args.retest
         ):
             print("Incomplete comparison. Check exit codes, grades and hashes of inputs and docs.")
             print("Incomplete comparison. See result artifacts.", file=sys.stderr)
