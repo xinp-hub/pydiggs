@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The release workflow compares the wheel and source archive with a second build
+  before publishing. GitHub releases include a signed CycloneDX inventory of the
+  locked Python dependencies. See [download verification](https://github.com/xinp-hub/pydiggs/blob/master/SECURITY.md#rebuild-and-inspect-a-release).
+
 ## [1.24.1] - 2026-12-16
 
 ### Changed

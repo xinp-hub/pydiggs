@@ -4,7 +4,7 @@
 # Mirror that publisher on test.pypi.org with environment: testpypi.
 # Add required reviewers on the GitHub `pypi` Environment (optional on `testpypi`).
 #
-# Release path: guard → build → TestPyPI → smoke → PyPI → Sigstore + GitHub Release.
+# Release path: guard → build → rebuild → TestPyPI → smoke → PyPI → Sigstore + GitHub Release.
 # After PyPI, `container` builds the image from the published wheel and pushes it to
 # ghcr.io/xinp-hub/pydiggs (tags X.Y.Z and X.Y, never latest), attested and scanned.
 # `setup-uv` uses enable-cache: false on purpose (cache poisoning ↔ publish path).
@@ -142,7 +142,8 @@ jobs:
           enable-cache: false
       - name: Build
         run: |
-          export SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+          SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+          export SOURCE_DATE_EPOCH
           uv build
       - name: Check and record digests
         run: |
@@ -160,6 +161,18 @@ jobs:
           uv export --frozen --all-extras --no-dev --no-hashes --no-emit-project \
             --output-file "constraints/constraints-${VERSION}.txt"
           cat "constraints/constraints-${VERSION}.txt"
+      - name: Inventory the locked runtime dependencies across all extras and platforms
+        env:
+          VERSION: ${{ needs.guard.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir sbom
+          # uv omits the root version for dynamic-version projects.
+          uv export --locked --no-default-groups --all-extras --format cyclonedx1.5 |
+            jq -e --arg version "$VERSION" '
+              select(.bomFormat == "CycloneDX" and .metadata.component.name == "pydiggs"
+                and (.components | length > 0)) | .metadata.component.version = $version
+            ' > "sbom/pydiggs-${VERSION}.cdx.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: distributions
@@ -167,11 +180,42 @@ jobs:
             dist/
             dist-digests.txt
             constraints/
+            sbom/
           if-no-files-found: error
+
+  rebuild:
+    name: compare a clean rebuild
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.11"
+          enable-cache: false
+      - name: Build
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+          export SOURCE_DATE_EPOCH
+          uv build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: distributions
+          path: ${{ runner.temp }}/original
+      - name: Require identical file names and bytes on a separate runner
+        run: |
+          set -euo pipefail
+          sha256sum dist/* | diff -u "$RUNNER_TEMP/original/dist-digests.txt" -
+          cd "$RUNNER_TEMP/original"
+          sha256sum dist/* | diff -u dist-digests.txt -
 
   testpypi:
     name: publish to TestPyPI
-    needs: [guard, build]
+    needs: [guard, build, rebuild]
     if: >-
       needs.guard.outputs.already_published != 'true'
       && (github.event_name == 'push' || !inputs.dry_run)
@@ -268,7 +312,7 @@ jobs:
       - name: Sign the distributions with Sigstore
         uses: sigstore/gh-action-sigstore-python@790bc6befb9d733738f18d8f895854b453640ec9  # v3.5.0
         with:
-          inputs: ./dist/*.tar.gz ./dist/*.whl ./constraints/constraints-*.txt
+          inputs: ./dist/*.tar.gz ./dist/*.whl ./constraints/constraints-*.txt ./sbom/*.cdx.json
       - name: Create the release from the changelog section
         env:
           GH_TOKEN: ${{ github.token }}
@@ -293,7 +337,7 @@ jobs:
             --title "pydiggs $VERSION" \
             --notes-file notes.md \
             --verify-tag \
-            dist/* constraints/* dist-digests.txt
+            dist/* constraints/* sbom/* dist-digests.txt
 
   # The container image (docs/container.md, brief D13), built only from the wheel this
   # run published: downloaded from PyPI and checked against both the PyPI JSON API and

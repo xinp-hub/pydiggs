@@ -65,6 +65,8 @@ jobs:
     name: wheel, goldens and npm tarball
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    outputs:
+      tarball: ${{ steps.pack.outputs.tarball }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -85,11 +87,18 @@ jobs:
           uv sync --no-dev
           uv run --no-sync python tests/pyodide/cases.py "$RUNNER_TEMP/out/goldens.json"
       - name: Build and pack the npm package
+        id: pack
         working-directory: js
         run: |
+          set -euo pipefail
           npm ci --ignore-scripts
           npm run build
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/out"
+          cd "$RUNNER_TEMP/out"
+          files=(pydiggs-client-*.tgz)
+          [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
+          digest=$(sha256sum -- "${files[0]}")
+          echo "tarball=${digest%% *}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: under-test
@@ -119,13 +128,21 @@ jobs:
           name: under-test
           path: ${{ runner.temp }}/out
       - name: Install the packed package and the wheel into the test app
+        env:
+          EXPECTED_SHA256: ${{ needs.package.outputs.tarball }}
         # npm install of the tarball this run packed, not of a registry package: testing
         # that tarball is the point.
         run: | # zizmor: ignore[adhoc-packages]
           set -euo pipefail
           npm ci --ignore-scripts
-          npm install --no-save --ignore-scripts "$RUNNER_TEMP"/out/pydiggs-client-*.tgz
-          wheel="$(ls "$RUNNER_TEMP"/out/pydiggs-*-py3-none-any.whl | tail -n 1)"
+          files=("$RUNNER_TEMP"/out/pydiggs-client-*.tgz)
+          [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
+          digest=$(sha256sum -- "${files[0]}")
+          [[ "${digest%% *}" == "$EXPECTED_SHA256" ]]
+          npm install --no-save --ignore-scripts "${files[0]}"
+          wheels=("$RUNNER_TEMP"/out/pydiggs-*-py3-none-any.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]]
+          wheel="${wheels[0]}"
           mkdir -p public/wheels
           cp "$wheel" public/wheels/
           echo "VITE_PYDIGGS_WHEEL=/wheels/$(basename "$wheel")" >> "$GITHUB_ENV"
@@ -145,7 +162,9 @@ jobs:
       - name: Vendor Pyodide and the wheel with pydiggs-client
         run: |
           set -euo pipefail
-          wheel="$(ls "$RUNNER_TEMP"/out/pydiggs-*-py3-none-any.whl | tail -n 1)"
+          wheels=("$RUNNER_TEMP"/out/pydiggs-*-py3-none-any.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]]
+          wheel="${wheels[0]}"
           npx pydiggs-client vendor public/pyodide --pydiggs-wheel "$wheel"
           echo "SELF_HOSTED_WHEEL=/pyodide/$(basename "$wheel")" >> "$GITHUB_ENV"
       - name: Run self-hosted, with no CDN allowed
@@ -199,13 +218,21 @@ jobs:
           name: under-test
           path: ${{ runner.temp }}/out
       - name: Install the packed package and the wheel into the app
+        env:
+          EXPECTED_SHA256: ${{ needs.package.outputs.tarball }}
         # npm install of the tarball this run packed, not of a registry package: testing
         # that tarball is the point.
         run: | # zizmor: ignore[adhoc-packages]
           set -euo pipefail
           npm ci --ignore-scripts
-          npm install --no-save --ignore-scripts "$RUNNER_TEMP"/out/pydiggs-client-*.tgz
-          wheel="$(ls "$RUNNER_TEMP"/out/pydiggs-*-py3-none-any.whl | tail -n 1)"
+          files=("$RUNNER_TEMP"/out/pydiggs-client-*.tgz)
+          [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
+          digest=$(sha256sum -- "${files[0]}")
+          [[ "${digest%% *}" == "$EXPECTED_SHA256" ]]
+          npm install --no-save --ignore-scripts "${files[0]}"
+          wheels=("$RUNNER_TEMP"/out/pydiggs-*-py3-none-any.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]]
+          wheel="${wheels[0]}"
           mkdir -p public/wheels
           cp "$wheel" public/wheels/
           echo "NEXT_PUBLIC_PYDIGGS_WHEEL=/wheels/$(basename "$wheel")" >> "$GITHUB_ENV"
@@ -263,7 +290,9 @@ jobs:
           RUNTIME: ${{ matrix.runtime }}
         run: |
           set -euo pipefail
-          wheel="$(ls "$RUNNER_TEMP"/out/pydiggs-*-py3-none-any.whl | tail -n 1)"
+          wheels=("$RUNNER_TEMP"/out/pydiggs-*-py3-none-any.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]]
+          wheel="${wheels[0]}"
           case "$RUNTIME" in
             bun) bun tests/pyodide/node-smoke.mjs --wheel "$wheel" --goldens "$RUNNER_TEMP/out/goldens.json" ;;
             deno) deno run --allow-all tests/pyodide/node-smoke.mjs --wheel "$wheel" --goldens "$RUNNER_TEMP/out/goldens.json" ;;

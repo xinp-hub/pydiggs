@@ -65,3 +65,32 @@ def test_only_a_tag_push_publishes_to_pypi():
     pypi = text.split("\n  pypi:\n", 1)[1].split("\n  github-release:", 1)[0]
     condition = next(line for line in pypi.splitlines() if line.strip().startswith("if:"))
     assert "github.event_name == 'push'" in condition
+
+
+def test_rebuild_and_signed_inventory_are_part_of_the_release():
+    text = PUBLISH.read_text(encoding="utf-8")
+    rebuild = text.split("\n  rebuild:\n", 1)[1].split("\n  testpypi:\n", 1)[0]
+    assert rebuild.index("uv build") < rebuild.index("actions/download-artifact@")
+    assert "sha256sum dist/* | diff -u" in rebuild
+    assert "needs: [guard, build, rebuild]" in text.split("\n  testpypi:\n", 1)[1]
+    assert "uv export --locked --no-default-groups --all-extras --format cyclonedx1.5" in text
+    assert "./sbom/*.cdx.json" in text.split("inputs: ./dist/", 1)[1].splitlines()[0]
+    assert "sbom/*" in text.split("gh release create", 1)[1]
+
+
+@pytest.mark.parametrize(
+    ("workflow", "job", "command"),
+    [
+        ("js-browser", "vite", "npm install --no-save"),
+        ("js-browser", "nextjs", "npm install --no-save"),
+        ("js-publish", "publish", "npm stage publish"),
+    ],
+)
+def test_npm_consumers_verify_the_packed_tarball(workflow: str, job: str, command: str):
+    text = (PUBLISH.parent / f"{workflow}.yml").read_text(encoding="utf-8")
+    producer, consumer = text.split(f"\n  {job}:\n", 1)
+    assert "tarball: ${{ steps.pack.outputs.tarball }}" in producer
+    before, after = consumer.split(command, 1)
+    assert "EXPECTED_SHA256: ${{ needs." in before
+    assert '[[ "${digest%% *}" == "$EXPECTED_SHA256" ]]' in before
+    assert "${files[0]}" in after.splitlines()[0]
