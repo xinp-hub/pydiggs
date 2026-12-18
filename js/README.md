@@ -843,4 +843,6 @@ npm run check      # drift check, type check, tests, build, publint, attw
 
 ## License
 
-Apache-2.0.
+Copyright 2021-2026 Xin Peng and the pyDIGGS contributors.
+
+Licensed under [Apache-2.0](LICENSE).
