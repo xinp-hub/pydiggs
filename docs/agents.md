@@ -59,9 +59,11 @@ can have `"status": "checked"` and `"verdict": "not-valid"` if a check found an 
 
 For a list of file names and verdicts from a single folder, use `report.verdict` in
 Python. This example skips subfolders and symbolic links and continues past unreadable
-files.
+files. It prints one JSON object per line. JSON escapes control characters in file
+names for safe display and preserves the original names when you parse each line.
 
 ```python
+import json
 from pathlib import Path
 
 import pydiggs
@@ -72,9 +74,10 @@ for path in sorted(Path("site").glob("*.xml")):
     try:
         report = pydiggs.validate(path)
     except pydiggs.InstanceReadError:
-        print(path.name, "unreadable")
+        verdict = "unreadable"
     else:
-        print(path.name, report.verdict)
+        verdict = report.verdict
+    print(json.dumps({"name": path.name, "verdict": verdict}, ensure_ascii=True))
 ```
 
 Keep the relative path when listing files from several folders so that files with
