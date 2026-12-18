@@ -21,7 +21,7 @@ name: npm package follows pyDIGGS
 
 on:
   # As soon as a pyDIGGS release run finishes, and daily in case that was missed.
-  # Safe here: the Release workflow runs only for a signed release tag, and every job
+  # Safe here: manual Release runs are excluded below. Every job
   # below checks out the default branch (never the run that triggered it) and uses
   # nothing that run produced.
   workflow_run: # zizmor: ignore[dangerous-triggers]
@@ -35,14 +35,21 @@ permissions:
   contents: read
 
 concurrency:
-  group: js-follow-pydiggs
+  # An ignored completion can replace pending work before the first job starts.
+  # Keep this condition aligned with the first job below.
+  group: >-
+    ${{ (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'))
+      && 'js-follow-pydiggs' || 'js-follow-pydiggs-ignored' }}
   cancel-in-progress: false
 
 jobs:
   check:
     name: does the client lag pyDIGGS?
-    # After a release run, only when it succeeded: a failed release published nothing.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # A manual Release rehearsal must not change issues or open a pull request.
+    if: >-
+      github.event_name != 'workflow_run'
+      || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:

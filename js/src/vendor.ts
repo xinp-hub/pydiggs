@@ -18,7 +18,7 @@ import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/pro
 import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
 
-import { PYDIGGS_VERSION, PYODIDE_SRI, PYODIDE_VERSION } from "./generated/pins.ts";
+import { PYDIGGS_VERSION, PYDIGGS_WHEEL, PYODIDE_SRI, PYODIDE_VERSION } from "./generated/pins.ts";
 
 export interface VendorOptions {
   /** The folder to fill. Created if needed; files already there with the right hash are kept. */
@@ -174,15 +174,21 @@ export async function vendor(options: VendorOptions): Promise<VendorResult> {
     log(`copied ${pydiggsWheel}`);
   } else if (wheel) {
     const index = `https://pypi.org/pypi/pydiggs/${encodeURIComponent(wheel.version)}/json`;
-    const response = await fetch(index);
+    // A redirect could replace both the wheel URL and the digest used to verify it.
+    const response = await fetch(index, { redirect: "error" });
     if (!response.ok) throw new Error(`${index}: HTTP ${response.status}`);
     const release = (await response.json()) as PypiRelease;
     const found = release.urls.find((u) => u.packagetype === "bdist_wheel" && u.filename.endsWith("-py3-none-any.whl"));
     if (!found) throw new Error(`pydiggs ${wheel.version} has no pure wheel on PyPI`);
+    if (new URL(found.url).protocol !== "https:") throw new Error("PyPI wheel URL must use HTTPS");
+    if (!/^[0-9a-f]{64}$/.test(found.digests?.sha256)) throw new Error("PyPI wheel has no valid sha256");
+    if (wheel.version === PYDIGGS_VERSION && PYDIGGS_WHEEL && found.digests.sha256 !== PYDIGGS_WHEEL.sha256) {
+      throw new Error("PyPI wheel does not match the client's pinned sha256");
+    }
     pydiggsWheel = safeName(found.filename, "the pydiggs wheel");
     const target = join(out, pydiggsWheel);
     if ((await existingHash(target)) !== found.digests.sha256) {
-      const download = await fetch(found.url);
+      const download = await fetch(found.url, { redirect: "error" });
       if (!download.ok) throw new Error(`${found.url}: HTTP ${download.status}`);
       const data = new Uint8Array(await download.arrayBuffer());
       if (sha256(data) !== found.digests.sha256) throw new Error(`${pydiggsWheel}: sha256 does not match PyPI's`);

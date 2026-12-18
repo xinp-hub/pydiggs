@@ -13,7 +13,7 @@
 #
 # Nothing deploys from a tag. GitHub Pages reported the deployment of the v1.17.0 tag
 # (2026-11-23) as a success and active, yet went on serving the previous deployment from
-# master (as in GitHub community discussion 145042). So a finished Release run starts this
+# master (as in GitHub community discussion 145042). So a completed tag-triggered Release run starts this
 # workflow on the default branch (workflow_run), and latest/ is the newest tag PyPI lists,
 # never a release that is tagged but not yet approved for PyPI.
 #
@@ -41,7 +41,11 @@ permissions:
 cache-mode: none
 
 concurrency:
-  group: pages
+  # An ignored completion can replace pending work before the first job starts.
+  # Keep this condition aligned with the first job below.
+  group: >-
+    ${{ (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push')
+      && 'pages' || 'pages-ignored' }}
   cancel-in-progress: false
 
 env:
@@ -54,6 +58,8 @@ env:
 jobs:
   build:
     name: build dev and latest
+    # A manual Release rehearsal must not deploy Pages.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push'
     # GitHub-hosted on purpose, like release.yml: what is published is built there only.
     runs-on: ubuntu-26.04
     timeout-minutes: 45

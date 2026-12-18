@@ -8,6 +8,12 @@ matching pyDIGGS version number.
 
 ## [Unreleased]
 
+### Security
+
+- `vendor()` now requires HTTPS and rejects redirects for PyPI metadata and
+  wheel downloads. It checks the wheel digest against the client’s pin when
+  vendoring the pinned version. Custom Pyodide mirrors are unchanged.
+
 ## [0.20.1] - 2026-12-16
 
 ### Changed
