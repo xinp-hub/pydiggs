@@ -165,7 +165,7 @@ jobs:
       - name: Classify
         id: tier
         if: github.event.pull_request.head.repo.full_name == github.repository
-        uses: xinp-hub/repo-policy/classify@f0855f43d6e937d37d5fb00b7fe3555cf3c8f09e # v1.1.0
+        uses: xinp-hub/repo-policy/classify@82c16c8471c2b902795617cb42784f8c67e6134e # v2.0.0
         with:
           working-directory: base
           base: ${{ github.sha }}
@@ -175,6 +175,7 @@ jobs:
           deps-json: ${{ runner.temp }}/deps.json
           api-break: ${{ steps.api.outputs.break }}
           authors: ${{ vars.AUTOMERGE_AUTHORS }}
+          allow-pydiggs-triage-doc: "true"
 
   review:
     name: agent review
@@ -213,7 +214,7 @@ jobs:
         run: bash -c "$INSTALL"
       - name: Review
         id: review
-        uses: xinp-hub/repo-policy/review@f0855f43d6e937d37d5fb00b7fe3555cf3c8f09e # v1.1.0
+        uses: xinp-hub/repo-policy/review@82c16c8471c2b902795617cb42784f8c67e6134e # v2.0.0
         with:
           working-directory: base
           base: ${{ github.sha }}
@@ -265,6 +266,7 @@ jobs:
           POLICY_SHA: ${{ github.sha }}
           CLASSIFIED: ${{ needs.classify.result }}
           TIER: ${{ needs.classify.outputs.tier }}
+          REVIEWED: ${{ needs.review.result }}
           APPROVED: ${{ needs.review.outputs.approved }}
         run: |
           set -euo pipefail
@@ -273,7 +275,7 @@ jobs:
           if [ "$CLASSIFIED" = "success" ]; then
             case "$TIER" in
               0) eligible=true ;;
-              1) if [ "$APPROVED" = "true" ]; then eligible=true; fi ;;
+              1) if [ "$REVIEWED" = "success" ] && [ "$APPROVED" = "true" ]; then eligible=true; fi ;;
             esac
           fi
           if [ -z "${GH_TOKEN:-}" ] || [ -z "${APP_SLUG:-}" ]; then
