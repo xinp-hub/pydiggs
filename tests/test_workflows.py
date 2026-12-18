@@ -118,3 +118,37 @@ def test_the_docs_check_trusts_only_what_a_cdn_cannot_serve_stale() -> None:
     assert "lists " in warns and "package-version" in warns
     assert "::warning title=The CDN still serves an older copy::" in warns
     assert "::error" not in warns[warns.index("for attempt in $(seq 1 40)") :]
+
+
+def test_public_scorecard_monitor_cannot_gate_pr_checks_or_write_issues() -> None:
+    yaml = pytest.importorskip("yaml")
+    jobs = yaml.safe_load((ROOT / ".github/workflows/security.yml").read_text(encoding="utf-8"))[
+        "jobs"
+    ]
+    job = jobs["scorecard-monitor"]
+    assert job["permissions"] == {"contents": "read"}
+    assert "secrets." not in str(job)
+    assert "github.event_name == 'schedule'" in job["if"]
+    assert "github.event_name == 'workflow_dispatch'" in job["if"]
+    assert "pull_request" not in job["if"]
+    assert "refs/heads/master" in job["if"]
+    assert "scorecard-monitor" not in jobs["all-green"]["needs"]
+    assert jobs["report-scheduled-failure"]["needs"] == "all-green"
+
+
+def test_scorecard_fetch_is_commit_specific_and_bounded() -> None:
+    yaml = pytest.importorskip("yaml")
+    jobs = yaml.safe_load((ROOT / ".github/workflows/security.yml").read_text(encoding="utf-8"))[
+        "jobs"
+    ]
+    job = jobs["scorecard-monitor"]
+    script = job["steps"][-1]["run"]
+    assert (
+        '"https://api.scorecard.dev/projects/github.com/xinp-hub/pydiggs?commit=${GITHUB_SHA}"'
+        in script
+    )
+    assert "--fail" in script and "--retry-all-errors" in script
+    assert "--max-filesize 1048576" in script
+    limits = dict(re.findall(r"--([a-z-]+) (\d+)", script))
+    assert 0 < int(limits["retry"]) <= 3
+    assert int(limits["retry-max-time"]) + int(limits["max-time"]) < 60 * job["timeout-minutes"]
