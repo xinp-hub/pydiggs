@@ -27,12 +27,12 @@ on:
         options: [all, a0, read-results, triage-folder]
         default: all
       arm:
-        description: Choose revisions only for the matched original vs revised documentation pilot
+        description: Choose retest for two rounds on the same three inputs with current docs
         type: choice
-        options: [docs, none, both, revisions]
+        options: [docs, none, both, revisions, retest]
         default: docs
       compare:
-        description: Compare two agents on triage-folder (both or revisions, 3 repeats, no work)
+        description: Compare two agents on triage-folder (both, revisions or retest, 3 repeats, no work)
         type: boolean
         default: false
       keep_work:
@@ -94,12 +94,12 @@ jobs:
           HAS_KEY: ${{ secrets.AGENT_EVAL_API_KEY != '' }}
         run: |
           problem=0
-          if [[ "$ARM" == revisions && "$COMPARE" != true ]]; then
-            echo "::error::The revisions arm requires comparison mode"; exit 1
+          if [[ ( "$ARM" == revisions || "$ARM" == retest ) && "$COMPARE" != true ]]; then
+            echo "::error::The selected arm requires comparison mode"; exit 1
           fi
           if [[ "$COMPARE" == true ]]; then
-            if [[ "$TASKS" != triage-folder || ( "$ARM" != both && "$ARM" != revisions ) || "$REPEATS" != 3 || "$KEEP_WORK" != false ]]; then
-              echo "::error::Comparison requires triage-folder, both or revisions, 3 repeats and keep_work off"; exit 1
+            if [[ "$TASKS" != triage-folder || ( "$ARM" != both && "$ARM" != revisions && "$ARM" != retest ) || "$REPEATS" != 3 || "$KEEP_WORK" != false ]]; then
+              echo "::error::Comparison requires triage-folder, both, revisions or retest, 3 repeats and keep_work off"; exit 1
             fi
             if [[ -z "$COMMAND_A" || -z "$COMMAND_B" || "$COMMAND_A" == "$COMMAND_B" ]]; then
               echo "::error::Set two distinct comparison commands in agent-eval"; exit 1
@@ -114,7 +114,7 @@ jobs:
           if ! [[ "$REPEATS" =~ ^[0-9]+$ ]] || [ "$REPEATS" -lt 1 ] || [ "$REPEATS" -gt 20 ]; then
             echo "::error::repeats must be a number from 1 to 20"; problem=1
           fi
-          case "$ARM" in docs|none|both|revisions) ;; *) echo "::error::arm must be docs, none, both or revisions"; problem=1 ;; esac
+          case "$ARM" in docs|none|both|revisions|retest) ;; *) echo "::error::arm must be docs, none, both, revisions or retest"; problem=1 ;; esac
           exit "$problem"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
@@ -195,6 +195,7 @@ jobs:
             docs=()
             if [ "$arm" = docs ]; then docs=(--docs site); fi
             if [ "$arm" = baseline ]; then docs=(--docs baseline-site --baseline); fi
+            if [[ "$arm" == first || "$arm" == second ]]; then docs=(--docs site --trial "$arm"); fi
             env -u AGENT_EVAL_API_KEY \
               uv run --extra frames python tools/agent_eval/run.py prepare --task "$TASK" --run "$run" \
                 --seed "$seed" --profile "$profile" "${docs[@]}"
@@ -249,6 +250,7 @@ jobs:
             options=()
             if [[ "$COMPARE" == true ]]; then options=(--compare); fi
             if [[ "$ARM" == revisions ]]; then options=(--compare --revisions); fi
+            if [[ "$ARM" == retest ]]; then options=(--compare --retest); fi
             uv run python tools/agent_eval/run.py summary runs "${options[@]}"
             echo
             echo "Tunnels the proxy opened, and requests it refused:"
