@@ -11,6 +11,7 @@ runs on a pull request.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import importlib.util
 import json
 import os
@@ -764,8 +765,11 @@ def test_revisions_share_prompt_and_inputs_but_change_pages(tmp_path: Path) -> N
 
 def test_revision_pilot_is_bounded_and_pins_only_documentation() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert "options: [docs, none, both, revisions, retest]" in text
-    assert '( "$ARM" == revisions || "$ARM" == retest ) && "$COMPARE" != true' in text
+    assert "options: [docs, none, both, revisions, retest, prompts]" in text
+    assert (
+        '( "$ARM" == revisions || "$ARM" == retest || "$ARM" == prompts ) && "$COMPARE" != true'
+        in text
+    )
     assert "ee9be91b652e226478db57664008815fa4fa0c80" in text
     assert "docs/agents.md docs/findings.md" in text
     assert "docs=(--docs baseline-site --baseline)" in text
@@ -860,3 +864,79 @@ def test_retest_uses_the_same_protected_limits() -> None:
     assert "options=(--compare --retest)" in text
     assert '"$TASKS" != triage-folder' in text
     assert '"$REPEATS" != 3 || "$KEEP_WORK" != false' in text
+
+
+def test_prompt_pilot_pairs_each_seed_and_model() -> None:
+    plan = run.plan(3, "prompts", compare=True)
+    assert len(plan) == 12
+    assert {seed for _, _, _, seed in plan} == set(run.RETEST_FIXTURES)
+    for start in range(0, 12, 4):
+        block = plan[start : start + 4]
+        assert len({(i, seed) for i, _, _, seed in block}) == 1
+        assert {(p, arm) for _, p, arm, _ in block} == {
+            (p, arm) for p in ("a", "b") for arm in ("original", "explicit")
+        }
+    for repeats, compare in [(2, True), (4, True), (3, False)]:
+        with pytest.raises(ValueError, match="two profiles and three fixed inputs"):
+            run.plan(repeats, "prompts", compare=compare)
+
+
+def test_prompt_pilot_changes_only_vocabulary_and_checks_hashes(
+    tmp_path: Path, monkeypatch
+) -> None:
+    seed = next(iter(run.RETEST_FIXTURES))
+    site = _site(tmp_path)
+    control = tmp_path / "control"
+    base = run.prepare("triage-folder", control, seed, site, "a")
+    with pytest.raises(ValueError, match="fixture or documentation"):
+        run.prepare("triage-folder", tmp_path / "wrong", seed, site, "a", trial="explicit")
+    monkeypatch.setattr(run, "RETEST_DOCS", base["docs_sha256"])
+    records = []
+    for i, profile, arm, seed in run.plan(3, "prompts", compare=True):
+        folder = tmp_path / f"{i}-{profile}-{arm}"
+        meta = run.prepare("triage-folder", folder, seed, site, profile, trial=arm)
+        prompt = (folder / "prompt.txt").read_text(encoding="utf-8")
+        assert meta["prompt_sha256"] == hashlib.sha256(prompt.encode()).hexdigest()
+        assert meta["arm"] == arm
+        expected = (control / "prompt.txt").read_text(encoding="utf-8")
+        if arm == "explicit":
+            task = tasks.TRIAGE_FOLDER.prompt
+            extra = (
+                "\n\nUse exactly one of these pyDIGGS verdicts for each file: valid, valid-with-warnings,"
+                " not-valid, partly-checked, not-diggs, unreadable."
+            )
+            expected = expected.replace(task, task + extra, 1)
+        assert prompt == expected
+        records.append({**meta, "passed": False, "agent_status": 0})
+    assert run.complete_comparison(records, prompts=True)
+    assert not run.complete_comparison(records, retest=True)
+    assert not run.complete_comparison(records[:-1], prompts=True)
+    hashes = {r["arm"]: r["prompt_sha256"] for r in records}
+    assert len(set(hashes.values())) == 2
+    swapped = [
+        {**r, "prompt_sha256": hashes["explicit" if r["arm"] == "original" else "original"]}
+        for r in records
+    ]
+    assert not run.complete_comparison(swapped, prompts=True)
+    for field in ("prompt_sha256", "docs_sha256", "fixture_sha256"):
+        changed = [{**records[0], field: "changed"}, *records[1:]]
+        assert not run.complete_comparison(changed, prompts=True)
+
+
+def test_prompt_drift_stops_preparation(tmp_path: Path, monkeypatch) -> None:
+    seed = next(iter(run.RETEST_FIXTURES))
+    site = _site(tmp_path)
+    base = run.prepare("triage-folder", tmp_path / "control", seed, site, "a")
+    monkeypatch.setattr(run, "RETEST_DOCS", base["docs_sha256"])
+    monkeypatch.setattr(run, "_VOCABULARY", run._VOCABULARY + "!")
+    folder = tmp_path / "changed"
+    with pytest.raises(ValueError, match="unexpected triage prompt"):
+        run.prepare("triage-folder", folder, seed, site, "a", trial="explicit")
+    assert not (folder / "run.json").exists()
+
+
+def test_prompt_pilot_uses_protected_workflow() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert '"$ARM" != prompts' in text
+    assert 'original|explicit) docs=(--docs site --trial "$arm")' in text
+    assert "options=(--compare --prompts)" in text
