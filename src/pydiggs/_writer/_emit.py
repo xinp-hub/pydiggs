@@ -121,8 +121,9 @@ def _written(tag: str) -> str:
     return f"gml:{local}" if namespace == "http://www.opengis.net/gml/3.2" else local
 
 
-#: A character XML 1.0 cannot hold (a control character, a lone surrogate, U+FFFE/F).
-NOT_XML: Final = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+#: Complement of XML 1.0 Char (https://www.w3.org/TR/xml/#charsets).
+#: C0 controls except tab, LF and CR, lone surrogates and U+FFFE/U+FFFF.
+NOT_XML: Final = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
 #: Longest text the writer puts in one element. XML parsers with safe settings (libxml2

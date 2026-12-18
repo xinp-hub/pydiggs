@@ -2013,3 +2013,15 @@ def test_generated_models_round_trip_and_validate(model: Model) -> None:
     assert xml == write_model(model)
     assert _errors(pydiggs.validate_bytes(xml)) == []
     assert not [note for note in back.notes if note.severity is pydiggs.Severity.ERROR]
+
+
+def test_writer_rejects_exactly_the_characters_excluded_by_xml_1_0():
+    # W3C XML 1.0 fifth edition, production [2] Char.
+    for code in (*range(0x10001), 0x1FFFE, 0x10FFFF):
+        allowed = (
+            code in (9, 10, 13)
+            or 0x20 <= code <= 0xD7FF
+            or 0xE000 <= code <= 0xFFFD
+            or code >= 0x10000
+        )
+        assert bool(_emit.NOT_XML.search(chr(code))) != allowed, hex(code)
