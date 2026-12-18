@@ -57,6 +57,12 @@ Read each entry in `files` even when the command exits with code 1. Pair its `pa
 with its **`verdict`** exactly as returned. The `status` describes processing. A file
 can have `"status": "checked"` and `"verdict": "not-valid"` if a check found an error.
 
+Example prompt for a coding agent
+
+> Check the XML files in `site/` with pyDIGGS. Return each file's relative path
+> and the exact verdict pyDIGGS reports.
+> Use exactly one of these pyDIGGS verdicts for each file: valid, valid-with-warnings, not-valid, partly-checked, not-diggs, unreadable.
+
 For a list of file names and verdicts from a single folder, use `report.verdict` in
 Python. This example skips subfolders and symbolic links and continues past unreadable
 files. It prints one JSON object per line. JSON escapes control characters in file
