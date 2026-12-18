@@ -77,7 +77,7 @@ request limits and installation identical. Record which model each profile selec
 alongside the run ID. Never put a key in a command.
 
 Choose **tasks** `triage-folder`, **arm** `both`, **repeats** `3`, **compare** on and
-**keep_work** off. The workflow rejects other combinations in comparison mode.
+**keep_work** off. The other two comparisons below use the same limits.
 This runs 12 sessions, four per seed. Without **compare**, the usual command runs.
 
 The summary requires three distinct seeds and exactly one grade per profile
@@ -100,6 +100,21 @@ The runner records a SHA-256 digest of the offline files before each agent start
 The summary requires one consistent digest per group and distinct digests between
 groups. Compare paired grades within each model. Keep this pilot separate from the
 earlier comparison with no documentation.
+
+### Repeat folder triage with the revised guide
+
+Choose **arm** `retest`, **tasks** `triage-folder`, **compare** on, **repeats** `3`
+and **keep_work** off. This plans 12 sessions. Each of two rounds (`first` and
+`second`) independently shuffles the six combinations of model profile and input.
+Each session starts in a fresh container with the same revised documentation.
+Before starting each agent, the runner checks its input and page digests against
+the revised condition of [run 50209269144](https://github.com/xinp-hub/pydiggs/actions/runs/50209269144).
+A mismatch stops the run. Check the protected model commands against the previous
+run before dispatch.
+
+Pair the two grades by profile and seed. Report two passes, two failures or a split
+for each pair. Reusing three inputs measures repeatability on these cases only.
+Keep these grades separate from the earlier documentation comparison.
 
 ## What is recorded
 
@@ -152,6 +167,24 @@ A full run, every task in both arms three times (**tasks** `all`, **arm** `both`
 **repeats** 3), is 72 sessions; with the agent of December 2026 that was about $5 at list
 prices. Each task is a job; the result is in
 the job summary and in the `agent-eval-<task>` artifact.
+
+## Interpreting triage verdict counts
+
+Each submitted row counts once in the following breakdown after whitespace
+normalization. The original strict grader still determines the score.
+
+| Counter | Meaning |
+|---|---|
+| `recognized_verdicts` | Exact vocabulary match, even if wrong for that file |
+| `processing_status` | The processing label `checked`, ignoring case |
+| `case_only` | Matches a verdict after case folding alone |
+| `separator_variant` | Matches after folding case and replacing runs of spaces, underscores or hyphens with one hyphen |
+| `absent_or_invalid` | Missing, empty or non-string field |
+| `other_verdict` | Any remaining nonempty string |
+
+A label such as `not-diggs` or `unreadable` is itself a recognized verdict.
+These fixed counts cannot establish which API field the agent read. A malformed
+answer without a list of objects has no breakdown. Never treat missing counts as zeros.
 
 ## What keeps it safe
 
