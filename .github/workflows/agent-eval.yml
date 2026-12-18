@@ -27,12 +27,12 @@ on:
         options: [all, a0, read-results, triage-folder]
         default: all
       arm:
-        description: Choose prompts to compare the original request with explicit verdict choices
+        description: Choose fresh for new folders and the guide with the verdict example
         type: choice
-        options: [docs, none, both, revisions, retest, prompts]
+        options: [docs, none, both, revisions, retest, prompts, fresh]
         default: docs
       compare:
-        description: Compare two agents on triage-folder (both, revisions, retest or prompts, 3 repeats, no work)
+        description: Compare two agents on triage-folder (both, revisions, retest, prompts or fresh, 3 repeats, no work)
         type: boolean
         default: false
       keep_work:
@@ -94,12 +94,12 @@ jobs:
           HAS_KEY: ${{ secrets.AGENT_EVAL_API_KEY != '' }}
         run: |
           problem=0
-          if [[ ( "$ARM" == revisions || "$ARM" == retest || "$ARM" == prompts ) && "$COMPARE" != true ]]; then
+          if [[ ( "$ARM" == revisions || "$ARM" == retest || "$ARM" == prompts || "$ARM" == fresh ) && "$COMPARE" != true ]]; then
             echo "::error::The selected arm requires comparison mode"; exit 1
           fi
           if [[ "$COMPARE" == true ]]; then
-            if [[ "$TASKS" != triage-folder || ( "$ARM" != both && "$ARM" != revisions && "$ARM" != retest && "$ARM" != prompts ) || "$REPEATS" != 3 || "$KEEP_WORK" != false ]]; then
-              echo "::error::Comparison requires triage-folder, both, revisions, retest or prompts, 3 repeats and keep_work off"; exit 1
+            if [[ "$TASKS" != triage-folder || ( "$ARM" != both && "$ARM" != revisions && "$ARM" != retest && "$ARM" != prompts && "$ARM" != fresh ) || "$REPEATS" != 3 || "$KEEP_WORK" != false ]]; then
+              echo "::error::Comparison requires triage-folder, both, revisions, retest, prompts or fresh, 3 repeats and keep_work off"; exit 1
             fi
             if [[ -z "$COMMAND_A" || -z "$COMMAND_B" || "$COMMAND_A" == "$COMMAND_B" ]]; then
               echo "::error::Set two distinct comparison commands in agent-eval"; exit 1
@@ -114,7 +114,7 @@ jobs:
           if ! [[ "$REPEATS" =~ ^[0-9]+$ ]] || [ "$REPEATS" -lt 1 ] || [ "$REPEATS" -gt 20 ]; then
             echo "::error::repeats must be a number from 1 to 20"; problem=1
           fi
-          case "$ARM" in docs|none|both|revisions|retest|prompts) ;; *) echo "::error::arm must be docs, none, both, revisions, retest or prompts"; problem=1 ;; esac
+          case "$ARM" in docs|none|both|revisions|retest|prompts|fresh) ;; *) echo "::error::arm must be docs, none, both, revisions, retest, prompts or fresh"; problem=1 ;; esac
           exit "$problem"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
@@ -123,8 +123,20 @@ jobs:
       - run: uv sync --group docs --group dev
       - name: Build the wheel of this commit
         run: uv build --wheel
-      - name: Build the documentation of this commit
-        run: uv run --group docs mkdocs build --strict
+      - name: Build the documentation for this comparison
+        run: |
+          case "$ARM" in
+            revisions|retest|prompts)
+              # Reproduce the guide before the verdict example. Fetch only text from history.
+              previous=be822b415d4a3d13a84d4cbf0ed6d680645d7ca9
+              git fetch --no-tags --depth=1 origin "$previous"
+              guide=$(mktemp -d)
+              git archive HEAD | tar -x -C "$guide"
+              git show "$previous:docs/agents.md" > "$guide/docs/agents.md"
+              uv run --group docs mkdocs build --strict --config-file "$guide/mkdocs.yml" --site-dir "$PWD/site"
+              ;;
+            *) uv run --group docs mkdocs build --strict ;;
+          esac
       # Build both sites with this commit's code and dependencies. Only the two
       # Markdown pages come from the commit used in the original pilot.
       - name: Build the original triage guidance
@@ -198,6 +210,7 @@ jobs:
             case "$arm" in
               first|second|original|explicit) docs=(--docs site --trial "$arm") ;;
             esac
+            if [[ "$ARM" == fresh ]]; then docs+=(--fresh); fi
             env -u AGENT_EVAL_API_KEY \
               uv run --extra frames python tools/agent_eval/run.py prepare --task "$TASK" --run "$run" \
                 --seed "$seed" --profile "$profile" "${docs[@]}"
@@ -254,6 +267,7 @@ jobs:
             if [[ "$ARM" == revisions ]]; then options=(--compare --revisions); fi
             if [[ "$ARM" == retest ]]; then options=(--compare --retest); fi
             if [[ "$ARM" == prompts ]]; then options=(--compare --prompts); fi
+            if [[ "$ARM" == fresh ]]; then options=(--compare --fresh); fi
             uv run python tools/agent_eval/run.py summary runs "${options[@]}"
             echo
             echo "Tunnels the proxy opened, and requests it refused:"

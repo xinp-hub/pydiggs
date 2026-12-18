@@ -91,7 +91,9 @@ Three inputs are a pilot. Keep the results separate from the historical A1 score
 
 Choose **arm** `revisions` instead of `both` with the same settings above. This
 also runs 12 sessions. Both groups get the same prompt, the same offline index
-and the same input files for each seed. The `docs` group gets the current pages.
+and the same input files for each seed. The `docs` group gets the revised
+guide from [`be822b4`](https://github.com/xinp-hub/pydiggs/commit/be822b415d4a3d13a84d4cbf0ed6d680645d7ca9),
+before the vocabulary example. The `retest` and `prompts` pilots use that guide too.
 The `baseline` group gets the agent guide and findings reference from
 [`ee9be91`](https://github.com/xinp-hub/pydiggs/commit/ee9be91b652e226478db57664008815fa4fa0c80).
 Both builds use the current code, dependencies and remaining pages.
@@ -136,6 +138,23 @@ Pair grades by model and seed. Count passes under both prompts, either prompt
 alone, or neither. Report verdict diagnostics for failures. With three inputs
 per model, a split can also reflect the variation seen in the retest. This
 comparison measures the effect of supplying vocabulary on these cases only.
+
+### Validate the prompt comparison on new folders
+
+Choose **arm** `fresh`, **tasks** `triage-folder`, **compare** on, **repeats** `3`
+and **keep_work** off. Verify the protected model commands against
+[run 50311434302](https://github.com/xinp-hub/pydiggs/actions/runs/50311434302).
+The planner draws three seeds at dispatch. Each folder gets both prompts with
+both profiles in random order, for 12 sessions. The runner rejects seeds and
+folder hashes from the two previous sets of matched inputs. The summary
+requires three distinct folder hashes and four complete grades per folder.
+
+Both prompts use the same updated guide, which includes the verdict example.
+The prompt hashes and grader are unchanged. Compare the two grades for each
+model and seed to see whether repeating the vocabulary in the request helps.
+Report these six pairs separately. The folders and guide both changed since
+the previous pilot, so a difference across runs cannot isolate the guide's
+effect. These are new samples of the same task, not new task types.
 
 ## What is recorded
 
