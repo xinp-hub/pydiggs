@@ -7,6 +7,18 @@ The longer guide (dev container, docs build, how pull requests are merged) is on
 
 Security problems: please report them privately, see [SECURITY.md](SECURITY.md).
 
+## Start with one example or review
+
+A small synthetic DIGGS 3.x example makes a useful first contribution. Show which
+version you used, what you expected and what pyDIGGS produced. A regression test
+for an existing issue, a clearer diagnostic or a reproducible vendor interoperability
+case is welcome. Use invented data and remove credentials, personal details and
+client identifiers. Keep private project files out of issues and test fixtures.
+
+To offer a review, comment on an open pull request with the part you can check.
+See [how to review a change](GOVERNANCE.md#reviewing-a-change). No company
+affiliation or repository write access is needed to offer feedback.
+
 ## Licence of contributions
 
 pyDIGGS is licensed under the [Apache License 2.0](LICENSE). Contributions are accepted
@@ -80,8 +92,9 @@ uv run mypy
 uv run pytest
 ```
 
-`uv run pytest -m "not slow and not scaling"` is the fast loop while you work. A fix
-should come with a test that fails without it. A change users will notice gets a line in
+`uv run pytest -m "not slow and not scaling"` is the fast loop while you work. New functionality
+must include automated tests for the intended behaviour and relevant failure cases.
+A fix should come with a test that fails without it. A change users will notice gets a line in
 [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
 
 ## Video tutorials

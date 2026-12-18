@@ -24,6 +24,50 @@ Everyone is welcome to report a problem, ask for a feature, or send a pull reque
 [CONTRIBUTING.md](CONTRIBUTING.md) says how, and
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) says how people here treat each other.
 
+## Reviewing a change
+
+Choose a change you did not author. State any conflict of interest and ask someone
+else to review if you cannot assess it independently. Use the pull request’s
+**Files changed** tab and record the commit you reviewed.
+
+- For a data change, compare a synthetic example with the relevant DIGGS 3.x
+  schema or dictionary. Check what happens to the values, units and references.
+- For a parser or service change, check malformed input, limits on work and the
+  trust boundaries in [SECURITY.md](SECURITY.md).
+- For a workflow change, trace which code runs, what data it trusts and when
+  credentials become available. Never run unfamiliar code with secrets.
+
+Explain what you checked, what you could not verify and any remaining concern.
+Use **Request changes** for a blocking issue and **Comment** for partial feedback.
+Use **Approve** only after reviewing the full change. Recheck updates before
+renewing approval. Automated reports can inform your review. They cannot supply
+an independent human judgement.
+
+A public review does not confer merge authority. The lead maintainer can invite a
+regular reviewer to take responsibility for an area after discussing scope,
+availability and a backup reviewer. Before requiring an owner’s approval, confirm
+the owner has accepted and can review other people's changes. Revisit coverage and
+access when roles change and at least annually.
+
+## Reviewing the safeguards
+
+Every quarter, compare the [public Scorecard](https://scorecard.dev/viewer/?uri=github.com/xinp-hub/pydiggs)
+with the workflows at the reported commit. Investigate a drop in workflow safety,
+permissions, signing or fuzzing before relying on the aggregate score. Check for
+missed scheduled runs and record the last successful run and any unresolved risks.
+Revisit the [OpenSSF application evidence](.github/openssf-passing.md) at the same time.
+
+At least annually, exercise the [release verification steps](SECURITY.md) on a
+clean machine. Recheck the supported Python versions, runner images and the
+formats used for inventories and attestations against the tools consumers use.
+Keep a known working verification path during migrations. Review whether a
+second maintainer can independently verify a release and respond to a report.
+
+Before enforcing owner reviews or removing the administrator exception, test
+that a change by each maintainer can receive independent approval. Requiring
+two approvals needs two eligible reviewers besides the author. Account for
+the effect on automated dependency updates and emergency fixes.
+
 ## Becoming a maintainer
 
 The project is open to more maintainers, and one maintainer is fewer than it should have.
@@ -43,7 +87,8 @@ decides.
 
 Nobody can promise to maintain a project for ever, so this is what users can rely on:
 
-- **The code stays available and usable.** Everything is under the Apache License 2.0.
+- **The code stays available and usable.** The project’s own code is
+  under the Apache License 2.0. Bundled materials retain their [own terms](NOTICE).
   Every release stays on PyPI and on GitHub, and from 1.23.1 each release is archived on
   Zenodo (<https://doi.org/10.5281/zenodo.25060451>). Anyone may keep using, changing and
   redistributing it under the licence, whoever maintains it.
