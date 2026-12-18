@@ -77,7 +77,7 @@ request limits and installation identical. Record which model each profile selec
 alongside the run ID. Never put a key in a command.
 
 Choose **tasks** `triage-folder`, **arm** `both`, **repeats** `3`, **compare** on and
-**keep_work** off. The other two comparisons below use the same limits.
+**keep_work** off. The comparisons below use the same limits.
 This runs 12 sessions, four per seed. Without **compare**, the usual command runs.
 
 The summary requires three distinct seeds and exactly one grade per profile
@@ -155,6 +155,25 @@ model and seed to see whether repeating the vocabulary in the request helps.
 Report these six pairs separately. The folders and guide both changed since
 the previous pilot, so a difference across runs cannot isolate the guide's
 effect. These are new samples of the same task, not new task types.
+
+### Folder triage results on 18 December 2026
+
+Listing the six verdicts in the request gave six passes out of six in each
+pilot. The original request gave four out of six in each. Each table entry
+counts folders where the profile passed with both prompts, only one, or neither.
+
+| Pilot | Profile | Both | Original only | Explicit only | Neither |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [Fixed folders](https://github.com/xinp-hub/pydiggs/actions/runs/50311434302) | `a` | 3 | 0 | 0 | 0 |
+| Fixed folders | `b` | 1 | 0 | 2 | 0 |
+| [New folders](https://github.com/xinp-hub/pydiggs/actions/runs/50323408615) | `a` | 3 | 0 | 0 | 0 |
+| New folders | `b` | 1 | 0 | 2 | 0 |
+
+All four failed answers matched every filename but used unrecognized verdicts
+for all three files. The counts cannot tell us which words the agent used.
+These small pilots cover one task. Keep the original prompt as the benchmark
+for finding the vocabulary independently. Use the explicit prompt when a
+caller needs the exact labels, and report its grades separately.
 
 ## What is recorded
 
