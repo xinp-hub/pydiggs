@@ -97,3 +97,16 @@ def test_npm_consumers_verify_the_packed_tarball(workflow: str, job: str, comman
     else:
         assert '[[ "${digest%% *}" == "$EXPECTED_SHA256" ]]' in before
     assert "${files[0]}" in after.splitlines()[0]
+
+
+def test_release_audits_and_exports_cannot_update_the_tagged_lock():
+    text = PUBLISH.read_text(encoding="utf-8")
+    build = text.split("\n  build:\n", 1)[1].split("\n  rebuild:\n", 1)[0]
+    commands = [
+        line.split()
+        for line in build.splitlines()
+        if line.strip().startswith(("uv run ", "uv export "))
+    ]
+    assert len(commands) >= 4
+    for command in commands:
+        assert command[2] == "--locked", command

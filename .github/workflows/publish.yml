@@ -147,8 +147,8 @@ jobs:
           uv build
       - name: Check and record digests
         run: |
-          uv run --group audit twine check --strict dist/*
-          uv run --group audit check-wheel-contents dist/*.whl
+          uv run --locked --group audit twine check --strict dist/*
+          uv run --locked --group audit check-wheel-contents dist/*.whl
           sha256sum dist/* | tee dist-digests.txt
       # The tested dependency set for pip users (pass it with -c): the runtime and every
       # extra from uv.lock, without dev groups or hashes. Outside dist/, so the PyPI
@@ -158,7 +158,7 @@ jobs:
           VERSION: ${{ needs.guard.outputs.version }}
         run: |
           mkdir constraints
-          uv export --frozen --all-extras --no-dev --no-hashes --no-emit-project \
+          uv export --locked --all-extras --no-dev --no-hashes --no-emit-project \
             --output-file "constraints/constraints-${VERSION}.txt"
           cat "constraints/constraints-${VERSION}.txt"
       - name: Inventory the locked runtime dependencies across all extras and platforms
