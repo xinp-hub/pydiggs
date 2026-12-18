@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { PYDIGGS_VERSION, PYDIGGS_WHEEL } from "../src/generated/pins.ts";
 import { vendor } from "../src/vendor.ts";
 
 const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
@@ -127,4 +128,39 @@ test("a local wheel is copied, and only a pure pydiggs wheel", async () => {
   assert.equal(readFileSync(join(outDir, "pydiggs-2.0.0-py3-none-any.whl"), "utf8"), "local wheel");
   writeFileSync(join(dir, "other-1.0-py3-none-any.whl"), "x");
   await assert.rejects(vendor({ ...base, pydiggs: { wheelPath: join(dir, "other-1.0-py3-none-any.whl") } }), /not a pure pydiggs wheel/);
+});
+
+test("PyPI metadata and wheel requests forbid redirects without changing mirror requests", async () => {
+  const { base } = fixture();
+  const requests: [string, RequestRedirect | undefined][] = [];
+  const fetch: typeof globalThis.fetch = (input, init) => {
+    requests.push([new URL(String(input)).host, init?.redirect]);
+    return base.fetch(input, init);
+  };
+  await vendor({ ...base, fetch, pydiggs: { version: "1.8.0" } });
+  assert.deepEqual(requests, [["cdn.test", undefined], ["cdn.test", undefined], ["pypi.org", "error"], ["files.test", "error"]]);
+});
+
+test("an insecure wheel URL is rejected before a download", async () => {
+  const { base, served, fetched } = fixture();
+  const index = "https://pypi.org/pypi/pydiggs/1.8.0/json";
+  served[index] = served[index]!.replaceAll("https:", "http:");
+  await assert.rejects(vendor({ ...base, pydiggs: { version: "1.8.0" } }), /HTTPS/);
+  assert.equal(fetched.at(-1), index);
+});
+
+test("a missing PyPI digest cannot be mistaken for a cache hit", async () => {
+  const { base, served, outDir } = fixture();
+  const index = "https://pypi.org/pypi/pydiggs/1.8.0/json";
+  served[index] = served[index]!.replaceAll("sha256", "unknown");
+  await assert.rejects(vendor({ ...base, pydiggs: { version: "1.8.0" } }), /sha256/);
+  assert.equal(existsSync(join(outDir, "pydiggs-vendor.json")), false);
+});
+
+test("PyPI metadata cannot replace the client's pinned digest", { skip: !PYDIGGS_WHEEL }, async () => {
+  const { base, served, fetched } = fixture();
+  const index = `https://pypi.org/pypi/pydiggs/${PYDIGGS_VERSION}/json`;
+  served[index] = served["https://pypi.org/pypi/pydiggs/1.8.0/json"]!.replaceAll("1.8.0", PYDIGGS_VERSION);
+  await assert.rejects(vendor(base), /pinned sha256/);
+  assert.equal(fetched.at(-1), index);
 });
