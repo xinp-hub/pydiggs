@@ -6,7 +6,7 @@ measures whether that works. It gives an agent a task as a user would word it, t
 documentation of the commit under test and nothing else, and grades the result with
 pyDIGGS itself.
 
-Twelve tasks, one agent. It is started by hand, it reports, and it never decides whether
+Twelve tasks, one or two agent profiles. It is started by hand, it reports, and it never decides whether
 a pull request merges.
 
 | File | What it does |
@@ -67,6 +67,35 @@ Each run is in one arm: `docs`, given the pages of this commit, or `none`, given
 alone. The default is `docs`. With `both`, each repetition uses a new seed shared by
 both arms. The order within each repetition is randomized. Each session starts in a new
 container with a separate copy of the files. Earlier runs used independent seeds per arm.
+
+### Compare two profiles across all tasks
+
+Use two separate manual dispatches. For each, choose **arm** `both`,
+**compare** on, **repeats** `3` and **keep_work** off. Use the protected
+profiles described below. Record the commit and verify the same profile
+commands and installation for both stages.
+
+| Tasks selection | Scope | Sessions |
+| --- | --- | ---: |
+| `stage-1` | First three tasks in the table above | 36 |
+| `stage-2` | Remaining nine tasks | 108 |
+
+Start with `stage-1`. Check all three task artifacts, actual provider costs
+and remaining credit before deciding whether to approve `stage-2`. Each stage
+requires a separate dispatch and environment review. The workflow does not
+check a prior stage's approval or enforce a dollar limit. A nonzero agent exit
+stops that task. Other jobs can still run. Do not automatically repeat paid jobs.
+
+Each task uses its original request. For each of three new inputs, shuffle the
+four combinations of profile and guide availability. Only the availability note
+changes in the prompt. The runner checks the pinned guide digest for `docs`
+and excludes the nine earlier matched folders from staged triage. The summary
+checks the task, profiles, prompt hashes, grade completeness and three distinct
+fixture hashes. A wrong answer counts as a grade. An agent error does not.
+
+Require 12 grades per task and all expected tasks before reporting a stage.
+For each profile, count paired passes with both conditions, only with the
+guide, only without it and neither. Keep the explicit vocabulary pilots separate.
 
 ### Compare two models on folder triage
 

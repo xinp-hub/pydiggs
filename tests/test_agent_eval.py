@@ -603,10 +603,16 @@ def test_the_workflow_can_repeat_read_results_alone() -> None:
 def test_the_workflow_runs_every_task_and_the_trial_s_three() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     lists = [json.loads(found) for found in re.findall(r"'(\[[^']+\])'", text)]
-    assert len(lists) == 4
+    assert len(lists) == 5
     lists.remove(["triage-folder"])
     lists.remove(["read-results"])
-    a0, every = lists
+    a0, remaining, every = lists
+    assert "inputs.tasks == 'a0' || inputs.tasks == 'stage-1'" in text
+    assert re.search(r"inputs.tasks == 'stage-2'\s+&&\s+'" + re.escape(json.dumps(remaining)), text)
+    assert "docs+=(--staged)" in text
+    assert 'options=(--compare --staged-task "$TASK")' in text
+    assert a0 + remaining == every
+    assert len(remaining) == 9
     assert a0 == list(tasks.A0_TASKS)
     assert sorted(every) == TASK_IDS
     assert every[: len(a0)] == a0
@@ -1021,3 +1027,149 @@ def test_fresh_pilot_requires_protected_comparison() -> None:
     assert "docs+=(--fresh)" in text
     assert "revisions|retest|prompts)" in text
     assert "be822b415d4a3d13a84d4cbf0ed6d680645d7ca9" in text
+
+
+@pytest.mark.skipif(os.name == "nt", reason="The workflow uses Bash on an Ubuntu runner")
+def test_staged_dispatch_checks_settings_before_paid_work() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    choices = text.split("      tasks:", 1)[1].split("      arm:", 1)[0]
+    step = text.split("- name: Check the settings", 1)[1].split("\n      - ", 1)[0]
+    script = step.split("run: |", 1)[1]
+
+    def accepts(group: str, **changes: str) -> bool:
+        env = {
+            "TASKS": group,
+            "ARM": "both",
+            "COMPARE": "true",
+            "REPEATS": "3",
+            "KEEP_WORK": "false",
+            "COMMAND": "default",
+            "COMMAND_A": "one",
+            "COMMAND_B": "two",
+            "KEY_ENV": "TEST_KEY",
+            "HAS_KEY": "true",
+            "HOSTS": "example.invalid",
+            **changes,
+        }
+        result = subprocess.run(  # noqa: S603 - fixed workflow script and synthetic environment
+            ["/bin/bash", "-eo", "pipefail", "-c", script],
+            env=env,
+            capture_output=True,
+            check=False,
+        )
+        return result.returncode == 0
+
+    for stage in ("stage-1", "stage-2"):
+        assert stage in choices
+        assert accepts(stage)
+        for change in (
+            {"COMPARE": "false"},
+            {"KEEP_WORK": "true"},
+            {"REPEATS": "4"},
+            {"ARM": "docs"},
+            {"ARM": "fresh"},
+            {"COMMAND_A": ""},
+            {"COMMAND_B": "one"},
+        ):
+            assert not accepts(stage, **change), (stage, change)
+    for arm in ("both", "revisions", "retest", "prompts", "fresh"):
+        assert accepts("triage-folder", ARM=arm)
+        assert not accepts("triage-folder", ARM=arm, KEEP_WORK="true")
+    for group in ("a0", "all", "read-results"):
+        assert not accepts(group)
+        assert accepts(group, COMPARE="false")
+
+
+def test_staged_summary_requires_exact_inputs_and_both_profiles(
+    tmp_path: Path, monkeypatch
+) -> None:
+    site = _site(tmp_path)
+    seeds = [f"{n:016x}" for n in range(3)]
+    control = run.prepare("explain", tmp_path / "control", seeds[0], site, "a")
+    with pytest.raises(ValueError, match="staged"):
+        run.prepare("explain", tmp_path / "bad", seeds[0], site, "a", staged=True)
+    monkeypatch.setattr(run, "FRESH_DOCS", control["docs_sha256"])
+    for profile, flags in (
+        ("default", {}),
+        ("a", {"trial": "original"}),
+        ("b", {"baseline": True}),
+    ):
+        with pytest.raises(ValueError, match="staged"):
+            run.prepare(
+                "explain", tmp_path / profile, seeds[0], site, profile, staged=True, **flags
+            )
+    rows = []
+    for seed in seeds:
+        for profile in ("a", "b"):
+            for arm in ("docs", "none"):
+                folder = tmp_path / f"{seed}-{profile}-{arm}"
+                record = run.prepare(
+                    "explain", folder, seed, site if arm == "docs" else None, profile, staged=True
+                )
+                assert record["arm"] == arm
+                assert (
+                    record["prompt_sha256"]
+                    == hashlib.sha256((folder / "prompt.txt").read_bytes()).hexdigest()
+                )
+                rows.append({**record, "passed": False, "agent_status": 0})
+    assert run.complete_comparison(rows, staged_task="explain")
+    assert not run.complete_comparison(rows, staged_task="validate-errors")
+    assert not run.complete_comparison(rows, staged_task="explain", prompts=True)
+    assert not run.complete_comparison(rows[:-1], staged_task="explain")
+    assert not run.complete_comparison([rows[1], *rows[1:]], staged_task="explain")
+    for field, value in (
+        ("seed", seeds[-1]),
+        ("fixture_sha256", rows[-1]["fixture_sha256"]),
+        ("agent_status", 1),
+    ):
+        changed = [{**r, field: value} if r["seed"] == seeds[0] else r for r in rows]
+        assert not run.complete_comparison(changed, staged_task="explain"), field
+    for arm in ("docs", "none"):
+        drift = [{**r, "prompt_sha256": "changed"} if r["arm"] == arm else r for r in rows]
+        assert not run.complete_comparison(drift, staged_task="explain")
+        changed = [
+            {**r, "docs_sha256": control["docs_sha256"] if arm == "none" else "changed"}
+            if r["arm"] == arm
+            else r
+            for r in rows
+        ]
+        assert not run.complete_comparison(changed, staged_task="explain")
+
+
+def test_staged_triage_rejects_all_nine_previous_folders(tmp_path: Path) -> None:
+    seeds = (
+        "456e05d002aa1747",
+        "f144c8ea20549c58",
+        "cc49e17e465cba99",
+        "5ef5a066e7413c59",
+        "8e0bea393b72c710",
+        "b2243aca232c7ca9",
+        "5f9434312b5a88bd",
+        "c0405dbc3a97f434",
+        "d9a982f5c8dfa0fc",
+    )
+    run.prepare("triage-folder", tmp_path / "new", "0000000000000001", None, "a", staged=True)
+    for seed in seeds:
+        with pytest.raises(ValueError, match="staged"):
+            run.prepare("triage-folder", tmp_path / seed, seed, None, "a", staged=True)
+        assert not (tmp_path / seed / "run.json").exists()
+
+
+def test_staged_plan_checks_the_guide_before_any_session(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    site = _site(tmp_path)
+    args = ["plan", "--arm", "both", "--compare", "--repeats", "3", "--staged-site", str(site)]
+    with pytest.raises(ValueError, match="guide"):
+        run.main(args)
+    assert not capsys.readouterr().out
+    control = run.prepare("explain", tmp_path / "control", "0000000000000001", site, "a")
+    monkeypatch.setattr(run, "FRESH_DOCS", control["docs_sha256"])
+    assert run.main(args) == 0
+    assert len(capsys.readouterr().out.splitlines()) == 12
+    plan_step = (
+        WORKFLOW.read_text()
+        .split("name: Plan fresh matched fixtures")[1]
+        .split("name: Give the task")[0]
+    )
+    assert "--staged-site site" in plan_step

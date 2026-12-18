@@ -24,7 +24,7 @@ on:
       tasks:
         description: Which tasks
         type: choice
-        options: [all, a0, read-results, triage-folder]
+        options: [all, a0, read-results, triage-folder, stage-1, stage-2]
         default: all
       arm:
         description: Choose fresh for new folders and the guide with the verdict example
@@ -32,7 +32,7 @@ on:
         options: [docs, none, both, revisions, retest, prompts, fresh]
         default: docs
       compare:
-        description: Compare two agents on triage-folder (both, revisions, retest, prompts or fresh, 3 repeats, no work)
+        description: Compare two profiles on triage or a manual stage (both, 3 repeats, no work for stages)
         type: boolean
         default: false
       keep_work:
@@ -68,16 +68,20 @@ jobs:
       matrix:
         # tasks=a0: the three tasks of the trial, slice A0, so its numbers can be repeated.
         task: >-
-          ${{ fromJSON(inputs.tasks == 'a0'
+          ${{ fromJSON((inputs.tasks == 'a0' || inputs.tasks == 'stage-1')
           && '["validate-errors", "explain", "convert-losses"]'
           || inputs.tasks == 'read-results' && '["read-results"]'
           || inputs.tasks == 'triage-folder' && '["triage-folder"]'
+          || inputs.tasks == 'stage-2'
+          && '["validate-clean", "triage-folder", "read-locations", "read-results", "ags4-check", "compare-issues", "sarif-report", "convert-to-ags4", "fix-file"]'
           || '["validate-errors", "explain", "convert-losses", "validate-clean", "triage-folder", "read-locations", "read-results", "ags4-check", "compare-issues", "sarif-report", "convert-to-ags4", "fix-file"]') }}
     env:
       PROXY: http://agent-eval-proxy:8080
       COMPARE: ${{ inputs.compare }}
       REPEATS: ${{ inputs.repeats }}
       ARM: ${{ inputs.arm }}
+      TASKS: ${{ inputs.tasks }}
+      TASK: ${{ matrix.task }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -89,17 +93,27 @@ jobs:
           COMMAND_B: ${{ vars.AGENT_EVAL_COMMAND_B }}
           KEY_ENV: ${{ vars.AGENT_EVAL_KEY_ENV }}
           HOSTS: ${{ vars.AGENT_EVAL_HOSTS }}
-          TASKS: ${{ inputs.tasks }}
           KEEP_WORK: ${{ inputs.keep_work }}
           HAS_KEY: ${{ secrets.AGENT_EVAL_API_KEY != '' }}
         run: |
           problem=0
-          if [[ ( "$ARM" == revisions || "$ARM" == retest || "$ARM" == prompts || "$ARM" == fresh ) && "$COMPARE" != true ]]; then
-            echo "::error::The selected arm requires comparison mode"; exit 1
-          fi
+          case "$TASKS" in
+            stage-1|stage-2)
+              if [[ "$COMPARE" != true || "$ARM" != both ]]; then
+                echo "::error::Stages require comparison mode and both documentation arms"; exit 1
+              fi ;;
+            all|a0|read-results|triage-folder)
+              if [[ ( "$ARM" == revisions || "$ARM" == retest || "$ARM" == prompts || "$ARM" == fresh ) && "$COMPARE" != true ]]; then
+                echo "::error::The selected arm requires comparison mode"; exit 1
+              fi
+              if [[ "$COMPARE" == true && ( "$TASKS" != triage-folder || ( "$ARM" != both && "$ARM" != revisions && "$ARM" != retest && "$ARM" != prompts && "$ARM" != fresh ) ) ]]; then
+                echo "::error::Select a folder comparison or a separate stage"; exit 1
+              fi ;;
+            *) echo "::error::Unknown task selection"; exit 1 ;;
+          esac
           if [[ "$COMPARE" == true ]]; then
-            if [[ "$TASKS" != triage-folder || ( "$ARM" != both && "$ARM" != revisions && "$ARM" != retest && "$ARM" != prompts && "$ARM" != fresh ) || "$REPEATS" != 3 || "$KEEP_WORK" != false ]]; then
-              echo "::error::Comparison requires triage-folder, both, revisions, retest, prompts or fresh, 3 repeats and keep_work off"; exit 1
+            if [[ "$REPEATS" != 3 || "$KEEP_WORK" != false ]]; then
+              echo "::error::Comparison requires 3 repeats and keep_work off"; exit 1
             fi
             if [[ -z "$COMMAND_A" || -z "$COMMAND_B" || "$COMMAND_A" == "$COMMAND_B" ]]; then
               echo "::error::Set two distinct comparison commands in agent-eval"; exit 1
@@ -186,6 +200,7 @@ jobs:
         run: |
           options=()
           if [[ "$COMPARE" == true ]]; then options=(--compare); fi
+          if [[ "$TASKS" == stage-1 || "$TASKS" == stage-2 ]]; then options+=(--staged-site site); fi
           uv run python tools/agent_eval/run.py plan --arm "$ARM" --repeats "$REPEATS" "${options[@]}" > plan.txt
       - name: Give the task to the agent
         env:
@@ -193,7 +208,6 @@ jobs:
           COMMAND_A: ${{ vars.AGENT_EVAL_COMMAND_A }}
           COMMAND_B: ${{ vars.AGENT_EVAL_COMMAND_B }}
           KEY_ENV: ${{ vars.AGENT_EVAL_KEY_ENV }}
-          TASK: ${{ matrix.task }}
           AGENT_EVAL_API_KEY: ${{ secrets.AGENT_EVAL_API_KEY }}
         run: |
           while read -r i profile arm seed; do
@@ -211,6 +225,7 @@ jobs:
               first|second|original|explicit) docs=(--docs site --trial "$arm") ;;
             esac
             if [[ "$ARM" == fresh ]]; then docs+=(--fresh); fi
+            if [[ "$TASKS" == stage-1 || "$TASKS" == stage-2 ]]; then docs+=(--staged); fi
             env -u AGENT_EVAL_API_KEY \
               uv run --extra frames python tools/agent_eval/run.py prepare --task "$TASK" --run "$run" \
                 --seed "$seed" --profile "$profile" "${docs[@]}"
@@ -234,6 +249,9 @@ jobs:
             # The agent's user has this runner user's id, so what it left can be opened here.
             chmod -R u+rwX "$run" || true
             echo "$(( $(date +%s) - started )) $status" > "$run/outcome.txt"
+            if [[ ( "$TASKS" == stage-1 || "$TASKS" == stage-2 ) && "$status" != 0 ]]; then
+              echo "::error::Agent exited with status $status, stopping this task"; exit 1
+            fi
           done < plan.txt
       # Grading reads what the agent wrote, so it runs in a step that has no key.
       - name: Grade
@@ -268,6 +286,7 @@ jobs:
             if [[ "$ARM" == retest ]]; then options=(--compare --retest); fi
             if [[ "$ARM" == prompts ]]; then options=(--compare --prompts); fi
             if [[ "$ARM" == fresh ]]; then options=(--compare --fresh); fi
+            if [[ "$TASKS" == stage-1 || "$TASKS" == stage-2 ]]; then options=(--compare --staged-task "$TASK"); fi
             uv run python tools/agent_eval/run.py summary runs "${options[@]}"
             echo
             echo "Tunnels the proxy opened, and requests it refused:"
