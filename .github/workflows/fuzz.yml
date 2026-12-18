@@ -1,0 +1,53 @@
+name: ClusterFuzzLite
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - "src/**"
+      - "tests/fuzz/**"
+      - ".clusterfuzzlite/**"
+      - ".github/workflows/fuzz.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+  schedule:
+    - cron: "43 3 * * 1-6"
+    - cron: "43 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: fuzz-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Legacy Docker builders may ignore Dockerfile-specific exclusions.
+      # The release .dockerignore deliberately excludes all source.
+      - run: cp .clusterfuzzlite/Dockerfile.dockerignore .dockerignore
+      - uses: google/clusterfuzzlite/actions/build_fuzzers@52ecc61cb587ee99c26825a112a21abf19c7448c
+        with:
+          language: python
+          sanitizer: address
+          keep-unaffected-fuzz-targets: true
+          allowed-broken-targets-percentage: 0
+          github-token: ${{ github.token }}
+      - uses: google/clusterfuzzlite/actions/run_fuzzers@52ecc61cb587ee99c26825a112a21abf19c7448c
+        with:
+          language: python
+          sanitizer: address
+          github-token: ${{ github.token }}
+          # Fail on crashes in all runs. No write token or shared corpus repository.
+          mode: code-change
+          fuzz-seconds: ${{ github.event_name == 'pull_request' && 120 || github.event.schedule == '43 3 * * 1-6' && 1200 || 3600 }}
+          report-unreproducible-crashes: true

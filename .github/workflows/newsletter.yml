@@ -45,7 +45,7 @@ jobs:
   announce:
     # Only a successful Release run started by pushing a v* tag (not a dry run).
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        startsWith(github.event.workflow_run.head_branch, 'v'))
@@ -53,19 +53,34 @@ jobs:
     timeout-minutes: 5
     environment: newsletter
     steps:
-      # The script runs from the default branch (trusted code)...
+      # Only the trusted default branch supplies code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
-      # ...and reads the changelog exactly as it was at the release, as data only: the
-      # commit the Release run built, or the tag for a manual run.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || format('refs/tags/{0}', inputs.tag) }}
-          path: release
-          sparse-checkout: CHANGELOG.md
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
+      - name: Read the immutable release changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # Bash 3.2 can continue after a failed [[ ... ]] despite errexit.
+          [[ "$TAG" =~ ^v[0-9]+[.][0-9]+[.][0-9]+([.a-zA-Z0-9-]*)$ ]] || exit 1
+          gh api "repos/$GH_REPO/releases/tags/$TAG" |
+            jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false and .immutable == true' >/dev/null
+          commit=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            [[ "$commit" == "$RELEASE_SHA" ]] || exit 1
+          fi
+          # Git Bash may pipe CRLF from native jq into GNU base64. Remove only
+          # line separators from the encoded stream, preserving the original bytes.
+          gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$commit" |
+            jq -er 'select(.type == "file" and .encoding == "base64" and .path == "CHANGELOG.md") | .content' |
+            tr -d '\r\n' | base64 --decode > "$RUNNER_TEMP/release-changelog.md"
+          test -s "$RUNNER_TEMP/release-changelog.md"
       - name: Schedule the email, or create a draft
         env:
           BUTTONDOWN_API_KEY: ${{ secrets.BUTTONDOWN_API_KEY }}
@@ -80,8 +95,11 @@ jobs:
             exit 0
           fi
           schedule=()
-          if [ -n "$SEND_AFTER" ]; then
-            schedule=(--send-after "$SEND_AFTER")
+          if [ -n "$FORCE" ]; then
+            schedule+=(--force)
           fi
-          python3 .github/scripts/newsletter_draft.py "$TAG" $FORCE "${schedule[@]}" \
-            --changelog release/CHANGELOG.md
+          if [ -n "$SEND_AFTER" ]; then
+            schedule+=(--send-after "$SEND_AFTER")
+          fi
+          python3 .github/scripts/newsletter_draft.py "$TAG" "${schedule[@]}" \
+            --changelog "$RUNNER_TEMP/release-changelog.md"
