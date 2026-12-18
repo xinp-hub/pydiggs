@@ -49,21 +49,22 @@ def _shell(script: str, tmp_path: Path, **values: str) -> int:
 
 
 @pytest.mark.parametrize(
-    ("tag", "sha", "immutable", "success"),
+    ("tag", "commit", "sha", "immutable", "success"),
     [
-        ("v1.2.0", "a" * 40, True, True),
-        ("v1.2.0", "b" * 40, True, False),
-        ("v1.2.0", "a" * 40, False, False),
-        ("v1.2.0/other", "a" * 40, True, False),
+        ("v1.2.0", "a" * 40, "a" * 40, True, True),
+        ("v1.2.0", "a" * 40, "b" * 40, True, False),
+        ("v1.2.0", "a" * 40, "a" * 40, False, False),
+        ("v1.2.0", "z" * 40, "z" * 40, True, False),
+        ("v1.2.0/other", "a" * 40, "a" * 40, True, False),
     ],
 )
-def test_newsletter_release_identity(tmp_path, tag, sha, immutable, success):
+def test_newsletter_release_identity(tmp_path, *, tag, commit, sha, immutable, success):
     script = _step("newsletter.yml", "announce", "Read the immutable release changelog")
     stub = r"""
     gh() {
       case "$2" in
-        */releases/tags/v1.2.0) echo "$RELEASE" ;;
-        */commits/refs/tags/v1.2.0) echo "$COMMIT" ;;
+        */releases/tags/"$TAG") echo "$RELEASE" ;;
+        */commits/refs/tags/"$TAG") echo "$COMMIT" ;;
         */contents/CHANGELOG.md\?ref="$COMMIT") echo '{"type":"file","encoding":"base64","path":"CHANGELOG.md","content":"b2\r\ns=\r\n"}' ;;
         *) return 1 ;;
       esac
@@ -74,7 +75,7 @@ def test_newsletter_release_identity(tmp_path, tag, sha, immutable, success):
         tmp_path,
         RELEASE=json.dumps({"tag_name": tag, "draft": False, "immutable": immutable}),
         GITHUB_EVENT_NAME="workflow_run",
-        COMMIT="a" * 40,
+        COMMIT=commit,
         TAG=tag,
         RELEASE_SHA=sha,
     )

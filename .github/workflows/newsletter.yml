@@ -66,13 +66,14 @@ jobs:
           RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]+[.][0-9]+[.][0-9]+([.a-zA-Z0-9-]*)$ ]]
+          # Bash 3.2 can continue after a failed [[ ... ]] despite errexit.
+          [[ "$TAG" =~ ^v[0-9]+[.][0-9]+[.][0-9]+([.a-zA-Z0-9-]*)$ ]] || exit 1
           gh api "repos/$GH_REPO/releases/tags/$TAG" |
             jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false and .immutable == true' >/dev/null
           commit=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)
-          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || exit 1
           if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
-            [[ "$commit" == "$RELEASE_SHA" ]]
+            [[ "$commit" == "$RELEASE_SHA" ]] || exit 1
           fi
           # Git Bash may pipe CRLF from native jq into GNU base64. Remove only
           # line separators from the encoded stream, preserving the original bytes.
