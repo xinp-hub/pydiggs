@@ -137,8 +137,13 @@ jobs:
       - name: Check the report for this commit
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --retry 2 --max-time 30 --max-filesize 1048576 \
-            --output "$RUNNER_TEMP/report.json" https://api.scorecard.dev/projects/github.com/xinp-hub/pydiggs
+          # The latest-report route can lag the exact commit. Retry publication
+          # delays (including HTTP 404) without accepting a different revision.
+          curl --disable --fail --silent --show-error --proto '=https' \
+            --retry 2 --retry-all-errors --retry-delay 5 --retry-max-time 80 \
+            --connect-timeout 8 --max-time 25 --max-filesize 1048576 \
+            --output "$RUNNER_TEMP/report.json" \
+            "https://api.scorecard.dev/projects/github.com/xinp-hub/pydiggs?commit=${GITHUB_SHA}"
           python3 -I scripts/scorecard_monitor.py < "$RUNNER_TEMP/report.json"
 
   all-green:
