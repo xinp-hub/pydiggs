@@ -130,16 +130,13 @@ jobs:
       - name: Install the packed package and the wheel into the test app
         env:
           EXPECTED_SHA256: ${{ needs.package.outputs.tarball }}
-        # npm install of the tarball this run packed, not of a registry package: testing
-        # that tarball is the point.
-        run: | # zizmor: ignore[adhoc-packages]
+        # Add the artifact to the disposable app lock before a single frozen install.
+        run: |
           set -euo pipefail
-          npm ci --ignore-scripts
           files=("$RUNNER_TEMP"/out/pydiggs-client-*.tgz)
           [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
-          digest=$(sha256sum -- "${files[0]}")
-          [[ "${digest%% *}" == "$EXPECTED_SHA256" ]]
-          npm install --no-save --ignore-scripts "${files[0]}"
+          node ../scripts/lock-test-client.mjs "${files[0]}"
+          npm ci --ignore-scripts
           wheels=("$RUNNER_TEMP"/out/pydiggs-*-py3-none-any.whl)
           [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]]
           wheel="${wheels[0]}"
@@ -220,16 +217,13 @@ jobs:
       - name: Install the packed package and the wheel into the app
         env:
           EXPECTED_SHA256: ${{ needs.package.outputs.tarball }}
-        # npm install of the tarball this run packed, not of a registry package: testing
-        # that tarball is the point.
-        run: | # zizmor: ignore[adhoc-packages]
+        # Add the artifact to the disposable app lock before a single frozen install.
+        run: |
           set -euo pipefail
-          npm ci --ignore-scripts
           files=("$RUNNER_TEMP"/out/pydiggs-client-*.tgz)
           [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
-          digest=$(sha256sum -- "${files[0]}")
-          [[ "${digest%% *}" == "$EXPECTED_SHA256" ]]
-          npm install --no-save --ignore-scripts "${files[0]}"
+          node ../scripts/lock-test-client.mjs "${files[0]}"
+          npm ci --ignore-scripts
           wheels=("$RUNNER_TEMP"/out/pydiggs-*-py3-none-any.whl)
           [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]]
           wheel="${wheels[0]}"

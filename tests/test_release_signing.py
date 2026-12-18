@@ -81,8 +81,8 @@ def test_rebuild_and_signed_inventory_are_part_of_the_release():
 @pytest.mark.parametrize(
     ("workflow", "job", "command"),
     [
-        ("js-browser", "vite", "npm install --no-save"),
-        ("js-browser", "nextjs", "npm install --no-save"),
+        ("js-browser", "vite", "node ../scripts/lock-test-client.mjs"),
+        ("js-browser", "nextjs", "node ../scripts/lock-test-client.mjs"),
         ("js-publish", "publish", "npm stage publish"),
     ],
 )
@@ -92,5 +92,8 @@ def test_npm_consumers_verify_the_packed_tarball(workflow: str, job: str, comman
     assert "tarball: ${{ steps.pack.outputs.tarball }}" in producer
     before, after = consumer.split(command, 1)
     assert "EXPECTED_SHA256: ${{ needs." in before
-    assert '[[ "${digest%% *}" == "$EXPECTED_SHA256" ]]' in before
+    if workflow == "js-browser":
+        assert after.splitlines()[1].strip() == "npm ci --ignore-scripts"
+    else:
+        assert '[[ "${digest%% *}" == "$EXPECTED_SHA256" ]]' in before
     assert "${files[0]}" in after.splitlines()[0]
