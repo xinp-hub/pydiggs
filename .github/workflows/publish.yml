@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Build and check only; do not publish
+        description: Build twice and compare, even for an existing version. Do not publish.
         type: boolean
         default: true
 
@@ -34,7 +34,8 @@ permissions:
 cache-mode: none
 
 concurrency:
-  group: release-${{ github.ref }}
+  # A manual rehearsal on a tag must not replace a queued tag release.
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'rehearsal' || 'release' }}-${{ github.ref }}
   cancel-in-progress: false
 
 # uv uses only its own python-build-standalone interpreters, never the runner image's
@@ -128,7 +129,11 @@ jobs:
   build:
     name: build distributions
     needs: guard
-    if: needs.guard.outputs.already_published != 'true'
+    # Master may still declare the current PyPI version between releases.
+    # Only an explicit dry run can rehearse that version on both builders.
+    if: >-
+      needs.guard.outputs.already_published == 'false'
+      || (github.event_name == 'workflow_dispatch' && inputs.dry_run)
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:

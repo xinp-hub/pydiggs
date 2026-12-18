@@ -38,7 +38,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: newsletter
+  # An ignored completion can replace pending work before the first job starts.
+  # Keep this condition aligned with the first job below.
+  group: >-
+    ${{ ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch, 'v')))
+      && 'newsletter' || 'newsletter-ignored' }}
   cancel-in-progress: false
 
 jobs:
