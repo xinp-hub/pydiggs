@@ -1,9 +1,10 @@
-# Re-runs a failed CI run when its only failures are jobs GitHub never gave a runner.
+# Re-runs CI after runner capacity or checkout connectivity failures.
 #
 # GitHub-hosted macOS arm64 runners are sometimes short of capacity; a job left waiting is
 # cancelled with "The job was not acquired by Runner of type hosted even after multiple
 # attempts" (seen on #356, #359 and #360 in November 2026). It never started, so it says
-# nothing about the code. scripts/ci_retry.py decides: every failure must be of that kind,
+# nothing about the code. scripts/ci_retry.py also recognises GitHub connection failures
+# during initial checkout. Every failure must match one of those two cases,
 # and the run must have had fewer than three attempts. Anything else is left for a person.
 #
 # workflow_run runs this file from the default branch with the default branch's script; it
@@ -24,7 +25,7 @@ concurrency:
 
 jobs:
   retry:
-    name: re-run jobs that never got a runner
+    name: re-run jobs after runner or checkout outages
     if: github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -51,4 +52,4 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"
-          echo "::notice title=CI re-run::Run $RUN_ID re-run: jobs were never given a runner."
+          echo "::notice title=CI re-run::Run $RUN_ID re-run: runner or checkout unavailable."
