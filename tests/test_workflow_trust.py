@@ -145,3 +145,35 @@ def test_only_base_is_checked_out_for_policy_and_review():
     assert "secrets." not in str(jobs["classify"])
     assert "--no-inspection" in str(jobs["classify"])
     assert '--base-ref "$HEAD_SHA"' in str(jobs["classify"])
+
+
+@pytest.mark.parametrize(
+    ("tier", "classified", "reviewed", "approved", "expected"),
+    [
+        ("1", "success", "success", "true", True),
+        ("1", "success", "failure", "true", False),
+        ("1", "success", "skipped", "true", False),
+        ("1", "success", "cancelled", "true", False),
+        ("1", "success", "success", "false", False),
+        ("1", "failure", "success", "true", False),
+        ("0", "success", "skipped", "", True),
+        ("2", "success", "success", "true", False),
+    ],
+)
+def test_review_job_must_succeed(tmp_path, *, tier, classified, reviewed, approved, expected):
+    yaml = pytest.importorskip("yaml")
+    jobs = yaml.safe_load((WORKFLOWS / "merge-policy.yml").read_text(encoding="utf-8"))["jobs"]
+    act = next(s for s in jobs["decide"]["steps"] if s.get("id") == "act")
+    assert act["env"]["REVIEWED"] == "${{ needs.review.result }}"
+    script = act["run"]
+    decision = script[script.index("eligible=false") : script.index('if [ -z "${GH_TOKEN')]
+    status = _shell(
+        decision + '\n[ "$eligible" = "$EXPECTED" ]',
+        tmp_path,
+        TIER=tier,
+        CLASSIFIED=classified,
+        REVIEWED=reviewed,
+        APPROVED=approved,
+        EXPECTED=str(expected).lower(),
+    )
+    assert status == 0
