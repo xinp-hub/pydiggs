@@ -1,4 +1,4 @@
-"""CI re-runs a run only when its failures are jobs GitHub never gave a runner."""
+"""CI retries only confirmed pre-test infrastructure failures."""
 
 from __future__ import annotations
 
@@ -44,7 +44,12 @@ OK = job("lint & types", "success", jid=4)
 
 
 def run(attempt: int = 1, conclusion: str = "failure") -> dict[str, Any]:
-    return {"conclusion": conclusion, "run_attempt": attempt}
+    return {
+        "conclusion": conclusion,
+        "run_attempt": attempt,
+        "repository": {"full_name": "xinp-hub/pydiggs"},
+        "head_repository": {"full_name": "xinp-hub/pydiggs"},
+    }
 
 
 def test_a_run_failed_only_by_a_job_without_a_runner_is_re_run() -> None:
@@ -114,3 +119,98 @@ def test_jobs_are_read_at_their_latest_attempt_across_attempts() -> None:
     rerun, reason = ci_retry.decide(run(2), jobs, annotations)
     assert rerun is False
     assert "lint & types" in reason
+
+
+CHECKOUT = "Run actions/checkout@" + "a" * 40
+PREFIX = "unable to access 'https://github.com/xinp-hub/pydiggs/': "
+CONNECT = (
+    PREFIX + "Failed to connect to github.com port 443 after 16 ms: Could not connect to server"
+)
+UNAVAILABLE = PREFIX + "The requested URL returned error: 503"
+EXIT = "The process '/usr/bin/git' failed with exit code 128"
+TRUNCATED = [
+    "RPC failed; curl 56 GnuTLS recv error (-9): Error decoding the received TLS packet.",
+    "30 bytes of body are still expected",
+    "early EOF",
+    "fetch-pack: invalid index-pack output",
+]
+
+
+def checkout() -> dict[str, Any]:
+    failed = job("lint", "failure")
+    failed["steps"] = [
+        {"name": "Set up job", "conclusion": "success"},
+        {"name": CHECKOUT, "conclusion": "failure"},
+        {"name": "Run pytest", "conclusion": "skipped"},
+        {"name": "Post " + CHECKOUT, "conclusion": "success"},
+        {"name": "Complete job", "conclusion": "success"},
+    ]
+    return failed
+
+
+def failures(*messages: str) -> list[dict[str, str]]:
+    return [{"annotation_level": "failure", "message": m} for m in messages]
+
+
+@pytest.mark.parametrize(
+    "errors", [[CONNECT] * 3, [UNAVAILABLE] * 3, [CONNECT, CONNECT, *TRUNCATED]]
+)
+def test_only_transient_checkout_failures_are_retried(errors: list[str]) -> None:
+    notes = failures(EXIT, *errors)
+    assert ci_retry.decide(run(), [checkout(), OK, SUMMARY], lambda _: notes)[0]
+    assert not ci_retry.decide(run(3), [checkout()], lambda _: notes)[0]
+    assert not ci_retry.decide(run(), [checkout(), job("test", "failure")], lambda _: notes)[0]
+
+
+@pytest.mark.parametrize(
+    "errors",
+    [
+        [],
+        [EXIT],
+        [CONNECT],
+        [EXIT, *TRUNCATED],
+        [EXIT, CONNECT, "Permission denied"],
+        [EXIT, CONNECT, PREFIX + "The requested URL returned error: 403"],
+        [EXIT, CONNECT.replace("xinp-hub/pydiggs", "another/repo")],
+    ],
+)
+def test_ambiguous_checkout_failures_need_review(errors: list[str]) -> None:
+    assert not ci_retry.decide(run(), [checkout()], lambda _: failures(*errors))[0]
+
+
+@pytest.mark.parametrize("step", ["Run pytest", "Run actions/checkout@main", "Checkout"])
+def test_network_errors_outside_pinned_checkout_are_not_retried(step: str) -> None:
+    failed = checkout()
+    failed["steps"][1]["name"] = step
+    assert not ci_retry.decide(run(), [failed], lambda _: failures(EXIT, CONNECT))[0]
+
+
+def test_another_failed_step_prevents_checkout_retry() -> None:
+    failed = checkout()
+    failed["steps"][2]["conclusion"] = "failure"
+    assert not ci_retry.decide(run(), [failed], lambda _: failures(EXIT, CONNECT))[0]
+
+
+@pytest.mark.parametrize("attempt", [None, 0, -1, True])
+def test_missing_or_invalid_attempt_prevents_retries(attempt: Any) -> None:
+    assert not ci_retry.decide(run(attempt), [checkout()], lambda _: failures(EXIT, CONNECT))[0]
+
+
+def test_unknown_job_conclusion_prevents_retries() -> None:
+    jobs = [checkout(), job("test", "action_required")]
+    assert not ci_retry.decide(run(), jobs, lambda _: failures(EXIT, CONNECT))[0]
+
+
+def test_incomplete_jobs_and_annotations_cannot_authorise_checkout_retry() -> None:
+    def incomplete(path: str) -> dict[str, Any]:
+        return {"total_count": 2, "jobs": [checkout()] if path.endswith("page=1") else []}
+
+    assert not ci_retry._jobs(incomplete, "xinp-hub/pydiggs", 1)
+    assert not ci_retry.decide(run(), [checkout()], lambda _: failures(EXIT, *[CONNECT] * 29))[0]
+
+
+@pytest.mark.parametrize("head", [None, {}, {"full_name": "a-fork/pydiggs"}])
+def test_only_same_repository_checkout_is_retried(head: Any) -> None:
+    event = run() | {"head_repository": head}
+    assert not ci_retry.decide(event, [checkout()], lambda _: failures(EXIT, CONNECT))[0]
+    assert ci_retry.decide(event, [MACOS], annotations)[0]
