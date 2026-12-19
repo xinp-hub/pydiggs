@@ -6,11 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [1.24.2] - 2026-12-19
+
 ### Fixed
 
 - Dictionary checks now match `diggs:` paths against recognised DIGGS namespace
   names. An unrelated namespace containing `diggsml.org` can no longer satisfy
   a DIGGS path.
+- Distributions include the complete Apache 2.0 licence text. The
+  [licensing guide](docs/license.md) explains the unresolved terms for the
+  adapted Schematron rules.
 
 ### Security
 
@@ -2214,7 +2220,8 @@ Stable release of the DIGGS 3.0 and packaging work first shipped as 1.0.0a1.
 ### Changed
 - License Apache-2.0; optional log output CLI control; docs updates.
 
-[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.24.1...HEAD
+[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.24.2...HEAD
+[1.24.2]: https://github.com/xinp-hub/pydiggs/compare/v1.24.1...v1.24.2
 [1.24.1]: https://github.com/xinp-hub/pydiggs/compare/v1.24.0...v1.24.1
 [1.24.0]: https://github.com/xinp-hub/pydiggs/compare/v1.23.2...v1.24.0
 [1.23.2]: https://github.com/xinp-hub/pydiggs/compare/v1.23.1...v1.23.2
