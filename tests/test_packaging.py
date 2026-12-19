@@ -170,3 +170,29 @@ def test_the_sdist_takes_only_root_level_paths():
         "sdist"
     ]["include"]
     assert include and all(pattern.startswith("/") for pattern in include)
+
+
+def test_adapted_rules_keep_their_separate_licence_disclosure():
+    """Review the upstream grant before changing the scope of this declaration."""
+    root = Path(__file__).resolve().parents[1]
+    rules = "src/pydiggs/schematron/diggs_schematron_rules_2.6.sch"
+    ref = "LicenseRef-DIGGS-Unstated"
+    licence = "SPDX-" + "License-Identifier"
+    annotations = tomllib.loads((root / "REUSE.toml").read_text("utf-8"))["annotations"]
+    declarations = [entry for entry in annotations if ref in entry[licence]]
+    assert [entry["path"] for entry in declarations] == [rules]
+    entry = declarations[0]
+    assert entry["precedence"] == "override"
+    assert entry[licence] == f"Apache-2.0 AND {ref}"
+    holders = entry["SPDX-" + "FileCopyrightText"]
+    assert any("DIGGSml/validation" in credit for credit in holders)
+    assert any("pyDIGGS contributors" in credit for credit in holders)
+
+    dist = metadata.distribution(DIST)
+    assert ref in dist.metadata["License-Expression"].split(" AND ")
+    notices = dist.metadata.get_all("License-File") or []
+    for name in ("NOTICE", f"LICENSES/{ref}.txt"):
+        assert name in notices
+        text = dist.read_text(f"licenses/{name}")
+        assert text == (root / name).read_text("utf-8")
+        assert "https://github.com/DIGGSml/validation" in text

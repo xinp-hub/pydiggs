@@ -9,7 +9,9 @@ To validate offline, pyDIGGS also bundles reference data that it did not write: 
 schemas and dictionaries and, inside them, schemas and unit definitions from
 Energistics, OGC and the EPSG Dataset. That material keeps its own terms, and some of
 them are not open-source licences (see [Third-party material](#third-party-material-inside-pydiggs)).
-They allow ordinary use of pyDIGGS, and the notices below are what they ask for.
+The bundled Schematron rules have a separate, unresolved licensing question.
+Review the [third-party material](#third-party-material-inside-pydiggs) before
+redistributing the package or adapting those rules.
 
 This page explains what that means in practice. It is not legal advice; the licence
 texts decide. How to cite pyDIGGS, credit it in a product and use its name is on
@@ -17,11 +19,14 @@ texts decide. How to cite pyDIGGS, credit it in a product and use its name is on
 
 ## What you can do
 
+The following permissions apply to pyDIGGS's own Apache-licensed code.
+They do not establish permission for third-party material bundled with it.
+
 - **Use it.** Run pyDIGGS on your own projects, your clients' projects and in production
   systems.
 - **Build on it.** Call it from your own software, open or closed, free or paid.
 - **Change it.** Modify it and use or distribute your modified version.
-- **Ship it.** Include pyDIGGS in an application, container image, installer or service
+- **Ship it.** Include that code in an application, container image, installer or service
   you sell or give away.
 
 The licence also gives you a patent licence from every contributor for their
@@ -59,6 +64,11 @@ SPDX list; their texts are in
 
 If you ship pyDIGGS inside an application, appliance, container image or installer:
 
+- [ ] Review the [upstream licensing request](https://github.com/DIGGSml/validation/issues/1)
+      and establish whether the terms cover your use of the adapted Schematron rules,
+      including redistribution or modification. The
+      [record of unstated terms](https://github.com/xinp-hub/pydiggs/blob/master/LICENSES/LicenseRef-DIGGS-Unstated.txt)
+      documents the gap and does not grant permission.
 - [ ] Your third-party notices include the pyDIGGS `LICENSE` and `NOTICE` (the `NOTICE`
       already carries the Energistics, OGC and EPSG attributions those terms ask for).
 - [ ] Your SBOM lists pyDIGGS with its version and full licence expression, as above.
@@ -88,8 +98,12 @@ The licence of every file in the repository is recorded in
 [`REUSE.toml`](https://github.com/xinp-hub/pydiggs/blob/master/REUSE.toml) in the
 [REUSE](https://reuse.software) format, with the licence texts in
 [`LICENSES/`](https://github.com/xinp-hub/pydiggs/tree/master/LICENSES); CI checks that
-every file is covered. The exact upstream commit of each bundled file is in
-[`PROVENANCE.toml`](https://github.com/xinp-hub/pydiggs/blob/master/src/pydiggs/PROVENANCE.toml).
+every file is covered. See
+[`PROVENANCE.toml`](https://github.com/xinp-hub/pydiggs/blob/master/src/pydiggs/PROVENANCE.toml)
+for file hashes and source records. The entry for
+[`diggs_schematron_rules_2.6.sch`](https://github.com/xinp-hub/pydiggs/blob/master/src/pydiggs/schematron/diggs_schematron_rules_2.6.sch)
+identifies a local adaptation. Its hash describes the bundled file. The entry does
+not identify the exact upstream commit. The file header lists the changes.
 
 pyDIGGS is an independent project. It is not produced or endorsed by the DIGGS project
 or its sponsors, Energistics, OGC, IOGP or the AGS.
