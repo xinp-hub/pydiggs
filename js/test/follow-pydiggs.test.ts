@@ -79,3 +79,27 @@ test("a wheel that is not on files.pythonhosted.org, or is yanked, is refused", 
   assert.match(yanked.err, /yanked/);
   assert.deepEqual(JSON.parse(readFileSync(new URL("../pydiggs-wheel.json", import.meta.url), "utf8")), pin, "nothing was written");
 });
+
+test("the wheel pin rejects credentials, alternate ports and non-string digests before writing", () => {
+  const endpoint = `https://pypi.org/pypi/pydiggs/${TARGET}/json`;
+  const path = `/packages/pydiggs-${TARGET}-py3-none-any.whl`;
+  // A yanked file cannot be written even if an earlier check regresses.
+  for (const url of [
+    "not a URL",
+    "http://files.pythonhosted.org" + path,
+    "blob:https://files.pythonhosted.org" + path,
+    "https://user@files.pythonhosted.org" + path,
+    "https://files.pythonhosted.org:8443" + path,
+    ...["?", "#", "?query", "#fragment"].map((suffix) => "https://files.pythonhosted.org" + path + suffix),
+  ]) {
+    const result = run([], { [endpoint]: release(TARGET, { url, yanked: true }) });
+    assert.notEqual(result.status, 0);
+    assert.match(result.err, /unexpected wheel URL/);
+  }
+  for (const digests of [undefined, { sha256: ["a".repeat(64)] }, { sha256: "abc" }]) {
+    const result = run([], { [endpoint]: release(TARGET, { digests, yanked: true }) });
+    assert.notEqual(result.status, 0);
+    assert.match(result.err, /malformed sha256/);
+  }
+  assert.deepEqual(JSON.parse(readFileSync(new URL("../pydiggs-wheel.json", import.meta.url), "utf8")), pin);
+});

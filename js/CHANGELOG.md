@@ -10,6 +10,9 @@ matching pyDIGGS version number.
 
 ### Security
 
+- The client release script now rejects redirects for both PyPI lookups and
+  checks the wheel URL and SHA-256 format before saving a pin.
+
 - `vendor()` now requires HTTPS and rejects redirects for PyPI metadata and
   wheel downloads. It checks the wheel digest against the client’s pin when
   vendoring the pinned version. Custom Pyodide mirrors are unchanged.

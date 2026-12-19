@@ -56,7 +56,7 @@ const workerVersion = /^const PYDIGGS_VERSION = "([0-9A-Za-z.+-]+)";/m.exec(read
 if (!workerVersion) throw new Error(`${WORKER}: cannot find const PYDIGGS_VERSION`);
 
 async function json(url) {
-  const response = await fetch(url, { headers: { Accept: "application/json" } });
+  const response = await fetch(url, { redirect: "error", headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
   return response.json();
 }
@@ -67,13 +67,23 @@ async function wheelOf(version) {
   const filename = `pydiggs-${version}-py3-none-any.whl`;
   const file = release.urls.find((u) => u.packagetype === "bdist_wheel" && u.filename === filename);
   if (!file) throw new Error(`pydiggs ${version} has no ${filename} on PyPI`);
-  const url = new URL(file.url);
-  if (url.protocol !== "https:" || url.hostname !== "files.pythonhosted.org" || !url.pathname.endsWith(`/${filename}`)) {
-    throw new Error(`unexpected wheel URL for pydiggs ${version}: ${file.url}`);
+  let url;
+  try {
+    url = new URL(file.url);
+  } catch {
+    throw new Error(`unexpected wheel URL for pydiggs ${version}`);
   }
-  if (!/^[0-9a-f]{64}$/.test(file.digests.sha256)) throw new Error(`malformed sha256 for ${filename}`);
+  // Require the canonical PyPI origin and path only, including no empty query or fragment.
+  if (
+    url.protocol !== "https:" || url.host !== "files.pythonhosted.org" ||
+    file.url !== url.origin + url.pathname || !url.pathname.endsWith(`/${filename}`)
+  ) {
+    throw new Error(`unexpected wheel URL for pydiggs ${version}`);
+  }
+  const sha256 = file.digests?.sha256;
+  if (typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256)) throw new Error(`malformed sha256 for ${filename}`);
   if (file.yanked) throw new Error(`pydiggs ${version} is yanked on PyPI`);
-  return { version, filename, url: file.url, sha256: file.digests.sha256 };
+  return { version, filename, url: file.url, sha256 };
 }
 
 let pinned;
