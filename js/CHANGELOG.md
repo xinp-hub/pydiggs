@@ -8,6 +8,13 @@ matching pyDIGGS version number.
 
 ## [Unreleased]
 
+## [0.20.2] - 2026-12-20
+
+### Changed
+
+- Runs pyDIGGS 1.24.2 (`PYDIGGS_VERSION`), its wheel pinned by sha256 from PyPI's
+  record. 0.20.1 ran 1.24.1.
+
 ### Security
 
 - The client release script now rejects redirects for both PyPI lookups and
