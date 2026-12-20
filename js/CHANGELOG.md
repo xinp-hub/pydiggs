@@ -23,6 +23,11 @@ matching pyDIGGS version number.
 
 ### Security
 
+- The browser now verifies `pyodide-lock.json` before using its package
+  hashes. If you host the default Pyodide runtime yourself, serve the
+  original file unchanged. If you set `pyodideSri`, your custom loader
+  remains responsible for verifying its lock file.
+
 - The client release script now rejects redirects for both PyPI lookups and
   checks the wheel URL and SHA-256 format before saving a pin.
 
