@@ -15,6 +15,12 @@ matching pyDIGGS version number.
 - Runs pyDIGGS 1.24.2 (`PYDIGGS_VERSION`), its wheel pinned by sha256 from PyPI's
   record. 0.20.1 ran 1.24.1.
 
+### Fixed
+
+- When validating XML, dictionary checks now match `diggs:` paths only in
+  recognized DIGGS namespaces. An unrelated namespace containing
+  `diggsml.org` can no longer satisfy a DIGGS path.
+
 ### Security
 
 - The client release script now rejects redirects for both PyPI lookups and
