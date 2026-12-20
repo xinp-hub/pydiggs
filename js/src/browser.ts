@@ -94,8 +94,10 @@ export interface PydiggsBrowserOptions {
   /**
    * The Subresource Integrity value of the loader (`pyodide.mjs`) in the Pyodide you
    * host under `pyodideBaseUrl`, when it is not the pinned release: `sha384-...` (or
-   * sha256, sha512; several separated by spaces). Default: `PYODIDE_SRI`. Without
-   * `pyodideBaseUrl`, or malformed, it is refused and nothing loads. Only the pinned
+   * sha256, sha512; several separated by spaces). Omit this option to pin both
+   * the loader and the lock file. Supplying it, even with `PYODIDE_SRI`, makes
+   * you responsible for the lock file. A malformed value or one given without
+   * `pyodideBaseUrl` is refused and nothing loads. Only the pinned
    * release (`PYODIDE_VERSION`) is tested by this package, which proves pyDIGGS's
    * answers for that release alone: with any other, compatibility is yours to check.
    */

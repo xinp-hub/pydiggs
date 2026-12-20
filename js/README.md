@@ -575,6 +575,13 @@ from source without `js/pydiggs-wheel.json`), which installs pyDIGGS by version 
 micropip. A build always runs the release it pins, never a newer one that may not be on
 PyPI yet.
 
+**Pyodide package integrity.** With the default loader the browser verifies
+`pyodide-lock.json` against the pinned release before using its package hashes.
+Serve the unmodified lock file when self-hosting, including for offline use.
+The service worker also verifies the default CDN lock before precaching. For
+custom bases, serve trusted files over HTTPS because precaching reads package
+names before the browser worker checks the lock.
+
 **A Pyodide release other than the pinned one.** The worker checks Pyodide's loader
 (`pyodide.mjs`) against `PYODIDE_SRI`, the hash of release `PYODIDE_VERSION`, so a copy
 of any other release does not start. If you host another release yourself, name its
@@ -591,6 +598,8 @@ const pydiggs = new PydiggsBrowser({
 });
 ```
 
+Setting `pyodideSri` opts into your own loader and lock file. You are responsible
+for the integrity of that lock, even if you supply the stock loader's hash.
 The loader is still checked, against your hash; a value that is not a well-formed
 sha256, sha384 or sha512 integrity value, or one given without `pyodideBaseUrl`, is
 refused and nothing loads. **Only the pinned release is tested.** This package's CI

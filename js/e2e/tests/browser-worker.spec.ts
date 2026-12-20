@@ -90,3 +90,24 @@ test("the Vue recipe: a composable over one shared worker, as CPython does", asy
   await expect(page.locator("#messages img")).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test("the pinned loader refuses a modified self-hosted lock before loading packages", async ({ page, context, browserName }) => {
+  test.skip(browserName !== "chromium" || process.env.PYDIGGS_SELF_HOSTED !== "1", "vendored Chromium worker");
+  let requests = 0;
+  await context.route("**/pyodide-lock.json", async (route) => {
+    requests++;
+    const original = await route.fetch();
+    // Appending whitespace preserves the JSON and every package digest.
+    await route.fulfill({ response: original, body: (await original.text()) + " " });
+  });
+  await page.goto("/");
+  await expect(page.locator("#status")).toHaveText(/^(ready|failed)$/);
+  expect(requests).toBe(1);
+  expect(await page.locator("#status").textContent()).toBe("failed");
+  expect(await page.locator("#error").textContent()).toContain("pyodide-lock.json");
+
+  // An explicit loader hash delegates the operator's own lock to that loader.
+  await page.goto("/?custom-loader");
+  await expect(page.locator("#status")).toHaveText("ready");
+  expect(requests).toBe(2);
+});

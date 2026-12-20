@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { PYDIGGS_WHEEL, PYODIDE_VERSION } from "../src/generated/pins.ts";
+import { PYDIGGS_WHEEL, PYODIDE_LOCK_SRI, PYODIDE_VERSION } from "../src/generated/pins.ts";
 import { CACHE_NAME, cachePydiggs, type ServiceWorkerScopeLike } from "../src/sw.ts";
 
 // PYDIGGS_WHEEL is null only in a build with no js/pydiggs-wheel.json; the client
@@ -130,4 +130,17 @@ test("precache downloads the core files, the packages with their dependencies, a
     "python_stdlib.zip",
     "six.whl",
   ].sort());
+});
+
+test("precache pins the default lock before reading package paths and preserves custom mirrors", async () => {
+  for (const pyodideBaseUrl of [undefined, CDN, "/another-release/"]) {
+    const { fake, fire, stores } = scope({});
+    fake.fetch = async (_input, init) => {
+      assert.equal(init?.integrity, pyodideBaseUrl === "/another-release/" ? undefined : PYODIDE_LOCK_SRI);
+      throw new Error("refused lock");
+    };
+    cachePydiggs(fake, { pyodideBaseUrl, pydiggsWheelUrl: "/custom.whl", precache: true });
+    await assert.rejects(fire("install"), /refused lock/);
+    assert.equal(stores.get(CACHE_NAME)?.size, 0);
+  }
 });
