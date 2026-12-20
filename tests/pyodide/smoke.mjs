@@ -22,6 +22,7 @@
 // its pyodide-lock.json, so this needs network access.
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,6 +37,8 @@ const { values: args } = parseArgs({
 assert.ok(args.wheel && args.goldens, "usage: smoke.mjs --wheel PATH --goldens PATH");
 
 const facts = JSON.parse(readFileSync(join(here, "pyodide-facts.json"), "utf8"));
+const lockBytes = readFileSync(join(here, "node_modules/pyodide/pyodide-lock.json"));
+assert.equal(facts.lockSri, "sha384-" + createHash("sha384").update(lockBytes).digest("base64"), "Pyodide lock pin drift");
 const goldens = JSON.parse(readFileSync(args.goldens, "utf8"));
 const wheelName = basename(args.wheel);
 const wheelMatch = /^pydiggs-([^-]+)-py3-none-any\.whl$/.exec(wheelName);

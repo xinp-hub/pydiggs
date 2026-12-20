@@ -2,7 +2,7 @@
 // the README says. Playwright drives it in tests/browser-worker.spec.ts.
 /// <reference types="vite/client" />
 
-import { conversionOutput, type LoadStage, PydiggsBrowser } from "@pydiggs/client/browser";
+import { conversionOutput, type LoadStage, PydiggsBrowser, PYODIDE_SRI } from "@pydiggs/client/browser";
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -15,6 +15,7 @@ const pyodideBase = import.meta.env.VITE_PYODIDE_BASE as string | undefined;
 
 const stages: LoadStage[] = [];
 const pydiggs = new PydiggsBrowser({
+  ...(pyodideBase && location.search === "?custom-loader" ? { pyodideSri: PYODIDE_SRI } : {}),
   ...(wheel ? { pydiggsWheelUrl: new URL(wheel, location.href) } : {}),
   ...(pyodideBase ? { pyodideBaseUrl: new URL(pyodideBase, location.href) } : {}),
   onProgress: (stage) => {

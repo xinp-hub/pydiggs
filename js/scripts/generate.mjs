@@ -293,10 +293,18 @@ function emitPins() {
   const pyodide = workerConstant("PYODIDE_VERSION", '"([0-9.]+)"');
   const sri = workerConstant("PYODIDE_SRI", '"(sha384-[A-Za-z0-9+/=]+)"');
   const maxBytes = workerConstant("MAX_BYTES", "(25 \\* 1024 \\* 1024)");
+  // npm ci in tests/pyodide pins the lock bytes. Its smoke test verifies this
+  // fact so normal generation stays offline and requires no node_modules.
+  const facts = JSON.parse(readFileSync(join(REPO_ROOT, "tests/pyodide/pyodide-facts.json"), "utf8"));
+  if (facts.pyodide !== pyodide || !/^sha384-[A-Za-z0-9+/]{64}$/.test(facts.lockSri)) {
+    throw new Error("Refresh pyodide-facts.json from the pinned npm release, including the lock file SRI");
+  }
   const wheel = pinnedWheel();
   const pydiggs = wheel ? wheel.version : workerConstant("PYDIGGS_VERSION", '"([0-9A-Za-z.+-]+)"');
   return [
-    HEADER(WORKER),
+    HEADER(`${WORKER} and tests/pyodide/pyodide-facts.json`),
+    "/** Subresource Integrity hash of the pinned runtime's pyodide-lock.json. */",
+    `export const PYODIDE_LOCK_SRI: string = ${JSON.stringify(facts.lockSri)};`,
     "/** The Pyodide release this package is tested with. */",
     `export const PYODIDE_VERSION: string = ${JSON.stringify(pyodide)};`,
     "/** Subresource Integrity hash of that release's pyodide.mjs loader. */",

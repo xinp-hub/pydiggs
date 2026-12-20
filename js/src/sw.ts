@@ -14,7 +14,7 @@
 // This module adds event listeners and nothing else. It handles only the requests it
 // recognises and leaves every other request to your own handlers.
 
-import { PYDIGGS_VERSION, PYDIGGS_WHEEL, PYODIDE_VERSION } from "./generated/pins.ts";
+import { PYDIGGS_VERSION, PYDIGGS_WHEEL, PYODIDE_LOCK_SRI, PYODIDE_VERSION } from "./generated/pins.ts";
 
 /** The parts of a service worker's global scope this module uses. */
 export interface ServiceWorkerScopeLike {
@@ -48,6 +48,7 @@ export const CACHE_PREFIX = "pydiggs-";
 export const CACHE_NAME: string = `${CACHE_PREFIX}pyodide-${PYODIDE_VERSION}-pydiggs-${PYDIGGS_VERSION}`;
 
 // Pyodide's own files, which every load needs.
+const CDN = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
 const CORE_FILES = ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"];
 
 interface FetchEventLike {
@@ -65,7 +66,11 @@ function resolve(url: string | URL, base: string): string {
 
 async function precacheAll(scope: ServiceWorkerScopeLike, base: string, wheel: string, packages: string[]): Promise<void> {
   const cache = await scope.caches.open(CACHE_NAME);
-  const lockResponse = await scope.fetch(new URL("pyodide-lock.json", base).href);
+  // The default CDN always serves the pinned release. Custom bases can
+  // also serve an operator-supplied loader and its own package set.
+  const lockResponse = await scope.fetch(new URL("pyodide-lock.json", base).href,
+    base === CDN ? { integrity: PYODIDE_LOCK_SRI, credentials: "omit", referrerPolicy: "no-referrer" } : undefined,
+  );
   if (!lockResponse.ok) throw new Error(`pyodide-lock.json: HTTP ${lockResponse.status}`);
   const lock = (await lockResponse.clone().json()) as {
     packages: Record<string, { file_name: string; depends?: string[] }>;
@@ -95,7 +100,7 @@ export function cachePydiggs(
   options: CachePydiggsOptions = {},
 ): { pyodideBaseUrl: string; pydiggsWheelUrl: string | undefined } {
   const here = scope.location.href;
-  const base = resolve(options.pyodideBaseUrl ?? `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`, here)
+  const base = resolve(options.pyodideBaseUrl ?? CDN, here)
     .replace(/\/*$/, "/");
   const wheel = options.pydiggsWheelUrl !== undefined ? resolve(options.pydiggsWheelUrl, here) : PYDIGGS_WHEEL?.url;
   const ours = (url: string): boolean => url.startsWith(base) || url === wheel;
