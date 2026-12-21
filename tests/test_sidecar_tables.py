@@ -18,7 +18,7 @@ import pydiggs
 from pydiggs import _service, tables
 from pydiggs._serve_cli import ServeOptions
 from pydiggs.tables import _io, _package
-from tests.test_sidecar_loop import Session
+from tests.test_sidecar_loop import Session, close_sessions
 from tests.test_tables_surfaces import FILES
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,8 +36,7 @@ def session(monkeypatch):
         return s
 
     yield make
-    for s in sessions:
-        s.close()
+    close_sessions(sessions)
 
 
 @pytest.fixture
