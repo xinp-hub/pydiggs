@@ -152,3 +152,13 @@ def test_scorecard_fetch_is_commit_specific_and_bounded() -> None:
     limits = dict(re.findall(r"--([a-z-]+) (\d+)", script))
     assert 0 < int(limits["retry"]) <= 3
     assert int(limits["retry-max-time"]) + int(limits["max-time"]) < 60 * job["timeout-minutes"]
+
+
+def test_linux_coverage_job_allows_teardown_and_reports_slow_tests() -> None:
+    yaml = pytest.importorskip("yaml")
+    workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    job = workflow["jobs"]["test"]
+    # A 30-minute job expired after pytest passed in 29m48s on Python 3.11 (#602).
+    assert job["timeout-minutes"] >= 40
+    command = next(step["run"] for step in job["steps"] if step.get("name") == "pytest")
+    assert "--durations=25" in command.split()
