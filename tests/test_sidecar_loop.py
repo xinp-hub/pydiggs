@@ -133,6 +133,35 @@ class Session:
         self._out.close()
 
 
+def close_sessions(sessions: list[Session]) -> None:
+    # Session.close joins every live sidecar worker, including other sessions'.
+    # Send EOF to all readers first so no sibling waits on an open pipe.
+    for s in sessions:
+        s.close_input()
+    for s in sessions:
+        s.close()
+
+
+def test_teardown_signals_all_sessions_before_joining_workers(no_warm, monkeypatch):
+    sessions = [Session(), Session()]
+    original_join = threading.Thread.join
+    premature_joins = []
+
+    def join(thread, timeout=None):
+        if thread.name.startswith("sidecar-") and any(not s._in.closed for s in sessions):
+            premature_joins.append(thread.name)
+            return  # A live sibling would consume the full timeout.
+        original_join(thread, timeout)
+
+    monkeypatch.setattr(threading.Thread, "join", join)
+    try:
+        for s in sessions:
+            s.initialize()
+    finally:
+        close_sessions(sessions)
+    assert not premature_joins
+
+
 @pytest.fixture
 def no_warm(monkeypatch):
     seen = []
@@ -150,8 +179,7 @@ def session(no_warm):
         return s
 
     yield make
-    for s in sessions:
-        s.close()
+    close_sessions(sessions)
 
 
 class Gate:

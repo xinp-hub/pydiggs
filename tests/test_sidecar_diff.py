@@ -15,7 +15,7 @@ from pydiggs import diff as diff_module
 from pydiggs._serve_cli import ServeOptions
 from pydiggs.sidecar import _protocol
 from tests.diff._helpers import schema_errors
-from tests.test_sidecar_loop import Session
+from tests.test_sidecar_loop import Session, close_sessions
 
 ROOT = Path(__file__).resolve().parent.parent
 OFFICIAL = ROOT / "tests" / "fixtures" / "official" / "3.0"
@@ -35,8 +35,7 @@ def session(monkeypatch):
         return s
 
     yield make
-    for s in sessions:
-        s.close()
+    close_sessions(sessions)
 
 
 def _b64(data: bytes) -> str:

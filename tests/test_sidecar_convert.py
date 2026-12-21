@@ -12,7 +12,7 @@ import pytest
 from pydiggs import _service, ags4, convert
 from pydiggs._serve_cli import ServeOptions
 from pydiggs.sidecar import _protocol
-from tests.test_sidecar_loop import Session
+from tests.test_sidecar_loop import Session, close_sessions
 
 ROOT = Path(__file__).resolve().parent.parent
 AGS4 = ROOT / "tests" / "fixtures" / "ags4"
@@ -30,8 +30,7 @@ def session(monkeypatch):
         return s
 
     yield make
-    for s in sessions:
-        s.close()
+    close_sessions(sessions)
 
 
 def _b64(data: bytes) -> str:
