@@ -162,3 +162,20 @@ def test_linux_coverage_job_allows_teardown_and_reports_slow_tests() -> None:
     assert job["timeout-minutes"] >= 40
     command = next(step["run"] for step in job["steps"] if step.get("name") == "pytest")
     assert "--durations=25" in command.split()
+
+
+def test_fuzz_builder_images_share_a_dependabot_version_group() -> None:
+    """Separate updates to adjacent FROM lines conflicted in #585 and #602."""
+    yaml = pytest.importorskip("yaml")
+    config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
+    (builder,) = [
+        entry
+        for entry in config["updates"]
+        if entry["package-ecosystem"] == "docker" and entry.get("directory") == "/.clusterfuzzlite"
+    ]
+    assert any(
+        group.get("applies-to", "version-updates") == "version-updates"
+        and group.get("patterns") == ["*"]
+        and not group.get("exclude-patterns")
+        for group in builder.get("groups", {}).values()
+    )
