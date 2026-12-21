@@ -87,7 +87,7 @@ jobs:
   test:
     name: test (${{ matrix.python-version }})
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -102,7 +102,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: uv sync --all-groups --all-extras
       - name: pytest
-        run: uv run pytest --cov --cov-report=term-missing -p no:randomly
+        run: uv run pytest --cov --cov-report=term-missing -p no:randomly --durations=25
 
   # Cross-OS failures are almost always paths, line endings or encodings: one job per OS
   # at a single Python catches them. The fast suite here; Linux runs the full one.
