@@ -74,12 +74,27 @@ has the setup. A maintainer can take care of that when merging a pull request fr
 ## Set up
 
 You need [uv](https://docs.astral.sh/uv/); it installs the right Python for you.
+If you plan to submit a pull request, fork the repository first and use your
+fork’s clone URL below.
 
 ```bash
-git clone https://github.com/<your-account>/pydiggs.git
+git clone https://github.com/xinp-hub/pydiggs.git
 cd pydiggs
-uv sync --all-groups --all-extras
+uv sync --locked --all-groups --all-extras
 ```
+
+## Try one comparison
+
+From the repository root, run this test on two synthetic borehole records.
+
+```bash
+uv run --locked pytest -q tests/test_examples.py::test_consultant_compares_two_revisions
+```
+
+Expect one passing test. It checks that pyDIGGS reports the change in SPT-2
+from 22 to 24 and leaves SPT-1 out of the changes. Follow the
+[worked example](docs/contributing.md#try-one-comparison) to check the inputs,
+report a discrepancy or review a change.
 
 ## Checks CI runs
 
