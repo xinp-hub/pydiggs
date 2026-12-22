@@ -1,42 +1,52 @@
 # Contributing
 
-Contributions are welcome, and they are greatly appreciated! Every little bit helps, and credit will always be given.
+You can check a result, suggest a correction or review a pull request without
+write access. Use invented data in public examples. Keep client files, names,
+coordinates and credentials private. [Report a security problem privately](https://github.com/xinp-hub/pydiggs/security/advisories/new).
 
-You can contribute in many ways:
+## Try one comparison
 
-## Types of Contributions
+After [setting up the project](#development-setup), run this command from
+the repository root. The test creates two synthetic DIGGS files in a
+temporary directory and compares them offline.
 
-### Report Bugs
+```bash
+uv run --locked pytest -q tests/test_examples.py::test_consultant_compares_two_revisions
+```
 
-Report bugs at [https://github.com/xinp-hub/pydiggs/issues](https://github.com/xinp-hub/pydiggs/issues).
+Expect **one passing test**. Compare the two calls to `write_revision` in
+[the example](https://github.com/xinp-hub/pydiggs/blob/master/examples/consultant-validate-convert/compare_revisions.py)
+with the assertions in
+[the test](https://github.com/xinp-hub/pydiggs/blob/master/tests/test_examples.py).
 
-If you are reporting a bug, please include:
+| Measurement | First revision | Second revision | Expected comparison |
+| --- | ---: | ---: | --- |
+| SPT-1 | 14 | 14 | Omitted because the value stayed the same |
+| SPT-2 | 22 | 24 | Reported as a change from 22 to 24 |
 
-* Your operating system name and version.
-* Any details about your local setup that might be helpful in troubleshooting.
-* Detailed steps to reproduce the bug.
+The comparison script exits with status `1` when it finds a difference.
+The test passes because it expects that difference. If both measurements
+appear in the changes, check which fields differ before reporting a bug.
 
-### Fix Bugs
+## Choose a contribution
 
-Look through the GitHub issues for bugs. Anything tagged with "bug" and "help wanted" is open to whoever wants to implement it.
-
-### Implement Features
-
-Look through the GitHub issues for features. Anything tagged with "enhancement" and "help wanted" is open to whoever wants to implement it.
-
-### Write Documentation
-
-pydiggs could always use more documentation, whether as part of the official pydiggs docs, in docstrings, or even on the web in blog posts, articles, and such.
-
-### Submit Feedback
-
-The best way to send feedback is to file an issue at [https://github.com/xinp-hub/pydiggs/issues](https://github.com/xinp-hub/pydiggs/issues).
-
-If you are proposing a feature:
-
-* Explain in detail how it would work.
-* Keep the scope as narrow as possible, to make it easier to implement.
-* Remember that this is a volunteer-driven project, and that contributions are welcome :)
+* **Reproduce a problem.** Search [existing issues](https://github.com/xinp-hub/pydiggs/issues)
+  first. For a [wrong validation finding](https://github.com/xinp-hub/pydiggs/issues/new?template=finding.yml),
+  include the DIGGS version, the rule if known and a minimal synthetic example.
+  For a [bug](https://github.com/xinp-hub/pydiggs/issues/new?template=bug.yml),
+  include the command, expected result, actual output, operating system and
+  versions from `uv run --locked pydiggs --version` and `uv run --locked python --version`.
+* **Improve a test or guide.** Pick a [help wanted issue](https://github.com/xinp-hub/pydiggs/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22)
+  or reproduce a documented example. If a step is missing, propose the smallest
+  correction and give the command you used to check it.
+* **Review a change.** Choose an [open pull request](https://github.com/xinp-hub/pydiggs/pulls)
+  you did not author. Follow the [review guide](https://github.com/xinp-hub/pydiggs/blob/master/GOVERNANCE.md#reviewing-a-change).
+  For a partial review, leave a comment with the commit, what you checked,
+  the result and what remains untested. For the example above, checking the
+  two N values alone tells us nothing about changes to units or depth.
+* **Ask a [question](https://github.com/xinp-hub/pydiggs/issues/new?template=question.yml)**
+  or [propose a feature](https://github.com/xinp-hub/pydiggs/issues/new?template=feature.yml).
+  Describe one task and the result you need.
 
 ## Development Setup
 
@@ -58,66 +68,30 @@ same checks as CI inside it: `uv run ruff check .`, `uv run mypy`, `uv run pytes
 
 ### On your own machine
 
-Ready to contribute? Here's how to set up `pydiggs` for local development.
+Install [uv](https://docs.astral.sh/uv/) and clone the repository. To submit
+a change, fork it first and use your fork’s clone URL in the first command.
 
-1. Fork the `pydiggs` repo on GitHub.
-
-2. Clone your fork locally:
 ```bash
-git clone git@github.com:your_name_here/pydiggs.git
+git clone https://github.com/xinp-hub/pydiggs.git
 cd pydiggs
+uv sync --locked --all-groups --all-extras
 ```
 
-3. Install [uv](https://docs.astral.sh/uv/) if you haven't already:
+To check a result, return to [the comparison](#try-one-comparison).
+For a pull request, create a branch with `git switch -c my-change`. After
+editing, run the checks below and inspect `git status` before staging
+the files you intended to change.
+
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
+uv run --locked pytest
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked mypy
 ```
 
-4. Sync the environment (reads `uv.lock`):
-```bash
-uv sync --all-groups
-```
-
-5. Create a branch for local development:
-```bash
-git checkout -b name-of-your-bugfix-or-feature
-```
-
-6. Make your changes locally. The project uses:
-
-   * **pytest** for testing
-   * **ruff** for lint and format
-   * **mypy** for type checking
-   * **pre-commit** for automated checks (optional locally)
-
-   Install pre-commit hooks:
-   ```bash
-   uv run pre-commit install
-   ```
-
-7. When you're done making changes:
-   * Run tests:
-     ```bash
-     uv run pytest
-     ```
-   * Lint and format:
-     ```bash
-     uv run ruff check .
-     uv run ruff format .
-     ```
-   * Type check:
-     ```bash
-     uv run mypy src
-     ```
-
-8. Commit your changes and push your branch to GitHub:
-```bash
-git add .
-git commit -s -m "Your detailed description of your changes."
-git push origin name-of-your-bugfix-or-feature
-```
-
-9. Submit a pull request through the GitHub website.
+Review the [pull request guidelines](#pull-request-guidelines), sign off
+your commits, push the branch to your fork and open a pull request against
+`xinp-hub/pydiggs` on `master`.
 
 ## Pull Request Guidelines
 
@@ -137,7 +111,8 @@ Before you submit a pull request, check that it meets these guidelines:
    [CONTRIBUTING.md](https://github.com/xinp-hub/pydiggs/blob/master/CONTRIBUTING.md)
    for the terms and for how to fix existing commits.
 6. Sign your commits cryptographically as well. `master` only accepts commits that
-   GitHub shows as **Verified**, so an unsigned pull request cannot be merged even when it is approved and green. SSH
+   GitHub shows as **Verified**. If you need help with signing on a fork, ask
+   the maintainer before submitting. SSH
    signing is the simplest setup: register an SSH key on GitHub as a *signing* key, then
    run `git config --global gpg.format ssh`, point `user.signingkey` at the public key,
    and set `commit.gpgsign` to `true`.
