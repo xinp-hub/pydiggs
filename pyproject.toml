@@ -129,7 +129,6 @@ docs = [
   "mkdocs-material>=9.8.1,<10",
   "mkdocstrings[python]>=0.27",
   "mkdocs-autorefs>=1.0",
-  "myst-parser>=4.0.0",
 ]
 audit = ["pip-audit>=2.7", "check-wheel-contents>=0.6", "twine>=6.0", "zizmor>=1.33.1"]
 server-test = ["httpx2>=2.14.0", "schemathesis>=4.32.0"]

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Updated Docutils to 0.23.2 in the locked development tools to fix HTML script
+  injection and LaTeX injection when rendering reStructuredText. Removed the
+  unused MyST parser from the documentation build. Runtime dependencies are
+  unchanged.
+
 ## [1.24.2] - 2026-12-19
 
 ### Fixed
