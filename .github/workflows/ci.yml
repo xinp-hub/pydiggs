@@ -108,7 +108,8 @@ jobs:
         run: uv run mypy
 
   # Branch protection requires these jobs by name, so all four always report. When the
-  # package did not change, one of them does the work and the others only say so.
+  # package did not change, 3.11 does the work and the others only say so: the check that
+  # the generated documentation pages are current runs only on the oldest supported Python.
   test:
     name: test (${{ matrix.python-version }})
     needs: scope
@@ -119,11 +120,11 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
     env:
-      NEEDED: ${{ needs.scope.outputs.package == 'true' || matrix.python-version == '3.13' }}
+      NEEDED: ${{ needs.scope.outputs.package == 'true' || matrix.python-version == '3.11' }}
     steps:
       - name: Not needed for this change
         if: env.NEEDED != 'true'
-        run: echo "::notice::The Python package did not change; test (3.13) runs the whole suite."
+        run: echo "::notice::The Python package did not change; test (3.11) runs the whole suite."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         if: env.NEEDED == 'true'
         with:

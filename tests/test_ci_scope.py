@@ -127,8 +127,13 @@ def test_the_workflow_skips_exactly_the_jobs_the_script_names(ci_scope, jobs) ->
     # What reads the documentation always runs. Branch protection requires the test jobs by
     # name, so every leg reports, and exactly one works when the package did not change.
     assert jobs["test"]["strategy"]["matrix"]["python-version"] == ["3.11", "3.12", "3.13", "3.14"]
-    needed = "${{ needs.scope.outputs.package == 'true' || matrix.python-version == '3.13' }}"
-    assert jobs["test"]["env"]["NEEDED"] == needed
+    # It is the oldest supported Python: the freshness check of the generated pages skips on
+    # every other one, and a documentation change needs it (review of #630).
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    oldest = re.search(r'^requires-python = ">=([\d.]+)"$', pyproject, re.M)
+    assert oldest is not None
+    legs = f"needs.scope.outputs.package == 'true' || matrix.python-version == '{oldest[1]}'"
+    assert jobs["test"]["env"]["NEEDED"] == f"${{{{ {legs} }}}}"
     first, *work = jobs["test"]["steps"]
     assert first["if"] == "env.NEEDED != 'true'"
     assert {step.get("if") for step in work} == {"env.NEEDED == 'true'"}
