@@ -1,8 +1,8 @@
 EPSG Dataset Terms of Use
 
 src/pydiggs/crs/epsg-subset.json holds facts (name, type, axis order, unit, datum,
-components) extracted unmodified from the EPSG Geodetic Parameter Dataset v12.029
-(2025-10-02) with PROJ 9.8.1.
+components) extracted unmodified from the EPSG Geodetic Parameter Dataset v13.108
+(2026-11-30) with the PROJ 9.9.1 database.
 
 The EPSG Dataset is owned by the International Association of Oil & Gas Producers (IOGP)
 and is used under the EPSG Dataset Terms of Use:

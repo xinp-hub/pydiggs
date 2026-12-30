@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The packaged EPSG subset is now extracted from EPSG v13.108 (PROJ 9.9.1).
+  `crs.epsg()` and `crs.parse()` recognise the NATRF2022 SPCS2022 zones, including
+  EPSG:21607 (`NATRF2022e2020 / Alabama`, axis order `north,east`). Codes that
+  were already in the subset stay there even if EPSG later deprecates them.
+  NAPGD2022 is not in EPSG v13.108, so it still does not resolve.
+
 ### Security
 
 - Updated Docutils to 0.23.2 in the locked development tools to fix HTML script

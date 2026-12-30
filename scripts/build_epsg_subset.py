@@ -3,8 +3,15 @@ r"""Build ``src/pydiggs/crs/epsg-subset.json``: facts about EPSG coordinate syst
 pyDIGGS reads coordinates without pyproj, but it still needs to know what an EPSG code
 is: a geographic system (and so which axis is latitude), a projected one and its unit,
 a vertical one. This script extracts those facts, and nothing else (no WKT, no
-transformation parameters), from the EPSG dataset that PROJ bundles, so the file is
-reproducible from a pinned PROJ version. It is a maintainer tool, never a dependency::
+transformation parameters), from the EPSG dataset in a pinned PROJ database, so the
+file is reproducible. It is a maintainer tool, never a dependency.
+
+No released pyproj wheel bundles PROJ 9.9.1 (EPSG v13.108) yet: pyproj 3.8.0 ships
+PROJ 9.8.1. Build ``proj.db`` from the official PROJ 9.9.1 source tarball
+(SHA-256 ``26b62002f5ab5c8b0ea77172b7dcff32e01a69b080e473f3a3b8bf2de5e23fc6``) with
+SQLite, in the SQL order of ``data/sql_filelist.cmake`` (the MD5 of those files must
+match ``data/sql/proj.db.sql.expected.md5``), put ``proj.ini`` beside it, point
+``PROJ_DATA`` at that directory, then run::
 
     uv run --no-project --python 3.12 --with pyproj==3.8.0 --with lxml \
         python scripts/build_epsg_subset.py
@@ -19,6 +26,11 @@ The subset is every non-deprecated EPSG CRS that is
 * used by an ``srsName`` in the conformance corpus, plus the components of every
   compound CRS above.
 
+Codes already in the packaged subset stay even when a later EPSG release deprecates
+them or the selection no longer returns them, so a file that named those codes still
+resolves. The script re-extracts each retained code from the current database when
+PROJ still knows it, and otherwise keeps the previous facts.
+
 The EPSG Dataset is owned by the International Association of Oil & Gas Producers
 (IOGP) and used under its terms of use (https://epsg.org/terms-of-use.html); the file
 records the dataset version and carries that acknowledgement.
@@ -27,17 +39,21 @@ records the dataset version and carries that acknowledgement.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
 from pyproj import CRS, __version__, proj_version_str
 from pyproj.aoi import AreaOfInterest
 from pyproj.database import get_database_metadata, query_crs_info
+from pyproj.datadir import set_data_dir
 from pyproj.enums import PJType
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src" / "pydiggs" / "crs" / "epsg-subset.json"
 sys.path.insert(0, str(ROOT / "src"))
+#: EPSG dataset this subset is pinned to (PROJ 9.9.1).
+EPSG_VERSION = "v13.108"
 
 #: The United States and its territories (west, south, east, north in degrees).
 US_AREAS = {
@@ -140,8 +156,40 @@ def facts(crs: CRS) -> Entry:
     )
 
 
+def _use_proj_data() -> None:
+    """Read CRS facts from ``PROJ_DATA`` when that directory holds a ``proj.db``."""
+    data = os.environ.get("PROJ_DATA") or os.environ.get("PROJ_LIB")
+    if data:
+        set_data_dir(data)
+
+
+def _retain_previous(table: dict[str, Entry]) -> list[int]:
+    """Keep codes the packaged subset already held; return those newly retained."""
+    if not OUT.is_file():
+        return []
+    previous = json.loads(OUT.read_text(encoding="utf-8")).get("crs", {})
+    retained: list[int] = []
+    for code, entry in previous.items():
+        if code in table:
+            continue
+        try:
+            table[code] = facts(CRS.from_epsg(int(code)))
+        except Exception:
+            name, kind, axes, unit, datum, components = entry
+            table[code] = (name, kind, axes, unit, datum, list(components))
+        retained.append(int(code))
+    return sorted(retained)
+
+
 def main() -> None:
     """Write the subset, one CRS per line."""
+    _use_proj_data()
+    version = get_database_metadata("EPSG.VERSION")
+    if version != EPSG_VERSION:
+        raise SystemExit(
+            f"expected EPSG {EPSG_VERSION} (PROJ 9.9.1 database), got {version}; "
+            "set PROJ_DATA to a proj.db built from the official PROJ 9.9.1 source"
+        )
     codes = selected()
     table: dict[str, Entry] = {}
     for code in sorted(codes):
@@ -154,11 +202,20 @@ def main() -> None:
         for part in table[str(code)][5]:
             if str(part) not in table and part not in codes:
                 table[str(part)] = facts(CRS.from_epsg(part))
+    retained = _retain_previous(table)
+    if retained:
+        print(
+            "retained previously included codes: " + ", ".join(str(c) for c in retained),
+            file=sys.stderr,
+        )
     source = {
         "dataset": "EPSG Geodetic Parameter Dataset",
         "version": get_database_metadata("EPSG.VERSION"),
         "date": get_database_metadata("EPSG.DATE"),
-        "extracted_with": f"PROJ {proj_version_str} (pyproj {__version__})",
+        "extracted_with": (
+            f"PROJ {get_database_metadata('PROJ.VERSION')} database"
+            f" (pyproj {__version__}, library {proj_version_str})"
+        ),
         "owner": "International Association of Oil & Gas Producers (IOGP)",
         "terms": "https://epsg.org/terms-of-use.html",
         "notice": (

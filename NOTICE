@@ -48,7 +48,7 @@ OGC XLink schema (xlinks.xsd under src/pydiggs/schemas/)
   GML 3.0 candidate xlinks schema. Copyright (c) 2001 OGC, All Rights Reserved.
 
 EPSG Geodetic Parameter Dataset subset (src/pydiggs/crs/epsg-subset.json)
-  Facts extracted unmodified from the EPSG Dataset v12.029. The EPSG Dataset is owned by
+  Facts extracted unmodified from the EPSG Dataset v13.108. The EPSG Dataset is owned by
   the International Association of Oil & Gas Producers (IOGP) and is used under the EPSG
   Dataset Terms of Use, https://epsg.org/terms-of-use.html, which also apply to anyone
   you pass it on to. The full dataset is at https://epsg.org.
