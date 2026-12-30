@@ -62,14 +62,44 @@ _REGISTRY_LRM: Final = re.compile(
 )
 
 
+def _document() -> Mapping[str, Any]:
+    document: Mapping[str, Any] = json.loads(
+        resources.files("pydiggs.crs").joinpath(_RESOURCE).read_text("utf-8")
+    )
+    return document
+
+
 @cache
 def _subset() -> tuple[Mapping[str, Any], Mapping[str, list[Any]]]:
     try:
-        text = resources.files("pydiggs.crs").joinpath(_RESOURCE).read_text("utf-8")
-        document = json.loads(text)
+        document = _document()
         return types.MappingProxyType(document["source"]), document["crs"]
     except (OSError, ValueError, KeyError) as exc:  # pragma: no cover - a broken install
         raise ResourceError(f"pyDIGGS's EPSG subset ({_RESOURCE}) cannot be read: {exc}") from exc
+
+
+@cache
+def _other_grid_axes() -> Mapping[int, str]:
+    try:
+        grouped: Mapping[str, list[int]] = _document()["grid_axes"]
+    except (OSError, ValueError, KeyError) as exc:  # pragma: no cover - a broken install
+        raise ResourceError(f"pyDIGGS's EPSG subset ({_RESOURCE}) cannot be read: {exc}") from exc
+    return types.MappingProxyType({code: axes for axes, codes in grouped.items() for code in codes})
+
+
+def _grid_axes(code: int) -> str | None:
+    """The axis order of any projected EPSG CRS, or of a compound CRS built on one.
+
+    Unlike :func:`epsg`, this covers every such CRS in the EPSG Dataset, deprecated ones
+    included. None for a code that names no grid, or that the dataset does not have.
+    """
+    known = epsg(code)
+    if known is None:
+        return _other_grid_axes().get(code)
+    horizontal = epsg(known.components[0]) if known.components else known
+    if horizontal is None or horizontal.type != "projected":
+        return None
+    return known.axis_order
 
 
 @cache

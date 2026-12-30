@@ -203,6 +203,14 @@ def render(mapping: MappingTable) -> str:
         " Values are matched not case sensitively. DIGGS to AGS4 writes the first row of"
         " each CRS, and for AGS4 4.2 also `LOCA_NSRI` or `LOCA_LLSI`.",
         "",
+        "**Axis order.** `LOCA_NATE` is the easting and `LOCA_NATN` the northing. In both"
+        " directions each goes to, or comes from, the coordinate that the axis order of"
+        " the CRS gives it, so in a northing-first CRS `LOCA_NATN` is the first"
+        " coordinate. The order comes from the EPSG Dataset and covers every projected"
+        " CRS. When the CRS has no easting and northing pair, or is not a known grid, the"
+        " coordinates are reported and not written. Coordinates with no CRS are easting"
+        " first.",
+        "",
         "| AGS4 heading | AGS4 value | DIGGS srsName | Axis unit | With horizontal CRS |",
         "|---|---|---|---|---|",
     ]

@@ -172,6 +172,13 @@ nothing is converted numerically. The US survey foot is the project-defined AGS4
 (DIGGS `ft[US]`), which the UNIT group of the file defines as "US survey foot (1200/3937 m)";
 plain `ft` is the international foot.
 
+**Grid coordinates.** `LOCA_NATE` is the easting and `LOCA_NATN` the northing. DIGGS
+records them in the axis order of their CRS, so in a CRS such as EPSG:3044 or EPSG:2193
+the northing comes first. In both directions the converter places each value by that
+order and changes neither value. It knows the order of every projected EPSG CRS,
+including deprecated ones and those outside the [EPSG subset](model.md#coordinate-reference-systems).
+Coordinates with no CRS are taken easting first.
+
 **Depth units.** The unit of `LOCA_FDEP` (`m`, `ft` or `ftUS`) is the unit of every depth along
 a feature, so a file with its depths in feet converts with each feature's linear referencing
 system in `ft` or `ft[US]` and the values unchanged. A file whose `LOCA_FDEP` has no unit is
@@ -211,6 +218,12 @@ the output or named by a `convert` finding.
 | `convert.value-reformatted` | info | the same value in another form (a date in ISO 8601); not a loss |
 
 Some losses worth knowing before you convert:
+
+- **Grid coordinates need a known axis order.** When the CRS has no easting and northing
+  pair (a polar grid, or axes that point west or south), or an AGS4 file names an EPSG
+  code that is no grid pyDIGGS knows, the coordinates are reported and not written. The
+  order is never guessed. AGS4 to DIGGS then uses `LOCA_LAT` and `LOCA_LON` if the row
+  has them.
 
 - **GRAG fractions are not converted, either way.** `GRAG_VCRE`, `GRAG_GRAV`,
   `GRAG_SAND`, `GRAG_SILT` and `GRAG_FINE` are reported: AGS4 uses the ISO 14688-1 size

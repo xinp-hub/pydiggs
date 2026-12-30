@@ -25,6 +25,7 @@ from typing import Any, Final, TypeVar
 from pydiggs._writer._layout import load_layout
 from pydiggs.ags4 import File, Group
 from pydiggs.convert import _ledger as L  # noqa: N812 - rule-id constants
+from pydiggs.convert._axes import EASTING, NORTHING, grid_headings
 from pydiggs.convert._ledger import Ledger
 from pydiggs.convert._mapping import (
     PROPERTIES_URL,
@@ -786,13 +787,18 @@ class _Mapper:
 
         A coordinate is written only in the unit of the CRS's axes (the code table gives
         it): a value in another unit is reported, never relabelled. When one coordinate
-        cannot be written, neither is, and both are reported.
+        cannot be written, neither is, and both are reported. The easting and the
+        northing are written in the axis order of the CRS; in a CRS whose order of the
+        two is not known, neither is written.
         """
         _known, gref = self.grid_crs(row, "LOCA_GREF")
         nsri = self.epsg_heading(row, "LOCA_NSRI")
         srs = gref if nsri is None else f"{_EPSG}{nsri}"
         axis = None if srs is None else self.mapping.crs_units.get(srs)
-        headings = ("LOCA_NATE", "LOCA_NATN")
+        headings = (EASTING, NORTHING)
+        order = self.grid_order(row, srs, nsri)
+        if order is None:
+            return None
         units_ok = [self.axis_unit(row, heading, axis) for heading in headings]
         if not all(units_ok):
             for heading, ok in zip(headings, units_ok, strict=True):
@@ -816,11 +822,9 @@ class _Mapper:
                         " coordinate of the row could not be written ({values}).",
                     )
             return None
-        if nsri is None:
-            self.grid_reference(row, key, srs, axis)
-        else:
-            self.national_reference(row, key, srs, gref, axis)
-        coordinates = [found[0], found[1]]
+        self.reference(row, key, srs, gref, nsri)
+        named = {EASTING: found[0], NORTHING: found[1]}
+        coordinates = [named[heading] for heading in order]
         written = list(headings)
         if row.get("LOCA_GL") and self.axis_unit(row, "LOCA_GL", axis):
             level = row.number("LOCA_GL", key)
@@ -832,6 +836,36 @@ class _Mapper:
             for heading in written:
                 row.unit_lost(heading, _NO_AXIS_UNIT)
         return Position(coordinates=tuple(coordinates), dim=len(coordinates), crs=srs)
+
+    def reference(
+        self, row: _Row, key: str, srs: str | None, gref: str | None, nsri: int | None
+    ) -> None:
+        """Use or report the headings that name the grid CRS: LOCA_NSRI before LOCA_GREF."""
+        axis = None if srs is None else self.mapping.crs_units.get(srs)
+        if nsri is None:
+            self.grid_reference(row, key, srs, axis)
+        else:
+            self.national_reference(row, key, srs, gref, axis)
+
+    def grid_order(self, row: _Row, srs: str | None, nsri: int | None) -> tuple[str, str] | None:
+        """The headings of the first two coordinates in ``srs``; None, reported, when unknown."""
+        order = grid_headings(srs)
+        if order is not None:
+            return order
+        row.lose(
+            L.UNMAPPED_CODE,
+            "LOCA_GREF" if nsri is None else "LOCA_NSRI",
+            "Values of {heading} in {group} name no EPSG grid with one easting and one"
+            " northing axis that pyDIGGS knows; not converted ({values}).",
+        )
+        for heading in (EASTING, NORTHING):
+            row.lose(
+                L.UNMAPPED_HEADING,
+                heading,
+                "Values of {heading} in {group} were not converted: their CRS gives no axis"
+                " order for an easting and a northing, and none is guessed ({values}).",
+            )
+        return None
 
     def epsg_heading(self, row: _Row, heading: str) -> int | None:
         """An AGS4 4.2 EPSG-code heading (LOCA_NSRI, LOCA_LLSI) as a number; None when empty.
