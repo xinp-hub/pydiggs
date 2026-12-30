@@ -356,9 +356,19 @@ def test_epsg_facts():
     assert crs.epsg(999_999) is None
 
 
+def test_spcs2022_zone_resolves_with_northing_easting_axis_order():
+    zone = crs.epsg(21607)
+    assert zone is not None
+    assert zone.name == "NATRF2022e2020 / Alabama"
+    assert (zone.type, zone.unit, zone.axis_order) == ("projected", "metre", "north,east")
+    parsed = crs.parse("urn:ogc:def:crs:EPSG::21607")
+    assert (parsed.known, parsed.axis_order) == (True, "north,east")
+
+
 def test_epsg_source_names_the_dataset_and_its_terms():
     source = crs.epsg_source()
-    assert source["version"].startswith("v")
+    assert source["version"] == "v13.108"
+    assert source["date"] == "2026-11-30"
     assert "IOGP" in source["owner"] or "Oil & Gas" in source["owner"]
     assert source["terms"] == "https://epsg.org/terms-of-use.html"
 
