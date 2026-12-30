@@ -7,18 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.25.0] - 2026-12-30
+
 ### Added
 
-- **Feature location in the tables profile (preview).** `tables.to_model` and
-  `tables.round_trip` take `keep_coordinate_text=True` to write `x`, `y` and `z`
-  given as strings in `gml:pos` as given, trailing zeros included. Optional columns
-  `location_method`, `horizontal_uncertainty`, `vertical_uncertainty`, `route`,
-  `station` and `station_uom`, `offset` and `offset_uom`, and `offset_direction` write
-  DIGGS 3.0.0 locality and positional uncertainty, and are read back when the file
-  holds that form. Uncertainty is in the units of the coordinate axes. `pydiggs.read`
-  now keeps the uncertainty of a DIGGS 3 reference point in the feature's `extra`.
-  Rows that leave the columns empty write the same file as before, and conformance
-  challenges keep the columns and digests they had. The profile stays `1.0-beta.1`. See
+- **Feature location in the tables profile (preview).** A `features` row can keep
+  coordinate text and carry DIGGS 3.0.0 locality and positional uncertainty.
+  `tables.to_model` and `tables.round_trip` take `keep_coordinate_text=True` to write
+  `x`, `y` and `z` given as strings in `gml:pos` as given, trailing zeros included.
+  Optional columns `location_method`, `horizontal_uncertainty`, `vertical_uncertainty`,
+  `route`, `station` and `station_uom`, `offset` and `offset_uom`, and
+  `offset_direction` write that locality and uncertainty. `tables.from_model` fills
+  them when the file holds that form, and includes the columns on every `features`
+  row. Uncertainty is in the units of the coordinate axes. `pydiggs.read` now keeps
+  the uncertainty of a DIGGS 3 reference point in the feature's `extra`, and
+  `pydiggs.write` writes a feature's `locality` and reference-point `uncertainty`
+  from `extra`. Rows that leave the columns empty write the same file as before, and
+  conformance challenges keep the columns and digests they had. The profile stays
+  `1.0-beta.1`. See
   [Your database to DIGGS and back](docs/tables.md#location-locality-and-uncertainty).
 
 ### Changed
@@ -2255,7 +2261,8 @@ Stable release of the DIGGS 3.0 and packaging work first shipped as 1.0.0a1.
 ### Changed
 - License Apache-2.0; optional log output CLI control; docs updates.
 
-[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.24.2...HEAD
+[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.25.0...HEAD
+[1.25.0]: https://github.com/xinp-hub/pydiggs/compare/v1.24.2...v1.25.0
 [1.24.2]: https://github.com/xinp-hub/pydiggs/compare/v1.24.1...v1.24.2
 [1.24.1]: https://github.com/xinp-hub/pydiggs/compare/v1.24.0...v1.24.1
 [1.24.0]: https://github.com/xinp-hub/pydiggs/compare/v1.23.2...v1.24.0
