@@ -275,7 +275,9 @@ crs.parse("urn:ogc:def:crs:EPSG::5498").vertical.name  # 'NAVD88 height'
   geographic and vertical CRS, every CRS used in the United States and its territories,
   the WGS 84 and ETRS89 UTM zones, and every code in the conformance corpus.
   `crs.epsg_source()` gives the dataset version. A code outside the subset still reads;
-  it just has no name or unit (`known` is `false`).
+  it just has no name or unit (`known` is `false`). The same file also holds the axis
+  order of every other projected EPSG CRS, which only the [AGS4 converter](convert.md)
+  uses.
 - **Positions** keep their coordinates as written. For a geographic CRS, `geographic`
   gives latitude and longitude in the CRS's axis order and its datum; a value beyond 90°
   where latitude should be is read the other way round, with a note.

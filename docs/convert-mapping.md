@@ -788,6 +788,8 @@ An AGS4 code with no row here, or with no DIGGS code, is reported as `convert.un
 
 `LOCA_GREF` names the CRS of `LOCA_NATE` and `LOCA_NATN`; `EPSG:<number>` is read as that EPSG code, and an AGS4 4.2 `LOCA_NSRI` (an EPSG code) is read before `LOCA_GREF`, which is reported when it disagrees. `LOCA_LLZ` names the datum of `LOCA_LAT` and `LOCA_LON`, and a 4.2 `LOCA_LLSI` is read before it. Any other value is reported, and nothing is guessed from the coordinates. Grid coordinates and ground levels are written only in the unit of the CRS's axes. A ground level is written as the third coordinate: in the compound CRS a `LOCA_NATD` row gives with its horizontal CRS, and otherwise in the grid CRS, which does not state the level's vertical datum (reported as `convert.assumed`). Values are matched not case sensitively. DIGGS to AGS4 writes the first row of each CRS, and for AGS4 4.2 also `LOCA_NSRI` or `LOCA_LLSI`.
 
+**Axis order.** `LOCA_NATE` is the easting and `LOCA_NATN` the northing. In both directions each goes to, or comes from, the coordinate that the axis order of the CRS gives it, so in a northing-first CRS `LOCA_NATN` is the first coordinate. The order comes from the EPSG Dataset and covers every projected CRS. When the CRS has no easting and northing pair, or is not a known grid, the coordinates are reported and not written. Coordinates with no CRS are easting first.
+
 | AGS4 heading | AGS4 value | DIGGS srsName | Axis unit | With horizontal CRS |
 |---|---|---|---|---|
 | `LOCA_GREF` | `OSGB` | `http://www.opengis.net/def/crs/EPSG/0/27700` | `m` |  |

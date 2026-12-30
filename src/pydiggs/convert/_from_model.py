@@ -31,6 +31,7 @@ from typing import Final
 
 from pydiggs.ags4 import File, Group
 from pydiggs.convert import _ledger as L  # noqa: N812 - rule-id constants
+from pydiggs.convert._axes import grid_headings
 from pydiggs.convert._ledger import literal
 from pydiggs.convert._mapping import GroupRule, HeadingRule, MappingTable
 from pydiggs.convert._to_model import (
@@ -821,17 +822,10 @@ class _Exporter:
                 " ({values}).",
             )
             return
-        unit = self.axis_unit(srs, ref)
-        if unit is None:
-            self.ledger.lose(
-                L.UNMAPPED_UNIT,
-                feature,
-                "location",
-                "Locations of {element} in a CRS whose axis unit has no entry in the unit table;"
-                " not converted ({values}).",
-            )
+        axes = self.grid_axes(feature, srs, ref, position.dim)
+        if axes is None:
             return
-        headings = ("LOCA_NATE", "LOCA_NATN", "LOCA_GL")[: position.dim]
+        unit, headings = axes
         if any(table.units.get(h, unit) != unit for h in headings):
             # an AGS4 heading has one unit: coordinates in another one are not written
             self._clash(feature, "location")
@@ -845,6 +839,35 @@ class _Exporter:
         self.epsg_heading(row, table, "LOCA_NSRI", srs)
         self.ledger.use(feature, "location")
         self.centerline(feature)
+
+    def grid_axes(
+        self, feature: Feature, srs: str | None, ref: CrsRef | None, dim: int
+    ) -> tuple[str, tuple[str, ...]] | None:
+        """The unit of a grid's axes and the heading of each coordinate, in axis order.
+
+        None, with the location reported, when either cannot be given.
+        """
+        unit = self.axis_unit(srs, ref)
+        if unit is None:
+            self.ledger.lose(
+                L.UNMAPPED_UNIT,
+                feature,
+                "location",
+                "Locations of {element} in a CRS whose axis unit has no entry in the unit table;"
+                " not converted ({values}).",
+            )
+            return None
+        order = grid_headings(srs)
+        if order is None:
+            self.ledger.lose(
+                L.UNMAPPED_ELEMENT,
+                feature,
+                "location",
+                "Locations of {element} in a CRS with no axis order for an easting and a"
+                " northing; not converted ({values}).",
+            )
+            return None
+        return unit, (*order, "LOCA_GL")[:dim]
 
     def axis_unit(self, srs: str | None, ref: CrsRef | None) -> str | None:
         """The AGS4 unit of a CRS's axes: "" for no CRS, None when it cannot be named.

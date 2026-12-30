@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **AGS4 conversion follows the axis order of each grid.** `LOCA_NATE` is now always
+  the easting and `LOCA_NATN` the northing, whichever comes first in the DIGGS
+  coordinates. Before, the converter took the first coordinate for the easting in every
+  CRS, so in a CRS that puts northing first (such as EPSG:3044, EPSG:2193 or the
+  SPCS2022 zones) the two were swapped in both directions, with no warning. A round
+  trip through pyDIGGS hid this. Convert again from the source any file with such a CRS
+  that pyDIGGS 1.9.0 to 1.25.0 converted. Files in an easting-first CRS, such as the
+  British and Irish grids, convert as before.
+- Grid coordinates are left out and reported when their CRS has no easting and northing
+  pair (polar grids, grids whose axes point west or south) or, from AGS4 to DIGGS, when
+  the EPSG code names no grid pyDIGGS knows. Before, they were written as given.
+  pyDIGGS now bundles the axis order of every projected EPSG CRS, so grids outside its
+  EPSG subset still convert from AGS4 to DIGGS.
+
 ## [1.25.0] - 2026-12-30
 
 ### Added

@@ -31,6 +31,12 @@ them or the selection no longer returns them, so a file that named those codes s
 resolves. The script re-extracts each retained code from the current database when
 PROJ still knows it, and otherwise keeps the previous facts.
 
+Beside the subset, ``grid_axes`` holds the axis order alone of every other projected CRS
+in the world, and of every compound CRS built on one, deprecated codes included. The
+AGS4 converter accepts any EPSG code and needs that order to place an easting and a
+northing. These codes stay outside the subset, so what ``pydiggs.read`` reports about
+them does not change.
+
 The EPSG Dataset is owned by the International Association of Oil & Gas Producers
 (IOGP) and used under its terms of use (https://epsg.org/terms-of-use.html); the file
 records the dataset version and carries that acknowledgement.
@@ -181,6 +187,24 @@ def _retain_previous(table: dict[str, Entry]) -> list[int]:
     return sorted(retained)
 
 
+def grid_axes(table: dict[str, Entry]) -> dict[str, list[int]]:
+    """Axis order -> the grid CRSs outside ``table`` that have it, in code order."""
+    found: dict[str, list[int]] = {}
+    for info in query_crs_info(
+        auth_name="EPSG",
+        pj_types=[PJType.PROJECTED_CRS, PJType.COMPOUND_CRS],
+        allow_deprecated=True,
+    ):
+        if info.code in table:
+            continue
+        crs = CRS.from_epsg(int(info.code))
+        horizontal = crs.sub_crs_list[0] if crs.sub_crs_list else crs
+        if horizontal.is_projected:
+            axes = ",".join(a.direction for a in crs.axis_info)
+            found.setdefault(axes, []).append(int(info.code))
+    return {axes: sorted(codes) for axes, codes in sorted(found.items())}
+
+
 def main() -> None:
     """Write the subset, one CRS per line."""
     _use_proj_data()
@@ -228,11 +252,12 @@ def main() -> None:
         "source": source,
         "fields": ["name", "type", "axis_order", "unit", "datum", "components"],
         "crs": dict(sorted(table.items(), key=lambda kv: int(kv[0]))),
+        "grid_axes": grid_axes(table),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(document, ensure_ascii=False, separators=(",", ":"), indent=None)
     # one CRS per line: small diffs when the EPSG version moves
-    text = text.replace('],"', '],\n"')
+    text = text.replace('],"', '],\n"').replace(']]}},"', ']]}},\n"')
     OUT.write_text(text + "\n", encoding="utf-8")
     print(f"{len(table)} CRSs from EPSG {source['version']} -> {OUT}")
 
