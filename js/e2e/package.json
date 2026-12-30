@@ -7,9 +7,9 @@
     "test": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "pyodide": "^314.0.8",
-    "vite": "^8.4.1",
+    "vite": "^8.4.4",
     "vue": "^3.5.47"
   }
 }
