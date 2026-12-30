@@ -7,16 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.25.1] - 2026-12-30
+
+### Changed
+
+- The locked FastAPI is 0.168.1 and uvicorn 0.58.0, which the container image installs.
+  The minimum versions `pydiggs[server]` asks for are unchanged.
+
 ### Fixed
 
 - **AGS4 conversion follows the axis order of each grid.** `LOCA_NATE` is now always
   the easting and `LOCA_NATN` the northing, whichever comes first in the DIGGS
   coordinates. Before, the converter took the first coordinate for the easting in every
-  CRS, so in a CRS that puts northing first (such as EPSG:3044, EPSG:2193 or the
-  SPCS2022 zones) the two were swapped in both directions, with no warning. A round
-  trip through pyDIGGS hid this. Convert again from the source any file with such a CRS
-  that pyDIGGS 1.9.0 to 1.25.0 converted. Files in an easting-first CRS, such as the
-  British and Irish grids, convert as before.
+  CRS, so in a CRS that puts northing first (such as EPSG:3044, EPSG:2193 or most
+  SPCS2022 zones) the two were swapped, with no warning. This affected AGS4 to DIGGS
+  from 1.9.0 and DIGGS to AGS4 from 1.11.0, in Python and everywhere else the converter
+  runs. A round trip through pyDIGGS hid it. Convert again from the source any file
+  with such a CRS that an earlier release converted. Files in an easting-first CRS,
+  such as the British and Irish grids, convert as before, and the mapping table stays
+  1.2. See [AGS4 and DIGGS conversion](docs/convert.md#what-is-converted).
 - Grid coordinates are left out and reported when their CRS has no easting and northing
   pair (polar grids, grids whose axes point west or south) or, from AGS4 to DIGGS, when
   the EPSG code names no grid pyDIGGS knows. Before, they were written as given.
@@ -2277,7 +2286,8 @@ Stable release of the DIGGS 3.0 and packaging work first shipped as 1.0.0a1.
 ### Changed
 - License Apache-2.0; optional log output CLI control; docs updates.
 
-[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.25.0...HEAD
+[Unreleased]: https://github.com/xinp-hub/pydiggs/compare/v1.25.1...HEAD
+[1.25.1]: https://github.com/xinp-hub/pydiggs/compare/v1.25.0...v1.25.1
 [1.25.0]: https://github.com/xinp-hub/pydiggs/compare/v1.24.2...v1.25.0
 [1.24.2]: https://github.com/xinp-hub/pydiggs/compare/v1.24.1...v1.24.2
 [1.24.1]: https://github.com/xinp-hub/pydiggs/compare/v1.24.0...v1.24.1
