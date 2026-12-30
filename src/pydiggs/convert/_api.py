@@ -229,7 +229,8 @@ def ags4_to_diggs(
     Every non-null value of the source is either carried into DIGGS or named by a
     ``convert`` finding in ``report``; nothing is dropped silently. Values are carried
     as reported: units are renamed only through the unit table, and nothing is
-    converted numerically. Nothing the file names is opened, nothing is fetched, and the
+    converted numerically. An easting and a northing are written in the axis order of
+    their CRS. Nothing the file names is opened, nothing is fetched, and the
     same file always gives the same bytes.
 
     Args:
@@ -370,7 +371,8 @@ def model_to_ags4(
     written into a cell or named by a ``convert`` finding; a value with no AGS4 target is
     a ``convert.unmapped-element`` warning. Values are written as reported: a
     quantity's text as it was written, a result-table number in its shortest form, a
-    unit renamed only through the unit table. pyDIGGS bundles no AGS4 data dictionary,
+    unit renamed only through the unit table, and an easting and a northing read in the
+    axis order of their CRS. pyDIGGS bundles no AGS4 data dictionary,
     so each heading's TYPE is the one its values have.
 
     Text a spreadsheet would read as a formula (starting with ``=``, ``+``, ``@``, or a
