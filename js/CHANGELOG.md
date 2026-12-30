@@ -13,7 +13,45 @@ matching pyDIGGS version number.
 ### Changed
 
 - Runs pyDIGGS 1.25.0 (`PYDIGGS_VERSION`), its wheel pinned by sha256 from PyPI's
-  record. 0.20.2 ran 1.24.2.
+  record. 0.20.2 ran 1.24.2. The changes below come with that release, so they apply
+  to the engines that run it (`PydiggsBrowser`, `PydiggsNode`, `PydiggsPool`);
+  `PydiggsHttpClient` answers as its server's pyDIGGS does. The client gains no method.
+  The README's examples of a self-hosted wheel name `pydiggs-1.25.0-py3-none-any.whl`.
+- **Locality and positional uncertainty in the tables profile (preview).** The
+  `features` table has nine optional columns: `location_method`,
+  `horizontal_uncertainty`, `vertical_uncertainty`, `route`, `station`, `station_uom`,
+  `offset`, `offset_uom` and `offset_direction`. `tablesToDiggs` writes them as DIGGS
+  3.0.0, `checkTables` checks `station_uom` and `offset_uom`, and `tablesRoundTrip`
+  compares them. An uncertainty is plus and minus the same value, in the units of the
+  coordinates (degrees for latitude and longitude). An invalid value, such as a station
+  written `12+50`, is reported as `tables.value-unparsed` and left out. A row that
+  leaves the columns empty writes the same file as in 0.20.2. The profile is still
+  `1.0-beta.1`. See
+  [Location, locality and uncertainty](https://xinp-hub.github.io/pydiggs/tables/#location-locality-and-uncertainty).
+- `tablesFromDiggs` puts those nine columns in every `features.csv`, between `crs` and
+  `extent`, filled or empty. `extent`, `total_depth` and the columns after them move
+  nine places to the right, so read columns by name. The `output_sha256` of a package
+  with features differs from the one 0.20.2 gave for the same file. A route, station
+  or offset that fills a column is no longer in the `extra` table. What the columns
+  cannot hold, such as an address or a confidence, stays there.
+- `read` now keeps the `uncertainty` of a DIGGS 3 reference point in the feature's
+  `extra`. `diff` reports a change to it under `extra.uncertainty[1]`, where 0.20.2
+  used `xml.<element>[1].referencePoint[1].PointLocation[1].uncertainty[1]`.
+- The EPSG data behind `read` is now v13.108 (was v12.029), with 5,284 codes (was
+  3,753). Most of the new ones are the SPCS2022 zones, such as EPSG:21607
+  (`NATRF2022e2020 / Alabama`, axis order `north,east`). For a new code, the `crs`
+  entry has `known: true` and its name, unit and axis order. Every earlier code is
+  still there; 85 of them have a new name or datum name from EPSG, and none changed
+  its type, unit or axis order.
+- Conformance challenges keep the columns and digests they had. The option to keep
+  coordinate text as given (`keep_coordinate_text`) is in pyDIGGS's Python API only.
+
+### Fixed
+
+- A file with an XML namespace error, such as an undeclared prefix or a `}` in a
+  namespace URI, is refused with `invalid-document` and kind `malformed` by `read`,
+  `diff`, `tablesFromDiggs` and `convert` to AGS4. In 0.20.2 some such files gave
+  `internal`. `validate` already reported them.
 
 ## [0.20.2] - 2026-12-20
 
