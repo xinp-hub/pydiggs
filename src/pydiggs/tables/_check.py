@@ -53,6 +53,8 @@ _NOT_RESULTS: Final = frozenset({*RESULT_KEYS, *RESULT_PLACES, *RESULT_TIMES, "d
 #: Columns that hold a length, with the column that holds its unit.
 _LENGTHS: Final = (
     ("features", "total_depth_uom"),
+    ("features", "station_uom"),
+    ("features", "offset_uom"),
     ("sampling_activities", "recovery_uom"),
 )
 #: Columns that hold a code: table, column, the column of its code space, and the DIGGS

@@ -374,14 +374,15 @@ def _profile_package(reference: bytes) -> dict[str, bytes]:
     they are exactly what a vendor's own profile export holds: CSV files, a
     ``datapackage.json`` that describes every table, column and unit, and ``plan.json``,
     the load order. The answer key is still built from the scenario's tables alone.
+
+    The locality and uncertainty columns came after the suites this release grades, so
+    they are left out and a challenge already issued keeps its digest.
     """
-    import tempfile  # noqa: PLC0415  # only an export challenge needs a scratch folder
+    from pydiggs import read_bytes  # noqa: PLC0415  # the kit loads on demand
+    from pydiggs.tables import _from_model, _io, _place  # noqa: PLC0415
 
-    from pydiggs import read_bytes, tables  # noqa: PLC0415  # the kit loads on demand
-
-    with tempfile.TemporaryDirectory() as scratch:
-        written = tables.write_package(tables.from_model(read_bytes(reference)), scratch)
-        return {path.name: path.read_bytes() for path in written}
+    made = _from_model.without_place_columns(read_bytes(reference))
+    return dict(_io.package_files(made, without=_place.COLUMNS))
 
 
 def _csv(header: tuple[str, ...], rows: tuple[tuple[str, ...], ...]) -> bytes:

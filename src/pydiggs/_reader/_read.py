@@ -1291,6 +1291,13 @@ class _Reader:
         point = _child(obj, "referencePoint")
         pos = None if point is None else self._first(point, "pos")
         node["location"] = None if pos is None else self._position(pos, xpath)
+        holder = None if point is None else _object(point)
+        if holder is not None and self.version.startswith("3"):
+            node["extra"].extend(
+                self._extra(child)
+                for child in _elements(holder)
+                if _local(child.tag) == "uncertainty"
+            )
         line = _child(obj, "centerLine")
         pos_list = None if line is None else self._first(line, "posList")
         node["centerline"] = None if pos_list is None else self._positions(pos_list, xpath)

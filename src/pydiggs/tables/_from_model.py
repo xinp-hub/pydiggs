@@ -19,6 +19,7 @@ from typing import Any, Final
 from pydiggs._writer._emit import PART_SUFFIX
 from pydiggs.convert._from_model import _helper
 from pydiggs.convert._mapping import PROPERTIES_URL
+from pydiggs.convert._values import parse_number
 from pydiggs.crs import _lrm_units
 from pydiggs.findings.model import Finding
 from pydiggs.model import (
@@ -37,7 +38,7 @@ from pydiggs.model import (
     TimeSpan,
 )
 from pydiggs.model._model import _encode
-from pydiggs.tables import _flat
+from pydiggs.tables import _flat, _place
 from pydiggs.tables import _report as rep
 from pydiggs.tables._profile import (
     PROFILE_VERSION,
@@ -185,6 +186,8 @@ def _extra_json(value: Any) -> str:
 class _Flattener:
     def __init__(self, model: Model) -> None:
         self.model = model
+        #: False gives the tables as they were before the locality and uncertainty columns.
+        self.place_columns = True
         self.notes = rep.Notes()
         self.tables: dict[str, list[Row]] = {}
         self.result_columns: dict[str, dict[str, dict[str, Any]]] = {}
@@ -225,6 +228,15 @@ class _Flattener:
             row=len(self.tables.get(table, ())),
         )
         return quantity.value
+
+    def _place_num(self, text: str | None, table: str) -> float | str | None:
+        """A locality or uncertainty number, as :meth:`num` gives a quantity."""
+        if text is None:
+            return None
+        value = parse_number(text)
+        if value is None:
+            return text
+        return self.num(Quantity(text=text, value=value), table)
 
     # --- what every node has --------------------------------------------------------
 
@@ -442,6 +454,10 @@ class _Flattener:
         extent: tuple[str, str | None] | None = None
         occupied = None
         taken = []
+        place_cols: dict[str, Any] = dict.fromkeys(
+            (*_place.UNCERTAINTY_COLUMNS, *_place.LOCALITY_COLUMNS)
+        )
+        remainders: list[tuple[str, Any]] = []
         for extra in feature.extra:
             if feature.element == "TrenchWall" and extent is None:
                 extent = _flat.extent_of(extra)
@@ -449,7 +465,18 @@ class _Flattener:
             elif feature.element == "Station" and occupied is None:
                 occupied = _flat.occupied_of(extra)
                 taken += [extra] if occupied is not None else []
+            elif self.place_columns:
+                found = _place.locality_of(extra) or _place.uncertainty_of(extra)
+                if found is not None:
+                    taken.append(extra)
+                    place_cols.update(found.columns)
+                    if found.rest is not None:
+                        remainders.append((extra.qname, found.rest))
+            elif extra.qname.rpartition(":")[2] == "uncertainty":
+                taken.append(extra)  # the reader did not keep it then
         row = self.header(feature, taken=taken)
+        for path, rest in remainders:
+            self.keep(feature.key, path, rest)
         place = feature.location
         own = place is not None and place.crs == feature.lrs and place.dim == 1
         coordinates = () if place is None or own else place.coordinates
@@ -471,6 +498,19 @@ class _Flattener:
                 "y": coordinates[1] if len(coordinates) > 1 else None,
                 "z": coordinates[2] if len(coordinates) > 2 else None,  # noqa: PLR2004 - z
                 "crs": None if place is None or own else place.crs,
+                "location_method": place_cols["location_method"],
+                "horizontal_uncertainty": self._place_num(
+                    place_cols["horizontal_uncertainty"], "features"
+                ),
+                "vertical_uncertainty": self._place_num(
+                    place_cols["vertical_uncertainty"], "features"
+                ),
+                "route": place_cols["route"],
+                "station": self._place_num(place_cols["station"], "features"),
+                "station_uom": place_cols["station_uom"],
+                "offset": self._place_num(place_cols["offset"], "features"),
+                "offset_uom": place_cols["offset_uom"],
+                "offset_direction": place_cols["offset_direction"],
                 "extent": None if extent is None else extent[0],
                 "extent_crs": None if extent is None else extent[1],
                 "total_depth": self.num(depth, "features"),
@@ -974,3 +1014,13 @@ def from_model(model: Model) -> TableSet:
         'ft'
     """
     return _Flattener(_rejoined(model)).run()
+
+
+def without_place_columns(model: Model) -> TableSet:
+    """The tables of ``model`` as releases before the locality and uncertainty columns made them.
+
+    Conformance challenges already issued are rebuilt from this, so their digests hold.
+    """
+    flattener = _Flattener(_rejoined(model))
+    flattener.place_columns = False
+    return flattener.run()

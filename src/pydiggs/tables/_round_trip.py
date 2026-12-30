@@ -226,7 +226,7 @@ def _by_place(rows: Sequence[Row]) -> dict[tuple[Decimal | str, ...], Row]:
     return out
 
 
-def round_trip(tables: Mapping[str, Rows]) -> RoundTrip:
+def round_trip(tables: Mapping[str, Rows], *, keep_coordinate_text: bool = False) -> RoundTrip:
     """Write ``tables`` as DIGGS, read the file back, and compare it with what was sent.
 
     Every non-empty value of ``document``, of the tables whose rows have a ``key``, of
@@ -236,6 +236,7 @@ def round_trip(tables: Mapping[str, Rows]) -> RoundTrip:
 
     Args:
         tables: The tables, as for :func:`~pydiggs.tables.to_model`.
+        keep_coordinate_text: Passed to :func:`~pydiggs.tables.to_model`.
 
     Returns:
         The DIGGS written, the findings of writing it, its validation report, and every
@@ -256,7 +257,7 @@ def round_trip(tables: Mapping[str, Rows]) -> RoundTrip:
         (True, ())
     """
     sent = {name: [dict(row) for row in rows_of(rows, name)] for name, rows in tables.items()}
-    result = to_model(sent)
+    result = to_model(sent, keep_coordinate_text=keep_coordinate_text)
     diggs = write_bytes(result.model)
     back = from_model(read_bytes(diggs))
     compare = _Comparison(result.keys)
