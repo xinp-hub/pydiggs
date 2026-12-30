@@ -127,6 +127,44 @@ _TABLES: Final = (
             Field("z", "number", "Third coordinate, when the CRS has one."),
             Field("crs", description="The CRS of x, y and z, as an srsName."),
             Field(
+                "location_method",
+                description="How the coordinates were obtained: surveyed, gnss,"
+                " gnssDifferential, digitized, interpreted, estimated, reported, or"
+                " Other: followed by a name (DIGGS locationMethod).",
+            ),
+            Field(
+                "horizontal_uncertainty",
+                "number",
+                "Horizontal positional uncertainty, plus and minus the same value, in the units"
+                " of x and y.",
+            ),
+            Field(
+                "vertical_uncertainty",
+                "number",
+                "Vertical positional uncertainty, plus and minus the same value, in the unit of z.",
+            ),
+            Field("route", description="Route along which the feature is located."),
+            Field(
+                "station",
+                "number",
+                "Station along the route, as a number (DIGGS station). A form such as"
+                " 12+50 is not parsed.",
+            ),
+            Field("station_uom", description="Unit of station.", uom_of="station"),
+            Field(
+                "offset",
+                "number",
+                "Offset from the station, as reported (DIGGS offset).",
+            ),
+            Field("offset_uom", description="Unit of offset.", uom_of="offset"),
+            Field(
+                "offset_direction",
+                description=(
+                    "Direction of the offset: left, right, port, starboard, or Other:"
+                    " followed by a name."
+                ),
+            ),
+            Field(
                 "extent",
                 description="For a TrenchWall, the outline of the wall face, which DIGGS"
                 " requires: POLYGON ((x y, x y, …)) or POLYGON Z ((x y z, …)), one closed"

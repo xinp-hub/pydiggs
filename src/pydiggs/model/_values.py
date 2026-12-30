@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Final
+from weakref import finalize
 
 __all__ = [
     "Code",
@@ -151,7 +152,7 @@ class Geographic:
     datum: str | None = None
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
+@dataclass(frozen=True, slots=True, weakref_slot=True, kw_only=True)
 class Position:
     """Coordinates as written, in the CRS's own axis order.
 
@@ -164,6 +165,26 @@ class Position:
     crs: str | None = None
     geographic: Geographic | None = None
     transformed_by: str | None = None
+
+
+_COORDINATE_TEXT: dict[int, tuple[str, ...]] = {}
+
+
+def set_coordinate_text(position: Position, tokens: tuple[str, ...]) -> None:
+    """Remember ``tokens`` as the text to write for this one ``position`` object.
+
+    The text is kept beside the object, by identity, so two equal positions keep their
+    own text and neither equality nor the diggs-model document changes.
+    """
+    key = id(position)
+    if key not in _COORDINATE_TEXT:
+        finalize(position, _COORDINATE_TEXT.pop, key, None).atexit = False
+    _COORDINATE_TEXT[key] = tokens
+
+
+def coordinate_text(position: Position) -> tuple[str, ...] | None:
+    """The text remembered for ``position``, or None to write the floats."""
+    return _COORDINATE_TEXT.get(id(position)) if _COORDINATE_TEXT else None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

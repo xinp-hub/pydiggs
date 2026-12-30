@@ -218,8 +218,12 @@ def _columns(name: str, rows: list[Mapping[str, Any]]) -> list[str]:
     return list(names)
 
 
-def package_files(tables: TableSet) -> list[tuple[str, bytes]]:
+def package_files(
+    tables: TableSet, *, without: frozenset[str] = frozenset()
+) -> list[tuple[str, bytes]]:
     """The files :func:`write_package` writes, as ``(name, bytes)``, in the same order.
+
+    ``without`` names ``features`` columns to leave out of the CSV and the descriptor.
 
     Examples:
         >>> from pydiggs import tables
@@ -231,13 +235,21 @@ def package_files(tables: TableSet) -> list[tuple[str, bytes]]:
     out: list[tuple[str, bytes]] = []
     for name, rows in tables.tables.items():
         columns = _columns(name, list(rows))
+        if without and name == "features":
+            columns = [column for column in columns if column not in without]
         handle = io.StringIO(newline="")
         writer = csv.writer(handle, lineterminator="\n")
         writer.writerow(columns)
         writer.writerows([_cell(row.get(column)) for column in columns] for row in rows)
         out.append((f"{name}.csv", handle.getvalue().encode("utf-8")))
+    described = tables.descriptor()
+    if without:
+        for resource in described["resources"]:
+            if resource["name"] == "features":
+                schema = resource["schema"]
+                schema["fields"] = [f for f in schema["fields"] if f["name"] not in without]
     for file_name, body in (
-        (_DESCRIPTOR, tables.descriptor()),
+        (_DESCRIPTOR, described),
         (_PLAN, tables.plan.to_dict()),
     ):
         text = json.dumps(body, indent=2, ensure_ascii=False) + "\n"

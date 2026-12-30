@@ -60,6 +60,7 @@ from pydiggs.model import (
     SamplingActivity,
     TimeSpan,
 )
+from pydiggs.model._values import coordinate_text
 
 __all__ = ["build_tree"]
 
@@ -101,9 +102,10 @@ _LRM_NAMES: Final = {
     "in": "trueInches",
 }
 _LRM_TYPE: Final = "absolute"
-#: What a feature keeps in ``extra`` that the writer writes: a planar feature's extent and
-#: a station's time, which no typed field of the model reads.
-_FEATURE_EXTRA: Final = ("featureExtent", "whenOccupied")
+#: What a feature keeps in ``extra`` that the writer writes: a planar feature's extent,
+#: a station's time, its locality, and the uncertainty of its reference point, none of
+#: which a typed field of the model reads.
+_FEATURE_EXTRA: Final = ("featureExtent", "whenOccupied", "locality", "uncertainty")
 #: ``codeSpace`` of the identifiers the writer gives the reference systems it makes.
 _ID_CODE_SPACE: Final = "urn:x-pydiggs:id"
 
@@ -374,8 +376,9 @@ class _Emitter:
     def _check_feature_extra(self, node: Node, where: str) -> None:
         """Refuse a node's ``extra``, but for what a feature keeps there and nowhere else.
 
-        The reader has no typed field for a planar feature's ``featureExtent`` or a
-        station's ``whenOccupied``, and the writer derives neither, so each is written as
+        The reader has no typed field for a planar feature's ``featureExtent``, a
+        station's ``whenOccupied``, a feature's ``locality``, or the ``uncertainty`` of
+        its reference point, and the writer derives none of them, so each is written as
         given, once.
         """
         names = [extra.qname.rpartition(":")[2] for extra in node.extra]
@@ -496,7 +499,19 @@ class _Emitter:
     def _coordinates(self, position: Position, where: str) -> list[str]:
         if position.dim != len(position.coordinates) or position.dim < 1:
             raise ValueError(f"{where}: a position's dim must be its number of coordinates")
-        return [_number(value, where) for value in position.coordinates]
+        tokens = coordinate_text(position)
+        if tokens is None:
+            return [_number(value, where) for value in position.coordinates]
+        if len(tokens) != position.dim:
+            raise ValueError(f"{where}: a position's coordinate text must match its dimension")
+        written = [_token(token, where) for token in tokens]
+        for token, value in zip(written, position.coordinates, strict=True):
+            _number(value, where)
+            if float(token) != value:
+                raise ValueError(
+                    f"{where}: coordinate text {token!r:.80} is not the number {value!r:.80}"
+                )
+        return written
 
     def _geometry(
         self,
@@ -509,7 +524,7 @@ class _Emitter:
         gml_id: str,
         where: str,
         uom_labels: Sequence[str] = (),
-    ) -> None:
+    ) -> etree._Element:
         """``<prop><element gml:id srsName srsDimension><gml:pos or gml:posList>``.
 
         The CRS and dimension go on the geometry object, which is DIGGS best practice
@@ -527,9 +542,17 @@ class _Emitter:
         child = "pos" if element == "PointLocation" else "posList"
         text = _bounded(" ".join(tokens), len(tokens), where)
         etree.SubElement(obj, self._child(lay, child, where)).text = text
+        return obj
 
-    def _point(self, position: Position, base: str, where: str, prop: etree._Element) -> None:
-        self._geometry(
+    def _point(
+        self,
+        position: Position,
+        base: str,
+        where: str,
+        prop: etree._Element,
+        uncertainty: ExtraNode | None = None,
+    ) -> None:
+        obj = self._geometry(
             "PointLocation",
             self._coordinates(position, where),
             prop,
@@ -538,6 +561,13 @@ class _Emitter:
             gml_id=self.ids.new(base),
             where=where,
         )
+        if uncertainty is not None:
+            local = uncertainty.qname.rpartition(":")[2]
+            tag = self._child(self.layout.element("PointLocation"), local, where)
+            fill = self._extra_part(
+                self.layout.element("PointLocation"), uncertainty, f"{base}.uncertainty", where
+            )
+            fill[1](etree.SubElement(obj, tag))
 
     def _interval(
         self,
@@ -844,9 +874,21 @@ class _Emitter:
                 " referencePoint: give a location or a 'referencePoint' link, not both"
             )
         parts = self._header(node, lay, where)
+        uncertainty = next(
+            (extra for extra in node.extra if extra.qname.rpartition(":")[2] == "uncertainty"),
+            None,
+        )
+        if uncertainty is not None and node.location is None:
+            raise ValueError(f"{where}: an uncertainty needs a location to describe")
         if node.location is not None:
             tag = self._child(lay, "referencePoint", where)
-            fill = partial(self._point, node.location, f"{base}.referencePoint", where)
+            fill = partial(
+                self._point,
+                node.location,
+                f"{base}.referencePoint",
+                where,
+                uncertainty=uncertainty,
+            )
             parts.append((tag, fill))
         if node.centerline is not None:
             line_id = self.line_id[node.key]
@@ -864,7 +906,11 @@ class _Emitter:
             parts.append((tag, partial(_set_quantity, node.total_depth, where)))
         for component in (*node.construction, *node.water_strikes):
             parts.append(self._component_part(lay, component, where))
-        parts.extend(self._extra_part(lay, extra, base, where) for extra in node.extra)
+        parts.extend(
+            self._extra_part(lay, extra, base, where)
+            for extra in node.extra
+            if extra.qname.rpartition(":")[2] != "uncertainty"
+        )
         self._node(node, parts, where, prop)
 
     def _centerline(

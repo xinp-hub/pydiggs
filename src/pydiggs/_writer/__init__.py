@@ -8,7 +8,8 @@
 
 The writer is the inverse of :func:`pydiggs.read` for the fields a converter builds:
 typed fields, ``params``, components, links and result tables. It writes DIGGS 3.0.0 only,
-writes no ``extra`` but a component's and a feature's ``featureExtent`` and ``whenOccupied``,
+writes no ``extra`` but a component's and a feature's ``featureExtent``, ``whenOccupied``,
+``locality`` and reference-point ``uncertainty``,
 and is deterministic: the same model always gives the same bytes
 (ids it makes up come from the model's own ids, and it reads no clock). The order of an
 element's children comes from ``layout-3.0.0.toml``, generated from the bundled XSD by
@@ -30,7 +31,8 @@ def write_model(model: Model, diggs_version: str = "3.0.0") -> bytes:
     """Write ``model`` as one DIGGS document: UTF-8 bytes with an XML declaration.
 
     The model must be shaped as :func:`pydiggs.read` would return it, without ``extra``
-    (but a component's, and a feature's ``featureExtent`` and ``whenOccupied``).
+    (but a component's, and a feature's ``featureExtent``, ``whenOccupied``, ``locality``
+    and reference-point ``uncertainty``).
     What reading derives is not written and need not be filled: keys, ``kind``,
     ``provenance``, SI values, ``Position.geographic``, the units of depths along a
     linear referencing system, ``source``, ``tool`` and ``notes``. References are written
