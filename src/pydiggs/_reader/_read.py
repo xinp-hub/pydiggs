@@ -426,6 +426,19 @@ def _attr_name(el: etree._Element, name: str) -> str:
     return f"{prefix}:{local}" if prefix else name
 
 
+def _raise_deferred(parser: etree.XMLPullParser) -> None:
+    """Raise now an error that the pull parser holds back until ``close()``.
+
+    libxml2 goes on after a namespace error, such as an undeclared prefix or a ``}``
+    in a namespace URI, and builds names that ``etree.QName`` refuses. ``close()``
+    would refuse the file anyway, so refuse it before any such name is read.
+    """
+    log = parser.feed_error_log
+    if len(log) and (errors := log.filter_from_errors()):
+        error = errors[0]
+        raise etree.XMLSyntaxError(error.message, error.type, error.line, error.column)
+
+
 class _Reader:
     """One read: the streaming pass, the per-member mappers and the final resolution."""
 
@@ -584,6 +597,7 @@ class _Reader:
         counts: Counter[tuple[str | None, str]] = Counter()
         for start in range(0, max(len(self.data), 1), _CHUNK):
             parser.feed(self.data[start : start + _CHUNK])
+            _raise_deferred(parser)
             for event, el in parser.read_events():
                 if event == "start-ns":
                     self._check_namespace(el)

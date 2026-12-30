@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   challenges keep the columns and digests they had. The profile stays `1.0-beta.1`. See
   [Your database to DIGGS and back](docs/tables.md#location-locality-and-uncertainty).
 
+### Fixed
+
+- `pydiggs.read` reports a file with an XML namespace error, such as an undeclared
+  prefix or a `}` in a namespace URI, as malformed (`DocumentError`). Before, some
+  such files raised `ValueError`. `pydiggs.validate` already reported them.
+
 ### Security
 
 - Updated Docutils to 0.23.2 in the locked development tools to fix HTML script
