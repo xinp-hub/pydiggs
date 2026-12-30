@@ -796,8 +796,8 @@ class _Builder:
             self.notes.add(
                 rep.UNPARSED,
                 "features",
-                "Values of offset_direction in features are not left, right or Other: with a"
-                " name; not converted ({times}).",
+                "Values of offset_direction in features are not left, right, port, starboard"
+                " or Other: with a name; not converted ({times}).",
                 row=index,
                 column="offset_direction",
             )

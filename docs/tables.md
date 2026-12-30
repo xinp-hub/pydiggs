@@ -486,7 +486,7 @@ version stays `1.0-beta.1`.
 | `route` | `locality/Locality/route` |
 | `station`, `station_uom` | `locality/Locality/station` (a number; a form such as `12+50` is reported, not parsed) |
 | `offset`, `offset_uom` | `locality/Locality/offset` |
-| `offset_direction` | `locality/Locality/offsetDirection` (`left`, `right`, or `Other:` and a name) |
+| `offset_direction` | `locality/Locality/offsetDirection` (`left`, `right`, `port`, `starboard`, or `Other:` and a name) |
 
 Values and units are carried, never converted. A missing unit is written as missing.
 DIGGS 3.0.0 gives an uncertainty no unit of its own: it is in the units of the
@@ -495,7 +495,8 @@ direction or number is reported (`tables.value-unparsed`) and left out. A method
 uncertainty on a row with no `x` and `y` is reported (`tables.not-carried`) and left out.
 A row that leaves these columns empty writes the same file as before. Reading a DIGGS
 file fills the columns when the locality or uncertainty is of this form; an address, a
-confidence, or an axis uncertainty stays in `extra`. `pydiggs.read` now keeps the
+confidence, or an axis uncertainty stays in `extra`. Plus and minus values are compared
+as numbers, so `0.50` and `0.5` count as the same value. `pydiggs.read` now keeps the
 uncertainty of a DIGGS 3 reference point in the feature's `extra`. Conformance
 challenges of the current suites keep the columns they were issued with.
 

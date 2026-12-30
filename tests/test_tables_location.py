@@ -204,6 +204,39 @@ def test_an_other_location_method_and_offset_direction_are_written() -> None:
     assert root.findtext(".//d:offsetDirection", namespaces=NS) == "Other: ahead"
 
 
+@pytest.mark.parametrize("direction", ["left", "right", "port", "starboard"])
+def test_every_diggs_offset_direction_round_trips(direction: str) -> None:
+    data = site(offset=12.5, offset_uom="m", offset_direction=direction)
+    xml = written(data)
+    assert pydiggs.validate_bytes(xml).verdict == "valid"
+    (row,) = tables.from_model(pydiggs.read_bytes(xml)).rows("features")
+    assert row["offset_direction"] == direction
+    assert tables.round_trip(data).ok
+
+
+@pytest.mark.parametrize(
+    ("plus", "minus", "expected"),
+    [
+        ("0.50", "0.5", 0.5),
+        ("0.50", "5e-1", 0.5),
+        ("0.5", "0.6", None),
+        ("0.10000000000000000001", "0.1", None),
+    ],
+)
+def test_plus_and_minus_uncertainty_are_compared_as_numbers(
+    plus: str, minus: str, expected: float | None
+) -> None:
+    root = etree.fromstring(written(site(horizontal_uncertainty=1)))
+    (up,) = root.iterfind(".//d:plusUncertaintyValue", NS)
+    (down,) = root.iterfind(".//d:minusUncertaintyValue", NS)
+    up.text, down.text = plus, minus
+    back = tables.from_model(pydiggs.read_bytes(etree.tostring(root)))
+    (row,) = back.rows("features")
+    assert row["horizontal_uncertainty"] == expected
+    kept = [item for item in back.rows("extra") if item["path"] == "uncertainty"]
+    assert bool(kept) == (expected is None)
+
+
 def test_invalid_location_values_are_named_and_left_out() -> None:
     data = site(
         location_method="gps",

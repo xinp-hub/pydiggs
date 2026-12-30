@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Final
 
 from pydiggs.convert._values import parse_number
@@ -45,7 +46,7 @@ LOCATION_METHODS: Final = (
     "reported",
 )
 #: DIGGS 3.0.0 OffsetDirectionEnumType of a Locality.
-OFFSET_DIRECTIONS: Final = ("left", "right")
+OFFSET_DIRECTIONS: Final = ("left", "right", "port", "starboard")
 #: OtherNameType: ``Other:`` plus a space and at least two characters.
 _OTHER_NAME: Final = re.compile(r"Other: .{2,}")
 #: Locality children the profile has columns for, in schema order.
@@ -256,8 +257,18 @@ def _other_locality(locality: ExtraNode) -> bool:
     return any(not _is_id(key) for key in locality.attrs)
 
 
+def _same_number(one: str, other: str) -> bool:
+    """True when both are numbers of exactly the same value, however written."""
+    if parse_number(one) is None or parse_number(other) is None:
+        return False
+    return Decimal(one) == Decimal(other)
+
+
 def _plus_minus(held: ExtraNode) -> str | None:
-    """The shared plus/minus value of an Uncertainty written as plus-minus, or None."""
+    """The shared plus/minus value of an Uncertainty written as plus-minus, or None.
+
+    When the two are written differently (``0.50`` and ``0.5``), the plus text is kept.
+    """
     obj = _object(held, "Uncertainty")
     if obj is None:
         return None
@@ -275,8 +286,7 @@ def _plus_minus(held: ExtraNode) -> str | None:
     matched = (
         plus is not None
         and minus is not None
-        and plus == minus
-        and parse_number(plus[0]) is not None
+        and _same_number(plus[0], minus[0])
         and (representation is None or representation[0] == _PLUS_MINUS)
         and not (obj.text or "").strip()
         and all(_is_id(key) for key in obj.attrs)

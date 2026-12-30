@@ -159,7 +159,10 @@ _TABLES: Final = (
             Field("offset_uom", description="Unit of offset.", uom_of="offset"),
             Field(
                 "offset_direction",
-                description="Direction of the offset: left, right, or Other: followed by a name.",
+                description=(
+                    "Direction of the offset: left, right, port, starboard, or Other:"
+                    " followed by a name."
+                ),
             ),
             Field(
                 "extent",
