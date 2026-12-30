@@ -64,6 +64,29 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 .github/scripts/dco_check.py "$BASE_SHA" "$HEAD_SHA"
 
+  # What this run has to test. A pull request that changes only documentation or the npm
+  # package cannot change the Python package, so it skips the jobs that build and test that
+  # package on other Pythons, systems and hosts. One complete Linux test run always stays:
+  # tests read README.md, docs/ and js/. Job-level conditions, not `paths`: a workflow that
+  # a path filter skips leaves the required `all green` pending for ever. Everything outside
+  # the short list in the script counts as the package, and master always runs every job, so
+  # a wrong answer here is caught at the merge.
+  scope:
+    name: what to test
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      package: ${{ steps.scope.outputs.package }}
+      js: ${{ steps.scope.outputs.js }}
+      skips: ${{ steps.scope.outputs.skips }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 2 # the tested merge commit and its first parent, the base
+          persist-credentials: false
+      - id: scope
+        run: python3 .github/scripts/ci_scope.py >> "$GITHUB_OUTPUT"
+
   lint:
     name: lint & types
     runs-on: ubuntu-26.04
@@ -84,24 +107,36 @@ jobs:
       - name: mypy
         run: uv run mypy
 
+  # Branch protection requires these jobs by name, so all four always report. When the
+  # package did not change, one of them does the work and the others only say so.
   test:
     name: test (${{ matrix.python-version }})
+    needs: scope
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
+    env:
+      NEEDED: ${{ needs.scope.outputs.package == 'true' || matrix.python-version == '3.13' }}
     steps:
+      - name: Not needed for this change
+        if: env.NEEDED != 'true'
+        run: echo "::notice::The Python package did not change; test (3.13) runs the whole suite."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: env.NEEDED == 'true'
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        if: env.NEEDED == 'true'
         with:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
       - run: uv sync --all-groups --all-extras
+        if: env.NEEDED == 'true'
       - name: pytest
+        if: env.NEEDED == 'true'
         run: uv run pytest --cov --cov-report=term-missing -p no:randomly --durations=25
 
   # Cross-OS failures are almost always paths, line endings or encodings: one job per OS
@@ -114,6 +149,8 @@ jobs:
   # needs mcp fails there until it is added to the list.
   test-os:
     name: test (${{ matrix.os }}, 3.13)
+    needs: scope
+    if: needs.scope.outputs.package == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.minutes }}
     strategy:
@@ -153,6 +190,8 @@ jobs:
   # and must not pull in rich, multiprocessing or an adapter on import.
   core-only:
     name: core without extras
+    needs: scope
+    if: needs.scope.outputs.package == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -239,6 +278,8 @@ jobs:
   # the same checkout, so they never need committing or refreshing.
   pyodide:
     name: pyodide smoke
+    needs: scope
+    if: needs.scope.outputs.js == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -280,6 +321,8 @@ jobs:
   # hardened line and smoke-tested, then scanned: a fixable HIGH or CRITICAL fails.
   container-build:
     name: container build, smoke & scan
+    needs: scope
+    if: needs.scope.outputs.package == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
@@ -328,6 +371,8 @@ jobs:
   # session on Linux and on Windows.
   sidecar-frozen:
     name: frozen sidecar (${{ matrix.os }})
+    needs: scope
+    if: needs.scope.outputs.package == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -364,6 +409,8 @@ jobs:
   # all-green: a new mcp release should not block unrelated pull requests.
   mcp-newest:
     name: MCP tests on the newest mcp
+    needs: scope
+    if: needs.scope.outputs.package == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     env:
@@ -387,6 +434,8 @@ jobs:
   # record (conformance/ags4-expected.toml).
   conformance:
     name: conformance corpus
+    needs: scope
+    if: needs.scope.outputs.package == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -420,6 +469,8 @@ jobs:
   # this job runs it alone on a large one.
   ags4-fuzz:
     name: ags4 fuzz
+    needs: scope
+    if: needs.scope.outputs.package == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -442,6 +493,8 @@ jobs:
   # first step here until `npm run generate` is run in js/ and committed.
   js:
     name: npm package
+    needs: scope
+    if: needs.scope.outputs.js == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     defaults:
@@ -530,16 +583,23 @@ jobs:
     if: always()
     # dco is not listed yet: it reports on every pull request, and joins this list once a
     # Dependabot pull request has passed it (plan risk R13).
-    needs: [lint, test, test-os, core-only, build, pyodide, container-build, sidecar-frozen, conformance, ags4-fuzz, js, docs, docs-impact]
+    needs: [scope, lint, test, test-os, core-only, build, pyodide, container-build, sidecar-frozen, conformance, ags4-fuzz, js, docs, docs-impact]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - name: Fail if any required job failed or was cancelled
+      # A skipped job counts as passed only when `scope` left it out, so a job skipped for
+      # any other reason (a failed dependency, a mistyped condition) cannot turn this green.
+      - name: Fail if any required job did not succeed
         env:
           NEEDS: ${{ toJSON(needs) }}
+          SKIPS: ${{ needs.scope.outputs.skips }}
         run: |
           set -euo pipefail
           echo "$NEEDS"
-          if echo "$NEEDS" | grep -qE '"result": "(failure|cancelled)"'; then
-            exit 1
-          fi
+          echo "$NEEDS" | jq -r --argjson skips "$SKIPS" '
+            to_entries[] | .key as $job
+            | select(.value.result != "success"
+                and (.value.result != "skipped" or ($skips | index($job) | not)))
+            | "\($job): \(.value.result)"' > "$RUNNER_TEMP/failed"
+          while read -r line; do echo "::error::$line"; done < "$RUNNER_TEMP/failed"
+          test ! -s "$RUNNER_TEMP/failed"
