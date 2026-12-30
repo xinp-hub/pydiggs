@@ -36,7 +36,8 @@ def test_seed_reaches_consumer(exercise, monkeypatch, name, module, method):
 
 
 def test_malformed_inputs_are_normal_but_unexpected_errors_propagate(exercise, monkeypatch):
-    for data in [b"", b"0<", b"1\x00", b"2\xff", b"2missing"]:
+    brace = b'0<Diggs xmlns="http://diggsml.org/rchema}/6"/>\n'
+    for data in [b"", b"0<", brace, b"1\x00", b"2\xff", b"2missing"]:
         exercise(data)
 
     def fail(*args, **kwargs):

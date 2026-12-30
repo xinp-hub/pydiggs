@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Feature location in the tables profile (preview).** `tables.to_model` and
+  `tables.round_trip` take `keep_coordinate_text=True` to write `x`, `y` and `z`
+  given as strings in `gml:pos` as given, trailing zeros included. Optional columns
+  `location_method`, `horizontal_uncertainty`, `vertical_uncertainty`, `route`,
+  `station` and `station_uom`, `offset` and `offset_uom`, and `offset_direction` write
+  DIGGS 3.0.0 locality and positional uncertainty, and are read back when the file
+  holds that form. Uncertainty is in the units of the coordinate axes. `pydiggs.read`
+  now keeps the uncertainty of a DIGGS 3 reference point in the feature's `extra`.
+  Rows that leave the columns empty write the same file as before, and conformance
+  challenges keep the columns and digests they had. The profile stays `1.0-beta.1`. See
+  [Your database to DIGGS and back](docs/tables.md#location-locality-and-uncertainty).
+
 ### Changed
 
 - The packaged EPSG subset is now extracted from EPSG v13.108 (PROJ 9.9.1).
@@ -14,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   EPSG:21607 (`NATRF2022e2020 / Alabama`, axis order `north,east`). Codes that
   were already in the subset stay there even if EPSG later deprecates them.
   NAPGD2022 is not in EPSG v13.108, so it still does not resolve.
+
+### Fixed
+
+- `pydiggs.read` reports a file with an XML namespace error, such as an undeclared
+  prefix or a `}` in a namespace URI, as malformed (`DocumentError`). Before, some
+  such files raised `ValueError`. `pydiggs.validate` already reported them.
 
 ### Security
 

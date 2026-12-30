@@ -212,6 +212,26 @@ def test_a_long_namespace_is_refused():
     assert info.value.finding.rule_id == "structure.namespace-too-long"
 
 
+@pytest.mark.parametrize(
+    "data",
+    [
+        b'<Diggs xmlns="http://diggsml.org/schemas}/3"/>',
+        f'<Diggs {_NS}><samplingFeature><Borehole><x xmlns="urn:a}}b"/></Borehole>'
+        "</samplingFeature></Diggs>",
+        f"<Diggs {_NS}><samplingFeature><Borehole><p:x/></Borehole></samplingFeature></Diggs>",
+        # The error is in a later chunk than the root.
+        f"<Diggs {_NS}>{' ' * 70_000}<samplingFeature><Borehole><p:x/></Borehole>"
+        "</samplingFeature></Diggs>",
+    ],
+)
+def test_a_namespace_error_is_malformed(data):
+    payload = data if isinstance(data, bytes) else data.encode()
+    with pytest.raises(DocumentError) as info:
+        pydiggs.read_bytes(payload)
+    assert info.value.kind == "malformed"
+    assert info.value.finding.rule_id == "structure.well-formed"
+
+
 def test_too_many_untyped_elements_stop_the_read(monkeypatch):
     monkeypatch.setattr(_read, "LIMIT_BASE", 50)
     model = _read_body(

@@ -426,6 +426,19 @@ def _attr_name(el: etree._Element, name: str) -> str:
     return f"{prefix}:{local}" if prefix else name
 
 
+def _raise_deferred(parser: etree.XMLPullParser) -> None:
+    """Raise now an error that the pull parser holds back until ``close()``.
+
+    libxml2 goes on after a namespace error, such as an undeclared prefix or a ``}``
+    in a namespace URI, and builds names that ``etree.QName`` refuses. ``close()``
+    would refuse the file anyway, so refuse it before any such name is read.
+    """
+    log = parser.feed_error_log
+    if len(log) and (errors := log.filter_from_errors()):
+        error = errors[0]
+        raise etree.XMLSyntaxError(error.message, error.type, error.line, error.column)
+
+
 class _Reader:
     """One read: the streaming pass, the per-member mappers and the final resolution."""
 
@@ -584,6 +597,7 @@ class _Reader:
         counts: Counter[tuple[str | None, str]] = Counter()
         for start in range(0, max(len(self.data), 1), _CHUNK):
             parser.feed(self.data[start : start + _CHUNK])
+            _raise_deferred(parser)
             for event, el in parser.read_events():
                 if event == "start-ns":
                     self._check_namespace(el)
@@ -1291,6 +1305,13 @@ class _Reader:
         point = _child(obj, "referencePoint")
         pos = None if point is None else self._first(point, "pos")
         node["location"] = None if pos is None else self._position(pos, xpath)
+        holder = None if point is None else _object(point)
+        if holder is not None and self.version.startswith("3"):
+            node["extra"].extend(
+                self._extra(child)
+                for child in _elements(holder)
+                if _local(child.tag) == "uncertainty"
+            )
         line = _child(obj, "centerLine")
         pos_list = None if line is None else self._first(line, "posList")
         node["centerline"] = None if pos_list is None else self._positions(pos_list, xpath)

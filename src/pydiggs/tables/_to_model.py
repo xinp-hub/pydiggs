@@ -36,6 +36,7 @@ from pydiggs.model import (
     CrsRef,
     DocumentInfo,
     Domain,
+    ExtraNode,
     Feature,
     Interval,
     Link,
@@ -56,7 +57,8 @@ from pydiggs.model import (
     SourceInfo,
     TimeSpan,
 )
-from pydiggs.tables import _flat
+from pydiggs.model._values import set_coordinate_text
+from pydiggs.tables import _flat, _place
 from pydiggs.tables import _report as rep
 from pydiggs.tables._arrow import Rows, rows_of
 from pydiggs.tables._profile import (
@@ -201,7 +203,8 @@ class _Test:
 class _Builder:
     """One conversion: the tables, the nodes made so far and the notes."""
 
-    def __init__(self, tables: Mapping[str, Rows]) -> None:
+    def __init__(self, tables: Mapping[str, Rows], *, keep_coordinate_text: bool = False) -> None:
+        self.keep_coordinate_text = keep_coordinate_text
         self.layout: Layout = load_layout("3.0.0")
         self.notes = rep.Notes()
         self.ids = IdMaker()
@@ -565,6 +568,8 @@ class _Builder:
                 shape = self.drilled_shape(index, row, key, unit)
             else:
                 self.lrs[key] = None
+            if shape is not None and (placed := self.place_extra(index, row, element, shape)):
+                shape = {**shape, "extra": [*(shape.get("extra") or ()), *placed]}
             out.append(
                 _node(
                     Feature,
@@ -725,7 +730,12 @@ class _Builder:
         found = [self.number(table, index, row, axis) for axis in ("x", "y", "z")]
         if found[0] is None or found[1] is None:
             return None
-        coordinates = tuple(pair[0] for pair in found if pair is not None)
+        present = [pair for pair in found if pair is not None]
+        coordinates = tuple(pair[0] for pair in present)
+        tokens = tuple(pair[1] for pair in present)
+        keep = self.keep_coordinate_text and any(
+            isinstance(row.get(axis), str) for axis in ("x", "y", "z")
+        )
         if _text(row.get("crs")) is None:
             self.notes.add(
                 rep.NO_CRS,
@@ -736,7 +746,95 @@ class _Builder:
                 row=index,
                 column="crs",
             )
-        return Position(coordinates=coordinates, dim=len(coordinates), crs=_text(row.get("crs")))
+        position = Position(
+            coordinates=coordinates,
+            dim=len(coordinates),
+            crs=_text(row.get("crs")),
+        )
+        if keep:
+            set_coordinate_text(position, tokens)
+        return position
+
+    def place_extra(
+        self, index: int, row: Row, element: str, shape: Mapping[str, Any]
+    ) -> list[ExtraNode]:
+        """Locality and uncertainty of a feature, as the extra elements the writer writes."""
+        extra: list[ExtraNode] = []
+        locality = self.locality_of_row(index, row)
+        if locality is not None:
+            if "locality" in self.layout.element(element).by_local:
+                extra.append(locality)
+            else:
+                self.unplaced_detail(index, row, _place.LOCALITY_COLUMNS)
+        uncertainty = self.uncertainty_of_row(index, row)
+        if uncertainty is not None:
+            location = shape.get("location")
+            if location is not None and location.dim > 1:
+                extra.append(uncertainty)
+            else:
+                self.unplaced_detail(index, row, _place.UNCERTAINTY_COLUMNS)
+        return extra
+
+    def unplaced_detail(self, index: int, row: Row, columns: tuple[str, ...]) -> None:
+        """Name locality or uncertainty that has no place on this feature."""
+        self.notes.add(
+            rep.NOT_CARRIED,
+            "features",
+            "Features give a locality their DIGGS element has no place for, or a location"
+            " method or uncertainty without an x and a y; not converted ({times}).",
+            row=index,
+            column=next((c for c in columns if _text(row.get(c)) is not None), columns[0]),
+        )
+
+    def locality_of_row(self, index: int, row: Row) -> ExtraNode | None:
+        """The locality a features row gives, or None."""
+        route = _text(row.get("route"))
+        station = self._place_number(index, row, "station")
+        offset = self._place_number(index, row, "offset")
+        direction = _text(row.get("offset_direction"))
+        if direction is not None and not _place.offset_direction_ok(direction):
+            self.notes.add(
+                rep.UNPARSED,
+                "features",
+                "Values of offset_direction in features are not left, right or Other: with a"
+                " name; not converted ({times}).",
+                row=index,
+                column="offset_direction",
+            )
+            direction = None
+        return _place.locality_node(
+            route=route,
+            station=None if station is None else station[1],
+            station_uom=_text(row.get("station_uom")),
+            offset=None if offset is None else offset[1],
+            offset_uom=_text(row.get("offset_uom")),
+            offset_direction=direction,
+        )
+
+    def uncertainty_of_row(self, index: int, row: Row) -> ExtraNode | None:
+        """The positional uncertainty a features row gives, or None."""
+        method = _text(row.get("location_method"))
+        if method is not None and not _place.method_ok(method):
+            self.notes.add(
+                rep.UNPARSED,
+                "features",
+                "Values of location_method in features are not a DIGGS location method or"
+                " Other: with a name; not converted ({times}).",
+                row=index,
+                column="location_method",
+            )
+            method = None
+        horizontal = self._place_number(index, row, "horizontal_uncertainty")
+        vertical = self._place_number(index, row, "vertical_uncertainty")
+        return _place.uncertainty_node(
+            method=method,
+            horizontal=None if horizontal is None else horizontal[1],
+            vertical=None if vertical is None else vertical[1],
+        )
+
+    def _place_number(self, index: int, row: Row, column: str) -> tuple[float, str] | None:
+        """A locality or uncertainty number, keeping the text a string cell was given with."""
+        return self.number("features", index, row, column)
 
     def location(self, table: str, index: int, row: Row, lrs: str) -> Position:
         found = self.point(table, index, row)
@@ -1936,7 +2034,7 @@ def _recolumn(column: Column, values: tuple[Any, ...]) -> Column:
     return dataclasses.replace(column, values=values)
 
 
-def to_model(tables: Mapping[str, Rows]) -> TablesResult:
+def to_model(tables: Mapping[str, Rows], *, keep_coordinate_text: bool = False) -> TablesResult:
     """Build a model from profile tables.
 
     ``tables`` maps a table name of the profile to its rows, each row a mapping of
@@ -1951,6 +2049,9 @@ def to_model(tables: Mapping[str, Rows]) -> TablesResult:
 
     Args:
         tables: The tables. A table that is absent is empty.
+        keep_coordinate_text: When true, ``x``, ``y`` and ``z`` given as strings are
+            written in ``gml:pos`` as given, trailing zeros included. When false, the
+            numbers are written as before.
 
     Returns:
         The model, ready for :func:`pydiggs.write_bytes`, with a finding for every row
@@ -2008,4 +2109,4 @@ def to_model(tables: Mapping[str, Rows]) -> TablesResult:
         >>> drilled.element, drilled.results[0].domain.index[0].values
         ('MeasurementWhileDrilling', (0.0, 2.5))
     """
-    return _Builder(tables).run()
+    return _Builder(tables, keep_coordinate_text=keep_coordinate_text).run()

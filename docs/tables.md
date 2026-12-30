@@ -465,6 +465,67 @@ outline and the system's name (`#…`) as they are; writing them back writes tha
 and `tables.no-crs` says the file no longer defines it. Give the outline in a published
 reference system when you write from your own data.
 
+## Location, locality and uncertainty
+
+A `features` row can give the coordinates as text. By default a number is written as
+before (`30.451500` becomes `30.4515`). Pass `keep_coordinate_text=True` to
+`tables.to_model` or `tables.round_trip` to write the string as given, trailing zeros
+included. Nothing is converted. The text stays with the model `to_model` returns, so pass
+that model to `pydiggs.write_bytes`; a copy or a diggs-model document holds the numbers
+only. The command line and the HTTP and sidecar operations write coordinates as before.
+
+Optional columns carry DIGGS 3.0.0 locality and positional uncertainty. A consumer can
+see them in `tables.profile()`: they are fields of the `features` table. The profile
+version stays `1.0-beta.1`.
+
+| Column | DIGGS |
+|---|---|
+| `location_method` | `referencePoint/PointLocation/uncertainty/LocationUncertainty/locationMethod` (`surveyed`, `gnss`, `gnssDifferential`, `digitized`, `interpreted`, `estimated`, `reported`, or `Other:` and a name) |
+| `horizontal_uncertainty` | `horizontalUncertainty`: plus and minus the same value, `uncertaintyRepresentation` `plus-minus`, in the units of `x` and `y` |
+| `vertical_uncertainty` | `verticalUncertainty`, the same way, in the unit of `z` |
+| `route` | `locality/Locality/route` |
+| `station`, `station_uom` | `locality/Locality/station` (a number; a form such as `12+50` is reported, not parsed) |
+| `offset`, `offset_uom` | `locality/Locality/offset` |
+| `offset_direction` | `locality/Locality/offsetDirection` (`left`, `right`, or `Other:` and a name) |
+
+Values and units are carried, never converted. A missing unit is written as missing.
+DIGGS 3.0.0 gives an uncertainty no unit of its own: it is in the units of the
+coordinate axes, which are degrees for latitude and longitude. An invalid method,
+direction or number is reported (`tables.value-unparsed`) and left out. A method or
+uncertainty on a row with no `x` and `y` is reported (`tables.not-carried`) and left out.
+A row that leaves these columns empty writes the same file as before. Reading a DIGGS
+file fills the columns when the locality or uncertainty is of this form; an address, a
+confidence, or an axis uncertainty stays in `extra`. `pydiggs.read` now keeps the
+uncertainty of a DIGGS 3 reference point in the feature's `extra`. Conformance
+challenges of the current suites keep the columns they were issued with.
+
+```python
+located = {
+    "document": [{"creation_date": "2026-12-30"}],
+    "projects": [{"key": "P1", "name": "Riverside"}],
+    "features": [
+        {
+            "key": "BH-1",
+            "project": "P1",
+            "x": "30.451500",
+            "y": "-91.187000",
+            "crs": "http://www.opengis.net/def/crs/EPSG/0/4326",
+            "depth_uom": "m",
+            "location_method": "gnss",
+            "horizontal_uncertainty": "0.00001",
+            "route": "SR-315",
+            "station": "1250",
+            "station_uom": "ft",
+            "offset": "12.5",
+            "offset_uom": "ft",
+            "offset_direction": "right",
+        }
+    ],
+}
+checked = tables.round_trip(located, keep_coordinate_text=True)
+assert checked.ok, checked.findings
+```
+
 ## What the first version does not do
 
 - It writes boreholes, soundings, trial pits and wells with their screens, samples,
