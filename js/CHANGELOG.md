@@ -8,6 +8,13 @@ matching pyDIGGS version number.
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-31
+
+### Changed
+
+- Runs pyDIGGS 1.25.1 (`PYDIGGS_VERSION`), its wheel pinned by sha256 from PyPI's
+  record. 0.21.0 ran 1.25.0.
+
 ## [0.21.0] - 2026-12-30
 
 ### Changed
