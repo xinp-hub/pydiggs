@@ -13,7 +13,26 @@ matching pyDIGGS version number.
 ### Changed
 
 - Runs pyDIGGS 1.25.1 (`PYDIGGS_VERSION`), its wheel pinned by sha256 from PyPI's
-  record. 0.21.0 ran 1.25.0.
+  record. 0.21.0 ran 1.25.0. The fixes below come with that release, so they apply to
+  the engines that run it (`PydiggsBrowser`, `PydiggsNode`, `PydiggsPool`);
+  `PydiggsHttpClient` answers as its server's pyDIGGS does. The client gains no method.
+  The README's examples of a self-hosted wheel name `pydiggs-1.25.1-py3-none-any.whl`.
+
+### Fixed
+
+- **`convert` follows the axis order of each grid.** `LOCA_NATE` is now always the
+  easting and `LOCA_NATN` the northing, whichever comes first in the DIGGS
+  coordinates. Before, the converter took the first coordinate for the easting in
+  every CRS, so in a CRS that puts northing first (such as EPSG:3044, EPSG:2193 or
+  most SPCS2022 zones) the two were swapped in both directions, with no warning. A
+  round trip through the client hid this. Convert again from the source any file with
+  such a CRS that an earlier client converted. Files in an easting-first CRS, such as
+  the British and Irish grids, convert as before.
+- `convert` leaves out and reports grid coordinates when their CRS has no easting and
+  northing pair (polar grids, grids whose axes point west or south) or, from AGS4 to
+  DIGGS, when the EPSG code names no grid pyDIGGS knows. Before, they were written as
+  given. pyDIGGS now knows the axis order of every projected EPSG CRS, so grids
+  outside its EPSG subset still convert from AGS4 to DIGGS.
 
 ## [0.21.0] - 2026-12-30
 
