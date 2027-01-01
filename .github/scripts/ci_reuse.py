@@ -70,17 +70,24 @@ def covered(repo: str, sha: str, names: list[str]) -> tuple[bool, str]:
     for run in runs:
         if (run.get("head_repository") or {}).get("full_name") != repo:
             continue
-        found = api(f"repos/{repo}/actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
-        # A job's id is its check run's id, and a notice is an annotation of that check run.
-        passed = {j["name"]: j["id"] for j in found["jobs"] if j["conclusion"] == "success"}
-        if all(
-            name in passed
+        jobs = f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100&filter="
+        passed = {j["name"] for j in api(f"{jobs}latest")["jobs"] if j["conclusion"] == "success"}
+        if not passed.issuperset(names):
+            continue
+        # "Re-run failed jobs" lists the jobs that had passed under new ids, without their
+        # notices, so look for the notice on every attempt of this run. All of them test the
+        # same commit. A job's id is its check run's id, and a notice is its annotation.
+        noted = {
+            job["name"]
+            for job in api(f"{jobs}all")["jobs"]
+            if job["name"] in names
+            and job["conclusion"] == "success"
             and any(
                 note.get("title") == TITLE and note.get("message") == want
-                for note in api(f"repos/{repo}/check-runs/{passed[name]}/annotations?per_page=100")
+                for note in api(f"repos/{repo}/check-runs/{job['id']}/annotations?per_page=100")
             )
-            for name in names
-        ):
+        }
+        if noted.issuperset(names):
             return True, f"passed in PR #{pull['number']} on the same files: {run['html_url']}"
     return False, f"no successful run of PR #{pull['number']} tested these exact files"
 

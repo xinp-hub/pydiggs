@@ -42,6 +42,9 @@ def reuse() -> ModuleType:
         ({"note": "PR #8 tree T"}, False),
         ({"title": "Other"}, False),
         ({"runs": 0}, False),
+        ({"latest": {"id": 9}}, True),
+        ({"latest": {"id": 9}, "note": "PR #7 tree T2"}, False),
+        ({"latest": {"id": 9, "conclusion": "failure"}}, False),
     ],
     ids=[
         "same-files",
@@ -52,6 +55,9 @@ def reuse() -> ModuleType:
         "another-pull-request",
         "another-notice",
         "no-green-run",
+        "failed-jobs-re-run",
+        "failed-jobs-re-run-other-files",
+        "passed-then-failed",
     ],
 )
 def test_only_the_tested_files_are_reused(reuse, monkeypatch, change, covered) -> None:
@@ -69,7 +75,10 @@ def test_only_the_tested_files_are_reused(reuse, monkeypatch, change, covered) -
             return {"workflow_runs": [run] * change.get("runs", 1)}
         if "/runs/1/jobs?" in path:
             conclusion = change.get("conclusion", "success")
-            return {"jobs": [{"name": JOB, "id": 5, "conclusion": conclusion}]}
+            job = {"name": JOB, "id": 5, "conclusion": conclusion}
+            # After a re-run of failed jobs, the latest listing has new ids without notices.
+            latest = job if "filter=all" in path else {**job, **change.get("latest", {})}
+            return {"jobs": [latest]}
         assert "/check-runs/5/annotations" in path
         title, note = change.get("title", "Tested tree"), change.get("note", "PR #7 tree T")
         return [{"title": title, "message": note}]
