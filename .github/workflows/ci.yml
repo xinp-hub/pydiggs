@@ -6,13 +6,17 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+  schedule:
+    # Every job, whatever the pull requests skipped or master reused (the `scope` job).
+    - cron: "41 5 * * 0"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # The weekly run has its own group: a push must not replace it while it waits.
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'schedule' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # uv uses only its own python-build-standalone interpreters, never the runner image's
@@ -69,13 +73,22 @@ jobs:
   # package on other Pythons, systems and hosts. One complete Linux test run always stays:
   # tests read README.md, docs/ and js/. Job-level conditions, not `paths`: a workflow that
   # a path filter skips leaves the required `all green` pending for ever. Everything outside
-  # the short list in the script counts as the package, and master always runs every job, so
-  # a wrong answer here is caught at the merge.
+  # the short list in the script counts as the package.
+  #
+  # When nothing else landed in between, master receives exactly the files its pull request
+  # passed on. Then nothing here runs a second time (ci_reuse.py, which compares git trees and
+  # answers no on any doubt). The weekly run tests everything.
   scope:
     name: what to test
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the merged pull request's runs and jobs
+      checks: read # the tree its scope job published
+      pull-requests: read # which pull request the pushed commit merged
     outputs:
+      covered: ${{ steps.scope.outputs.covered }}
       package: ${{ steps.scope.outputs.package }}
       js: ${{ steps.scope.outputs.js }}
       skips: ${{ steps.scope.outputs.skips }}
@@ -84,11 +97,27 @@ jobs:
         with:
           fetch-depth: 2 # the tested merge commit and its first parent, the base
           persist-credentials: false
+      - name: Publish the tested tree
+        if: github.event_name == 'pull_request'
+        run: python3 .github/scripts/ci_reuse.py record
+      # Only a run that succeeded as a whole counts, so naming this job covers them all.
+      - name: Did the merged pull request pass on these files?
+        id: reuse
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: python3 .github/scripts/ci_reuse.py check "what to test"
       - id: scope
+        env:
+          COVERED: ${{ steps.reuse.outputs.covered }}
         run: python3 .github/scripts/ci_scope.py >> "$GITHUB_OUTPUT"
 
   lint:
     name: lint & types
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.covered != 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -113,6 +142,7 @@ jobs:
   test:
     name: test (${{ matrix.python-version }})
     needs: scope
+    if: needs.scope.outputs.covered != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     strategy:
@@ -249,6 +279,8 @@ jobs:
 
   build:
     name: build & inspect
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.covered != 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
@@ -528,6 +560,8 @@ jobs:
   # nothing.
   docs:
     name: docs build (strict)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.covered != 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:

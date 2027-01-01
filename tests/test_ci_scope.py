@@ -69,7 +69,9 @@ def _outputs(repo: Path, event: str) -> dict[str, str]:
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
-def test_the_diff_is_the_merge_against_its_base(tmp_path: Path) -> None:
+def test_the_diff_is_the_merge_against_its_base(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def git(*args: str) -> None:
         identity = [
             "-c",
@@ -100,10 +102,21 @@ def test_the_diff_is_the_merge_against_its_base(tmp_path: Path) -> None:
     git("merge", "--no-ff", "change", "-m", "merge")
     answer = _outputs(tmp_path, "pull_request")
     assert (answer["package"], answer["js"]) == ("false", "false")
+    assert answer["covered"] == "false"
     # The same commit pushed to master runs everything.
     answer = _outputs(tmp_path, "push")
     assert (answer["package"], answer["js"]) == ("true", "true")
     assert json.loads(answer["skips"]) == ["docs-impact"]
+    # Unless the merged pull request passed on the same files: then nothing runs again.
+    monkeypatch.setenv("COVERED", "yes")
+    answer = _outputs(tmp_path, "push")
+    assert (answer["covered"], answer["package"], answer["js"]) == ("true", "false", "false")
+    # Only a push is ever covered.
+    for event in ("pull_request", "schedule", "workflow_dispatch"):
+        assert _outputs(tmp_path, event)["covered"] == "false"
+    monkeypatch.setenv("COVERED", "no")
+    assert _outputs(tmp_path, "push")["covered"] == "false"
+    monkeypatch.delenv("COVERED")
     # Moving code into docs/ still changes the package.
     git("checkout", "-b", "move")
     git("mv", "src/a.py", "docs/moved.md")
@@ -137,7 +150,23 @@ def test_the_workflow_skips_exactly_the_jobs_the_script_names(ci_scope, jobs) ->
     first, *work = jobs["test"]["steps"]
     assert first["if"] == "env.NEEDED != 'true'"
     assert {step.get("if") for step in work} == {"env.NEEDED == 'true'"}
-    assert not {"if"} & (jobs["test"].keys() | jobs["docs"].keys() | jobs["build"].keys())
+    # Those, and lint, are left out only when master repeats what its pull request passed. The
+    # test job has no `!cancelled()`: without an answer its legs would report without testing.
+    covered = "needs.scope.outputs.covered != 'true'"
+    assert jobs["test"]["if"] == covered
+    for name in ci_scope.OTHER_JOBS - {"test"}:
+        assert jobs[name]["if"] == f"${{{{ !cancelled() && {covered} }}}}", name
+        assert jobs[name]["needs"] == "scope", name
+    # Every job of the gate can be left out by exactly one of the lists, or runs on pull
+    # requests only.
+    lists = [ci_scope.PACKAGE_JOBS, ci_scope.JS_JOBS, ci_scope.OTHER_JOBS, {"scope", "docs-impact"}]
+    assert sorted(name for names in lists for name in names) == sorted(gate)
+
+
+def test_a_covered_push_may_skip_the_whole_gate(ci_scope, jobs) -> None:
+    text = ci_scope.outputs({"package": True, "js": True}, pull_request=False, covered=True)
+    skips = json.loads(dict(line.split("=", 1) for line in text.splitlines())["skips"])
+    assert set(skips) == set(jobs["all-green"]["needs"]) - {"scope"}
 
 
 @pytest.mark.skipif(
