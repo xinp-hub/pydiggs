@@ -136,8 +136,8 @@ The format, the narration rules and the steps for drafting a new tutorial are in
 To add one: write `docs/tutorials/<id>.yml`, list under `files:` the work files its
 `setup` makes that a viewer needs to follow along (they are offered under the video),
 name it in the manifest, and put `<!-- tutorial: <id> -->` where it belongs in a page.
-Use only example files written for the purpose, never project data. The videos are rendered in CI (`docs.yml`, and
-`tutorials.yml` on a pull request, whose artifact you can download and watch). To render
+Use only example files written for the purpose, never project data. The videos are rendered in CI (`docs.yml`, when
+something they show has changed, and `tutorials.yml` on a pull request, whose artifact you can download and watch). To render
 locally you need ffmpeg and [VHS](https://github.com/charmbracelet/vhs):
 
 ```bash
