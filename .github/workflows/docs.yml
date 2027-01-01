@@ -30,6 +30,11 @@ on:
     workflows: [Release]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      render_all:
+        description: Render every tutorial video again, even if nothing it shows has changed
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -101,12 +106,37 @@ jobs:
           path: release
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0
+        id: pages
+      # Rendering is about 29 of this job's 30 minutes, and most pushes change nothing a video
+      # shows. tools/tutorials/reuse.py copies the videos back from the live site when they
+      # were rendered from the same inputs by this same workflow, and checks every file's
+      # SHA-256. It reads the site rather than a cache because only this workflow writes the
+      # site (see cache-mode above). Any doubt, and the first run, render.
+      - name: Look for videos that are already published
+        id: videos
+        env:
+          RENDER_ALL: ${{ inputs.render_all }}
+          HAS_RELEASE: ${{ steps.tag.outputs.tag }}
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          set -euo pipefail
+          published() {
+            if [ "$RENDER_ALL" = true ]; then echo render; return; fi
+            python3 dev/tools/tutorials/reuse.py restore --checkout "$1" \
+              --workflow dev/.github/workflows/docs.yml --base "$BASE_URL/$2" || echo render
+          }
+          echo "dev=$(published dev dev)" >> "$GITHUB_OUTPUT"
+          if [ -n "$HAS_RELEASE" ] && [ -f release/tools/tutorials/build.py ]; then
+            echo "release=$(published release latest)" >> "$GITHUB_OUTPUT"
+          fi
       # The video tutorials (docs/tutorials/*.yml; format in tools/tutorials/README.md). VHS records
       # the terminal with the runner's Chrome, ttyd serves it, ffmpeg encodes. Static
       # binaries, each pinned by sha256, into $RUNNER_TEMP/tutorial-bin: no root, no apt.
       # Only the render step puts it on PATH; nothing is written to $GITHUB_PATH, so no
       # later step runs a binary it did not ask for.
       - name: Install the tutorial renderer
+        if: steps.videos.outputs.dev != 'reused' || steps.videos.outputs.release == 'render'
         env:
           VHS_URL: https://github.com/charmbracelet/vhs/releases/download/v0.12.1/vhs_0.12.1_Linux_x86_64.tar.gz
           VHS_SHA256: eb33787a5b1cebf91fe0b18bd231e2d71d36c1ff4babd99ddac1a6ab411efd10
@@ -137,8 +167,10 @@ jobs:
       # The dev tutorials must render: a failed expect is a broken feature or a stale
       # tutorial. A release tag from before tutorials existed has none and builds without.
       - name: Render the tutorials
+        if: steps.videos.outputs.dev != 'reused' || steps.videos.outputs.release == 'render'
         env:
-          HAS_RELEASE: ${{ steps.tag.outputs.tag }}
+          DEV: ${{ steps.videos.outputs.dev }}
+          RELEASE: ${{ steps.videos.outputs.release }}
           TUTORIALS_CHROME_CHANNEL: chrome
         run: |
           set -euo pipefail
@@ -149,13 +181,13 @@ jobs:
               PATH="$PWD/.venv/bin:$PATH" \
               uv run --locked --script tools/tutorials/build.py --out build/tutorials)
           }
-          render dev
-          if [ -n "$HAS_RELEASE" ] && [ -f release/tools/tutorials/build.py ]; then
+          if [ "$DEV" != reused ]; then
+            render dev
+          fi
+          if [ "$RELEASE" = render ]; then
             render release ||
               echo "::warning title=Release tutorials were not rendered::latest/ is published with transcripts only."
           fi
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0
-        id: pages
       - name: Build dev (strict, a broken link fails the build)
         working-directory: dev
         env:
@@ -205,6 +237,18 @@ jobs:
         run: >-
           python3 scripts/docs_site.py assemble --site "$RUNNER_TEMP/site" --latest "$BUILT"
           --base-url "$BASE_URL/"
+      # For the next run. A tree with a video missing gets no record, so it is rendered again.
+      - name: Record what the videos were rendered from
+        env:
+          BUILT: ${{ steps.latest.outputs.built }}
+        run: |
+          set -euo pipefail
+          seal() {
+            python3 dev/tools/tutorials/reuse.py seal --checkout "$1" \
+              --workflow dev/.github/workflows/docs.yml --site "$RUNNER_TEMP/site/$2"
+          }
+          seal dev dev
+          if [ -n "$BUILT" ]; then seal release latest; fi
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
           path: ${{ runner.temp }}/site

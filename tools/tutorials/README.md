@@ -12,6 +12,7 @@ shows what the narration says.
 | `tools/tutorials/spec.py` | Loads and validates both formats; the reference for every rule below |
 | `tools/tutorials/check.py` | The gate that `tests/test_tutorials.py` runs |
 | `tools/tutorials/build.py` | The renderer: voice, screen recording, captions, chapters, poster |
+| `tools/tutorials/reuse.py` | Publishes the videos already on the site when nothing they show has changed |
 | `tools/tutorials/mkdocs_tutorials.py` | Puts a rendered video into the documentation page that asks for it |
 
 ## A tutorial
@@ -76,6 +77,15 @@ the narration says.
 
 To show a video in the documentation, put `<!-- tutorial: <id> -->` where it belongs in a
 page under `docs/`.
+
+## When a video is rendered
+
+On a pull request that changes a tutorial or the renderer, and when the site is deployed
+after something a video is rendered from has changed: the `INPUTS` in
+`tools/tutorials/reuse.py` or the pinned tools in `docs.yml`. Otherwise the deployment
+publishes the videos already on the site, after checking each file's SHA-256. A tutorial
+may read repository files only from `INPUTS`; a test checks this. To render every video
+again, run *Deploy Documentation* by hand with `render_all`.
 
 ## Draft a missing tutorial
 

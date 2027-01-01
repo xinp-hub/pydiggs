@@ -48,6 +48,7 @@ hook = _load("mkdocs_tutorials")
 files = _load("files")
 sources = _load("discover")
 report = _load("report")
+reuse = _load("reuse")
 
 
 def _write(tmp_path: Path, name: str, text: str) -> Path:
@@ -623,3 +624,140 @@ def test_the_report_finds_the_published_site(
     assert report._site_base() == base
     monkeypatch.setenv("DOCS_SITE_URL", "https://env.example/x")
     assert report._site_base() == "https://env.example/x/dev/tutorials/"
+
+
+# --- publishing again the videos that have not changed ----------------------------------
+
+
+def _git(where: Path, *args: str) -> None:
+    identity = ["-c", "user.name=T", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "-C", str(where), *identity, *args], check=True, capture_output=True)  # noqa: S603, S607
+
+
+def _commit(checkout: Path, name: str, text: str) -> None:
+    path = checkout / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    _git(checkout, "add", "-A")
+    _git(checkout, "commit", "-qm", name)
+
+
+@pytest.fixture
+def site(tmp_path: Path) -> SimpleNamespace:
+    """A checkout with one tutorial, and the published tree its video is on."""
+    if shutil.which("git") is None:
+        pytest.skip("needs git")
+    checkout, tree, workflow = tmp_path / "dev", tmp_path / "site", tmp_path / "docs.yml"
+    checkout.mkdir()
+    workflow.write_text("tools: 1", encoding="utf-8")
+    _git(checkout, "init", "-q")
+    _commit(checkout, "docs/tutorials/manifest.yml", "version: 1")
+    _commit(checkout, "docs/tutorials/demo.yml", GOOD)
+    media = tree / "tutorials" / "demo"
+    (media / "files").mkdir(parents=True)
+    (media / "demo.mp4").write_bytes(b"video")
+    (media / "meta.json").write_bytes(b"{}")
+    (media / "files" / "demo.xml").write_bytes(b"<a/>")
+    # mkdocs publishes the spec in the same folder; it is not a video.
+    (tree / "tutorials" / "demo.yml").write_text(GOOD, encoding="utf-8")
+
+    def get(url: str) -> bytes:
+        return (tree / url.removeprefix("https://site/dev/")).read_bytes()
+
+    def restore() -> bool:
+        return bool(reuse.restore(checkout, workflow, "https://site/dev", get)[0])
+
+    def seal() -> bool:
+        return bool(reuse.seal(checkout, workflow, tree)[0])
+
+    return SimpleNamespace(
+        checkout=checkout, workflow=workflow, media=media, restore=restore, seal=seal
+    )
+
+
+def test_published_videos_are_reused_while_their_inputs_are_the_same(site: SimpleNamespace) -> None:
+    assert not site.restore()  # no record yet
+    assert site.seal()
+    _commit(site.checkout, "CHANGELOG.md", "nothing a video shows")
+    assert site.restore()
+    built = site.checkout / "build" / "tutorials"
+    assert sorted(p.relative_to(built).as_posix() for p in built.rglob("*") if p.is_file()) == [
+        "demo/demo.mp4",
+        "demo/files/demo.xml",
+        "demo/meta.json",
+    ]
+
+
+def test_a_changed_input_renders_again(site: SimpleNamespace) -> None:
+    assert site.seal()
+    _commit(site.checkout, "src/pydiggs/cli.py", "print('new output')")
+    assert not site.restore()
+    assert site.seal() and site.restore()
+    site.workflow.write_text("tools: 2", encoding="utf-8")  # another ffmpeg
+    assert not site.restore()
+
+
+def test_a_doubtful_published_video_renders_again(site: SimpleNamespace) -> None:
+    assert site.seal()
+    (site.media / "demo.mp4").write_bytes(b"another deployment's video")
+    assert not site.restore()
+    (site.media / "demo.mp4").unlink()
+    assert not site.restore()
+    assert not (site.checkout / "build").exists()
+
+
+def test_a_tutorial_without_a_finished_video_is_never_recorded(site: SimpleNamespace) -> None:
+    (site.media / "meta.json").unlink()
+    assert not site.seal()
+    assert not site.restore()
+
+
+@pytest.mark.parametrize("name", ["../evil/meta.json", "/etc/x", "demo/../../x", "demo/.git"])
+def test_a_record_cannot_write_outside_the_videos(site: SimpleNamespace, name: str) -> None:
+    assert site.seal()
+    path = site.media.parent / "rendered.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["files"][name] = "0" * 64
+    path.write_text(json.dumps(record), encoding="utf-8")
+    assert not site.restore()
+    assert not (site.checkout / "build").exists()
+
+
+def test_published_videos_come_only_over_https() -> None:
+    with pytest.raises(ValueError, match="https"):
+        reuse.fetch("http://example.org/tutorials/rendered.json")
+
+
+def test_every_repository_file_a_tutorial_reads_is_an_input() -> None:
+    """A file outside INPUTS could change without its video being rendered again."""
+    assert all((ROOT / path).exists() for path in reuse.INPUTS)
+    for path in (ROOT / "docs" / "tutorials").glob("*.yml"):
+        text = path.read_text(encoding="utf-8")
+        named = re.findall(r"\{repo\}/([\w./-]+)", text)
+        # A server starts in the repository, so its command names files without {repo}.
+        named += re.findall(r"(?m)^serve:.*?\s([\w.-]+/[\w./-]+)", text)
+        for name in named:
+            assert any(name == i or name.startswith(f"{i}/") for i in reuse.INPUTS), (path, name)
+
+
+def test_the_docs_workflow_renders_unless_the_videos_were_reused() -> None:
+    yaml = pytest.importorskip("yaml")
+    workflow = ROOT / ".github" / "workflows" / "docs.yml"
+    steps = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]["build"]["steps"]
+    names = [step.get("name", step.get("id", "")) for step in steps]
+    look, install, render, dev, record = (
+        names.index(name)
+        for name in (
+            "Look for videos that are already published",
+            "Install the tutorial renderer",
+            "Render the tutorials",
+            "Build dev (strict, a broken link fails the build)",
+            "Record what the videos were rendered from",
+        )
+    )
+    assert names.index("pages") < look < install < render < dev < record
+    for step in (steps[install], steps[render]):
+        assert step["if"] == (
+            "steps.videos.outputs.dev != 'reused' || steps.videos.outputs.release == 'render'"
+        )
+    assert "|| echo render" in steps[look]["run"]
